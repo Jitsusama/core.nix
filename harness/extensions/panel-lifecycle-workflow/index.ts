@@ -14,6 +14,12 @@
  * The approvals standing are kept first, for the record a cut leaves
  * of what its calls waited on (`lib/ui/panel/stood-at-end.ts`).
  *
+ * A session's start takes up what a panel left unanswered began in a
+ * process before it, once the window is watched: the session refuses
+ * calls as that process did and says its mark again, so a harness
+ * laid afresh takes no row off the person's list
+ * (`lib/guardian/unanswered.ts`).
+ *
  * It also binds the hop chord, which moves focus from the editor into the
  * topmost widget docked above it (a fleet's board, a round's). Pi consults
  * its shortcut table only while its own editor has focus, so this is the
@@ -24,7 +30,10 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../lib/core/session/index.ts";
-import { settleUnanswered } from "../../lib/guardian/unanswered.ts";
+import {
+	settleUnanswered,
+	takeUpUnanswered,
+} from "../../lib/guardian/unanswered.ts";
 import {
 	DOCK_HOP_KEY,
 	hopIntoDock,
@@ -48,6 +57,8 @@ export default function panelLifecycle(pi: ExtensionAPI): void {
 		// began; the window's input comes with no conversation around it.
 		const session = sessionKeyOf(ctx);
 		unwatch = watchKeys(ctx, () => withSession(session, settleUnanswered));
+		// After the watch, which says whether anybody could be seen here.
+		withSession(session, () => takeUpUnanswered(session));
 	});
 	pi.on("session_shutdown", () => {
 		unwatch?.();

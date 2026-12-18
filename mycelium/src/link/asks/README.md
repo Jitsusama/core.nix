@@ -55,9 +55,11 @@ folder for each thing asked.
   each piece without waiting on it, and how a piece out of turn stops
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
-- `from_beside.rs`: a program's carry asked by a machine beside
-  this one. When a worker's end lets it through to be judged, and
-  what holds such a machine to its name.
+- `from_beside.rs`: a carry asked by a machine beside this one, a
+  program's or that of the cell that started the lane. When a
+  worker's end lets each through to be judged, what holds such a
+  machine to its name, and the handing of a starter's to this
+  machine's node as an ask of its own.
 - `given.rs`: a lane a worker machine beside this one sprouts here,
   of a quest its node says it gives this machine on its own word.
   When such a lane starts as any start of a machine beside does,
@@ -92,7 +94,9 @@ folder for each thing asked.
   that word and hands it on.
 - `passed_on.rs`: a steer for a session that lives on another
   machine than the one its link reaches, which the far end's node
-  is to pass on. Why only a pick goes this way, and what the end
+  is to pass on. Why only a pick goes this way, or a clearing of
+  an ask, which is held to all a pick is and said by its own word,
+  and what the end
   that hears one does: nothing of it is written on its own
   machine, one for a session it told no stub of from that machine
   is refused, and any other is handed to its machine's node with
@@ -179,10 +183,11 @@ folder for each thing asked.
 - `sworn.rs`: the carries a worker swears to, as a link says them:
   the key the machine that made a worker says it, the lines a worker
   swears to the worker beside it, and those that worker tells the
-  machine that made it, each said once and again as it changes. A
-  key is said, and a telling kept, only for a worker that machine
-  held to its name before its hello, by a make's booking or by a
-  dial at a place that is the name.
+  machine that made it, each said once and again as it changes,
+  those with how each carry landed, which that machine keeps apart
+  (`src/moves/landed.rs`). A key is said, and a telling kept, only
+  for a worker that machine held to its name before its hello, by a
+  make's booking or by a dial at a place that is the name.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

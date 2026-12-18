@@ -145,11 +145,11 @@ in
   pi-windowed-shares-keyed-modules =
     let
       tests = lib.fileset.toSource {
-        root = ../tests;
+        root = ../tests/hosted;
         fileset = lib.fileset.unions [
-          ../tests/hosted-keyed-packages.mjs
-          ../tests/pi-hosted-keyed-late-imports.mjs
-          ../tests/pi-hosted-shares-keyed-modules.mjs
+          ../tests/hosted/hosted-keyed-packages.mjs
+          ../tests/hosted/pi-hosted-keyed-late-imports.mjs
+          ../tests/hosted/pi-hosted-shares-keyed-modules.mjs
         ];
       };
     in
@@ -168,10 +168,10 @@ in
   pi-windowed-takes-a-mid-output-handoff =
     let
       tests = lib.fileset.toSource {
-        root = ../tests;
+        root = ../tests/hosted;
         fileset = lib.fileset.unions [
-          ../tests/mid-output-handoff-streams.mjs
-          ../tests/pi-hosted-takes-a-mid-output-handoff.mjs
+          ../tests/hosted/mid-output-handoff-streams.mjs
+          ../tests/hosted/pi-hosted-takes-a-mid-output-handoff.mjs
         ];
       };
     in

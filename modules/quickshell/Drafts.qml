@@ -50,6 +50,44 @@ Scope {
         write();
     }
 
+    // `text` was sent to `key` from a row that is no field of its own, as Disk's talk
+    // row is: kept until its talk says it was delivered, what's typed to it untouched.
+    function saidBeside(key, text) {
+        state = Drafts.saidBeside(state, key, text, Date.now());
+        write();
+    }
+
+    // A talk's words to `key` were refused by its session's node, which came to live
+    // where no words reach it (HeardOf.js): his draft again where nothing else is being
+    // typed to it, else kept not delivered under what he typed since.
+    function refused(key, text) {
+        state = Drafts.refused(state, key, text, Date.now());
+        write();
+    }
+
+    // The words kept for `key`, each piece whole, what's being typed first.
+    function held(key) {
+        return Drafts.held(state, key);
+    }
+
+    // He let go of every word kept for `key`, by his own key.
+    function letGo(key) {
+        state = Drafts.letGo(state, key);
+        write();
+    }
+
+    // The sessions' rows as they stand, `lives` giving the machine the session at an
+    // address lives on where this machine only hears of it, else "": each address words
+    // are kept for that reads far is named so, written with them, and is never aged out
+    // (Drafts.js's livesFar). Nothing is written where none moved.
+    function livesFar(lives) {
+        const marked = Drafts.livesFar(state, lives);
+        if (marked !== state) {
+            state = marked;
+            write();
+        }
+    }
+
     // Return on the line (TalkLine.qml) sent `text` to `to`: the line empties for the next thing
     // said, and the words wait on that talk, as the session's own field's do.
     function handed(from, to, text) {

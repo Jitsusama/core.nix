@@ -389,6 +389,51 @@ still take a pass nix-offload's keeper kept where a machine runs one,
 which the gate no longer reaches from such a machine and a later
 change removes.
 
+On a room of sixteen cores or more those runs go beside each other
+(`scripts/gate-lanes.sh`), as three lanes: the unit tests the change
+reaches, the rest of the check (the type check, knip, the process
+tests the change reaches, the rules and the load check), and
+`test:host` where it is owed. Until 18 December 2026 they ran in
+turn, and one head's gate took 2416 s on sixteen cores (1334 s, 80 s
+and 869 s, with about 133 s for Biome, the counts and the rules)
+while main took a merge a minute. Each lane has a checkout, a home, a
+temporary folder and a runtime folder of its own, and the lanes'
+workers together are held to the room's cores: `test:host` runs
+as many files at once as it did in turn (one for each two cores, at
+most eight, or sixteen on a machine of 64 cores or more, whatever
+share of it the run was given), the rest four, and the unit tests
+four. The unit tests are the longest lane, and ran
+four files at once on every machine while the rest of a room's
+cores stood idle, so the gate names that lane a count of its own
+(`PI_UNIT_WORKERS`) once the head's `vitest.config.ts` reads one:
+what the other two lanes leave, a file for each two cores at most
+and never past 32, which is 12 for a run given 32 of a machine's 96
+cores. Only a gate's
+unit lane is named one, and only its first run; every other run of
+the unit tests, a session's own among them, keeps four.
+`GATE_UNIT_WORKERS` in that script is the one word that puts the
+lane back to four. A gate that came through a room's door is held
+to the cores the door was asked for (`GATE_CORES` in
+`gate-there-run.sh`, sixteen), whatever the room has, since the
+door lets other runs in by that count; its unit lane keeps four.
+`lent-check-gate.sh` tells the head's own
+`scripts/lent-check-run.sh` which lane to run (`LENT_CHECK_LANE`,
+`unit` or `rest`), starts `host-gate.sh` as the third, and says each
+lane's own seconds, its files at once and the load as it ended; what
+the rest said follows the unit tests' in the one file the check
+keeps. The first lane to end other than 0 stops the others, so a
+head the type check refuses in a minute doesn't hold the room for
+the unit tests. Once every lane has passed, `host-gate.sh` runs as
+the last gate, as ever, handed the word that `test:host` passed
+beside the check at this commit on this runtime: it asks origin for
+main anew, decides again whether the run is owed, and makes it
+itself where the word is of another commit or runtime, or where the
+lane found none owed and it now is. So nothing a gate lets by
+changes. The lanes run in turn, as before, on a smaller room, for a
+head whose `lent-check-run.sh` names no lane (one cut before this),
+and everywhere once `GATE_LANES` in that script is any word but
+`beside`, which is the one word that puts them back.
+
 What a run said is taken away by a later run too, and by no timer. A
 refusal names its file, so it is kept while a branch of the origin it
 was run for still names the commit and main doesn't hold it, seven
@@ -551,15 +596,18 @@ fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no
 test, where it ended 0 and its report names a file that failed,
-where a test it found ran no case (`related-unrun `: a
-host's, which a merged run has no runtime for), where a path
+where a test it found ran no case (`related-unrun `), where a path
 both moved is itself a test it didn't find (`by-tests-unreached `:
 one of the browser's lane, or one named `.test.` under an ending
 neither lane takes), and where both took every such path
-away. Each of those leaves no line, and the
+away. A host's test runs no case in those lanes, which have no
+runtime, so main's `scripts/related-host.sh` runs each file that
+ran none again on the hosts' runtime, as the host gate runs
+`test:host` on a room, and writes what it did there into the
+report: such a file is unrun only where the room holds no runtime
+or no mycelium, or it ran no case there either. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
-moved, where the run ends 96. So a helper or a file of the source
-that a host's test imports never passes this way. Where the tests passed, the line
+moved, where the run ends 96. Where the tests passed, the line
 holds one more before its last, `tests N rc=0`, N being the test
 files that passed, and a gate that reads the line asks it wherever
 a path both moved is the tests': a run that ran none lets no such

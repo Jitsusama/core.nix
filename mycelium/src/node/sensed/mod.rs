@@ -14,7 +14,10 @@
 //! ask only by what its process names ([`Proof::Named`]) reads only
 //! the records of units that table opens to every cell, since which of
 //! its host's sessions it is, is its own word; a refusal it reads as any
-//! cell may, naming only a row open to every cell. The person's own login
+//! cell may, naming only a row open to every cell. A lane of a
+//! machine whose sessions run as an account of their own reads the
+//! records of units open to the fence the node says it started the
+//! lane's hold in ([`Proof::Held`]). The person's own login
 //! reads any cell's ([`Reader::Person`]): what the cells of their
 //! machine are told is theirs to look at, as what a receptor found is
 //! theirs alone to say, but on an agents' machine ([`lanes`]).
@@ -126,6 +129,11 @@ struct Kept {
     /// milliseconds since the epoch: none where only the machine that
     /// made this one has since the node began.
     here: Option<i64>,
+    /// How far it is told, by fence ([`fenced`]): to cells held no
+    /// stricter than this, the fence the machine that made this one
+    /// was asked of it for, and to every cell that senses it where
+    /// none, a reading made on this machine having said it.
+    told_to: fenced::Bound,
     /// Whether nothing here sensed it at some time since a receptor
     /// last said it, so it is told to nothing new until one says it
     /// again ([`unsensed`]).
@@ -176,6 +184,8 @@ struct Held {
     /// Each sense's record, by the session its cell is kept by and the
     /// id its want goes by.
     records: BTreeMap<(String, String), Record>,
+    /// The fence each cell is held to, as its senses last stood.
+    fences: fenced::Fences,
     /// What rested of the records a node before this one held, each
     /// until its sense is said again or it has waited long enough.
     again: again::Again,
@@ -355,6 +365,7 @@ impl Tray {
             units,
             unjudged,
             records,
+            fences,
             again,
             aside,
             gone,
@@ -364,6 +375,7 @@ impl Tray {
             ..
         } = &mut *held;
         machines.let_go();
+        *fences = fenced::Fences::of(cells);
         *unrested |= let_go(units, now) | again.let_go(now);
         gone.lapse(now);
         let before = (*seq, records.len(), again.len());
@@ -376,7 +388,7 @@ impl Tray {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
-                let (cell, sense) = (&cell.address, &wanted.sense);
+                let (cell, sense, fence) = (&cell.address, &wanted.sense, cell.fence);
                 let stands = (records.get(&key)).is_some_and(|it| aside::stands(it, cell, sense));
                 if !stands {
                     // What nothing sensed until this sense came is
@@ -411,8 +423,8 @@ impl Tray {
                     });
                     *seq += 1;
                     let newly = || {
-                        let record = Record::taken(cell, sense, units, *seq, &at, &named);
-                        let since = record.marked_since(before.as_ref());
+                        let new = Record::taken(cell, sense, (&*units, fence), *seq, &at, &named);
+                        let since = new.marked_since(before.as_ref());
                         since.marked_past(units, reached)
                     };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
@@ -471,11 +483,12 @@ impl Tray {
     /// this node's own count, which then began again since the cell
     /// read it. A session told by `proof` only as the
     /// one its process names reads those of a unit the person's table
-    /// opens to every cell, and none before the node has read it; and
-    /// of a sense refused, why as any cell may read it, which names no
-    /// row of the table shut to a stricter cell than the one refused.
+    /// opens to every cell, one told by its hold those of a unit open
+    /// to that hold's fence ([`Self::shows`]), and neither any before
+    /// the node has read it; and of a sense refused, each reads why
+    /// as any cell may read it, which names no row of the table shut
+    /// to a stricter cell than the one refused.
     pub(super) fn of(&self, session: &str, cell: &str, after: u64, proof: Proof) -> Vec<Value> {
-        let any_may = |record: &Record| self.every_cell_may(record);
         // Its session's own records sit together, so a read costs what
         // one cell holds and nothing of how many cells there are.
         let first = (session.to_owned(), String::new());
@@ -490,8 +503,9 @@ impl Tray {
         } = &mut *held;
         // An ask on past a record is its reader's word that it has
         // it only where its asker may be shown it: one proved only by
-        // name confirms nothing of a record it can't read.
-        let may = |record: &Record| proof == Proof::Alone || any_may(record);
+        // name, or by its hold, confirms nothing of a record it can't
+        // read.
+        let may = |record: &Record| self.shows(record, proof);
         aside.asked(session, cell, after, may);
         let read = records
             .range_mut(first..)
@@ -689,6 +703,7 @@ mod again;
 mod answer;
 mod aside;
 mod asked;
+mod fenced;
 mod found;
 mod here;
 mod kept_said;

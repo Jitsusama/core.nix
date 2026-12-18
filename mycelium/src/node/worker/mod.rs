@@ -41,6 +41,11 @@ const SINCE_AT_MOST: usize = 1000;
 /// says is refused.
 const OPENS_WITH: &str = "a connection opens with a presence or a watch";
 
+/// What an ask that opens a connection of its own is told where it
+/// is asked after a presence: a sprout, what its starter asks of
+/// it, a lend, a run or a naming.
+const OWN_OPENS: &str = "a sprout, its end or carry, a lend, a run or naming opens a connection";
+
 /// What a presence says where this machine's node presents its
 /// session itself, as its own process's, so the presence goes when
 /// that process does: the node's word of each it keeps so, and no
@@ -311,6 +316,9 @@ async fn serve_session<S: Store>(
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::Tends(word)) => tends::keep(&shared, Some(client), word, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
+        Ok(Asked::CarryStarted(asked)) => {
+            sprout::carried::carried(&shared, client, &asked, writing).await;
+        }
         Ok(Asked::Run(asked)) => run::run(&shared, client, *asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
@@ -471,13 +479,12 @@ impl<S: Store> Present<'_, S> {
                         Asked::Sprout(_)
                         | Asked::Regrow(_)
                         | Asked::EndStarted(_)
+                        | Asked::CarryStarted(_)
                         | Asked::Run(_)
                         | Asked::Lend(_)
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
-                    ) => Err(
-                        "a sprout, its end, a lend, a run or naming opens a connection".to_owned(),
-                    ),
+                    ) => Err(OWN_OPENS.to_owned()),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }
@@ -644,7 +651,7 @@ impl<S: Store> Present<'_, S> {
             .holdings
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
-        message::kept(self.shared, &holding, self.pid, message)
+        message::kept(self.shared, &holding, (self.pid, true), message)
     }
 
     /// Keeps `message`, said from the hold this connection's process
@@ -689,6 +696,7 @@ mod watch;
 use crate::record::Message;
 use watch::Watch;
 
+mod carried_from;
 pub(super) mod carry;
 mod cells;
 mod entries;
@@ -720,6 +728,7 @@ use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::first::laid_before;
+pub(super) use own::lay::said::holds_said;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::{end_asked, end_with_its_sprouts};

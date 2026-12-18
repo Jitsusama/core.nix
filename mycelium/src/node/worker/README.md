@@ -26,10 +26,13 @@ The socket and who speaks on it:
   difference from a machine made for the person, which the socket
   counts as it refuses. A line a process in a hold says is kept by
   it as the session present in that hold, judged as that session's
-  own message is.
+  own message is. Each is kept saying its sender was proved where
+  its connection holds the session's presence, or its hold holds
+  that one session and no other.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach, and the watch a declared account's program keeps of what
-  answers the lines said under its label.
+  answers the lines said under its label. Each hands on that a
+  line's sender was proved only where the node keeps that it was.
 - `leases.rs`: the leases a session holds, written by the node as
   this machine's own.
 
@@ -39,6 +42,10 @@ What a session does with the hold it runs in:
   with next or take that naming back, mark it parked, and read who
   started it and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
+- `carried_from.rs`: whether such a session was carried from the
+  hold it ran in as its connection closes, so it is let go: only by
+  a carry ordered since that hold began, so one that came back in
+  a new hold stands, and is kept where it parks.
 - `standing.rs`: how sessions stand here, as a worker asks it by
   their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,

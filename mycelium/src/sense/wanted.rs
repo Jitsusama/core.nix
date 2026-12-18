@@ -269,7 +269,9 @@ mod tests {
         (dir, socket, answering)
     }
 
-    const WITHIN: Duration = Duration::from_secs(10);
+    /// How long a case waits on its node's answer: a bound only a
+    /// node that never answers reaches, so a loaded machine never does.
+    const WITHIN: Duration = Duration::from_secs(30);
 
     #[test]
     fn a_receptor_is_told_its_own_sources_units_in_their_order() {

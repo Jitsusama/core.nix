@@ -280,9 +280,14 @@
   passed over no log, a read begun within the last fifteen minutes, such
   a cell's own page saying none of each span where the sum counts it nothing, what
   a cell's own hypha delivered said under its spend from the daily measure's newest
-  file of today or yesterday, its counts only of a hypha read whole, the unread mark
-  of one read short and of no file read, "not counted" of a cell on another's hypha
-  and of a hypha the file leaves out, each with why, a
+  file of today or yesterday, its counts only of a hypha read whole, those known
+  live as a floor of one read short and the unread mark where none is, the mark of
+  no file read, "not counted" of a cell on another's hypha
+  and of a hypha the file leaves out, each with why, what the hyphae under that
+  hypha delivered said in the row after it by the same rules, none where the file
+  counts nothing under it and the unread mark of a file older than the count, what
+  they spent said in its drawer and what a landing cost over the two in the first's,
+  the cost only where both were read whole and neither while the screen is shared, a
   cell on its own hypha read by that hypha where spend-watch's book by hypha names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying

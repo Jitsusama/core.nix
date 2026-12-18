@@ -441,7 +441,11 @@ Programs run beside the repository rather than built into the command:
   seconds, and that says no result in the ten minutes after, is hung;
   so is the test of a test program that says nothing at all for ten
   minutes, named by the line libtest on one thread leaves open as it
-  begins a test, or by nothing where no line says which. Only a test
+  begins a test, or by nothing where no line says which. Each look
+  of the watch is one reading, of the clock once and of cargo's words
+  as far as the size it counted them at, so a test cargo said ran
+  long is hung by that word and never by the silence before it; and
+  a look before those words have a file is none. Only a test
   program is bounded, from the line it says it runs its tests on to
   the line of their result, or to cargo's next word where it died
   and said none: a build says nothing for minutes. The
@@ -874,10 +878,12 @@ Programs run beside the repository rather than built into the command:
   beside it, sourced by that suite once its repository stands
 - `red-first-hung-cases.sh`: those of them that ask of a run of the
   tests that ends with no result of a test, with a stand-in cargo of
-  their own that stays: a test hung by each way it is told, a build
-  and a slow test that are none, a signal that ends the check, and a
-  test that dies by a signal, sourced by that suite once it can keep
-  a run's end
+  their own that stays and says its lines whole: a test hung by each
+  way it is told, and by cargo's word of it where the second turns or
+  that word lands within a look of the watch, the watch asked of
+  words that have no file, a build and a slow test that are none, a
+  signal that ends the check, and a test that dies by a signal,
+  sourced by that suite once it can keep a run's end
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks

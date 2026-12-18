@@ -1,6 +1,7 @@
 //! The cases of `delivered.rs`: what a cell's page says its own quest
 //! delivered, from files as the harness's daily measure writes them.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::time::Duration;
 
@@ -12,7 +13,7 @@ const ROW: &str = "row:cell/TIDE01:spend:delivered";
 
 /// A change as the measure lists one, `at` so many hours before the
 /// contract's moment.
-fn change(named: &str, hours: i64, title: Option<&str>) -> Value {
+pub(super) fn change(named: &str, hours: i64, title: Option<&str>) -> Value {
     let at = contract::now_ms() - hours * 3_600_000;
     let mut change = json!({"url": format!("https://example.test/{named}"), "at": at,
         "ref": named});
@@ -24,8 +25,8 @@ fn change(named: &str, hours: i64, title: Option<&str>) -> Value {
 
 /// The measure's file of the contract's moment, saying of the tide
 /// cell's quest what `says` does over a row read whole with nothing
-/// in it.
-fn file(says: Value) -> Value {
+/// in it. It is of before the measure counted what is under a quest.
+pub(super) fn file(says: Value) -> Value {
     let mut row = json!({"quest": QUEST, "live": [], "merged": [], "unknown": [], "open": 0,
         "unread": 0, "whole": true});
     if let Value::Object(said) = says {
@@ -47,14 +48,14 @@ fn delivered(file: Value) -> Value {
     delivered_but(|realm| realm["missions"] = file)
 }
 
-fn saids(row: &Value) -> Vec<&str> {
+pub(super) fn saids(row: &Value) -> Vec<&str> {
     let side = row["side"].as_array().map_or(&[][..], Vec::as_slice);
     side.iter()
         .filter_map(|item| item["said"].as_str())
         .collect()
 }
 
-fn facts(row: &Value) -> Vec<(&str, &str)> {
+pub(super) fn facts(row: &Value) -> Vec<(&str, &str)> {
     let facts = row["drawer"]["facts"].as_array().expect("a drawer's facts");
     facts
         .iter()
@@ -104,7 +105,7 @@ fn a_quest_read_whole_says_what_is_live_what_is_merged_and_what_is_open() {
 }
 
 #[test]
-fn none_live_is_said_only_of_a_quest_read_whole() {
+fn none_live_is_said_only_of_a_quest_read_whole_and_one_short_says_a_floor() {
     let merged = json!({"merged": [change("reef#44", 1, None)]});
     let unknown = json!({"whole": false, "unread": 3,
         "unknown": [change("reef#50", 2, None), change("reef#51", 5, None)],
@@ -119,10 +120,10 @@ fn none_live_is_said_only_of_a_quest_read_whole() {
         [
             vec!["none live"],
             vec!["none live", "1 merged, not live"],
-            vec!["\u{2026}"],
+            vec!["1+ live"],
         ],
-        "a quest read whole with nothing live says so; one not read whole says the \
-         unread mark, never a count that may be short"
+        "a quest read whole with nothing live says so; one not read whole says the one \
+         known live as a floor, and nothing of those merged or open, which may be short"
     );
     let misshapen = [
         json!({"whole": null}),
@@ -137,7 +138,38 @@ fn none_live_is_said_only_of_a_quest_read_whole() {
         ["\u{2026}"; 6],
         "a row that doesn't say whole as true, one that says it and lists a change as \
          unknown or counts one unread, and one that leaves a list or a count out are \
-         each read as not whole"
+         each read as not whole, and say the unread mark with none known live"
+    );
+    let floors = [
+        json!({"whole": false}),
+        json!({"unknown": [change("reef#50", 2, None)]}),
+        json!({"unread": 2}),
+        json!({"open": "1"}),
+    ];
+    let live = |mut says: Value| {
+        says["live"] = json!([change("reef#41", 3, None), change("reef#38", 9, None)]);
+        says["merged"] = json!([change("reef#44", 1, None)]);
+        delivered(file(says))
+    };
+    assert_eq!(
+        floors.map(|says| saids(&live(says)).join(" \u{b7} ")),
+        ["2+ live"; 4],
+        "each with two known live says them as a floor: a figure in hand is never \
+         hidden behind the mark"
+    );
+    let named = |says: Value| -> Vec<String> {
+        let row = live(says);
+        let names = facts(&row).into_iter().map(|(name, _)| name.to_owned());
+        names.skip(3).collect()
+    };
+    assert_eq!(
+        (named(json!({"whole": false})), named(json!({"unread": 2}))),
+        (
+            vec!["Read in Part".to_owned(), "Counted Over".to_owned()],
+            vec!["Not Read Yet".to_owned(), "Counted Over".to_owned()],
+        ),
+        "the drawer of one the measure didn't read all of says so, and that of one it \
+         did says only what isn't known"
     );
     assert_eq!(
         (&short["acts"], facts(&short)),
@@ -155,10 +187,11 @@ fn none_live_is_said_only_of_a_quest_read_whole() {
                     "Not Read Yet",
                     "3 proposed and not read from their host yet"
                 ),
+                ("Read in Part", "not all this hypha proposed was read"),
                 ("Counted Over", "the last seven days, as of 2026-12-14"),
             ]
         ),
-        "the unread mark is not copied, and its drawer says what is known and what isn't"
+        "a floor is not copied, and its drawer says what is known and what isn't"
     );
 }
 
@@ -289,8 +322,13 @@ fn today_or_yesterday_is_by_the_utc_day_and_not_by_hours() {
         let mut file = file(json!({}));
         file["at"] = json!(now - ago);
         let under = ("cell/TIDE01", "row:cell/TIDE01:spend");
-        let row = row(spoken, &Kept::saying(file), Some(QUEST), now, under);
-        saids(&row).join("")
+        let asked = Asked {
+            quest: Some(QUEST),
+            now_ms: now,
+            sharing: false,
+        };
+        let rows = rows(spoken, &Kept::saying(file), &asked, under);
+        saids(&rows[0]).join("")
     };
     let (minute, hour) = (60_000, 3_600_000);
     assert_eq!(
@@ -318,6 +356,19 @@ fn it_says_no_amount_so_it_stands_while_the_screen_is_shared() {
         ),
         (vec!["2 live", "1 merged, not live", "1 open"], vec![]),
         "the counts stand beside a Today that says nothing while the screen is shared"
+    );
+    let costs = |page: &BTreeMap<String, Value>| {
+        let said = facts(&page[ROW]["row"]).into_iter();
+        let costs: Vec<String> = said
+            .filter(|(name, _)| *name == "Spent a Landing")
+            .map(|(_, said)| said.to_owned())
+            .collect();
+        costs
+    };
+    assert_eq!(
+        (costs(&contract::made("cell/TIDE01", &[])), costs(&page)),
+        (vec!["about $30".to_owned()], vec![]),
+        "its drawer says what a landing cost, an amount, only while the screen isn't"
     );
 }
 
@@ -384,9 +435,13 @@ fn live(count: i64, days: i64) -> String {
 fn said_of(kept: &Kept) -> String {
     let inputs = contract::inputs();
     let under = ("cell/TIDE01", "row:cell/TIDE01:spend");
-    let now = contract::now_ms();
-    let row = row(&inputs.words.places, kept, Some(QUEST), now, under);
-    saids(&row).join(" \u{b7} ")
+    let asked = Asked {
+        quest: Some(QUEST),
+        now_ms: contract::now_ms(),
+        sharing: false,
+    };
+    let rows = rows(&inputs.words.places, kept, &asked, under);
+    saids(&rows[0]).join(" \u{b7} ")
 }
 
 #[test]
@@ -429,6 +484,21 @@ fn the_newest_file_of_today_or_yesterday_that_is_the_measures_is_read() {
         followed.map(|file| file.is_ok()),
         Err(Some(libc::ELOOP)),
         "a link laid between the look and the read isn't followed either"
+    );
+}
+
+#[test]
+fn a_file_of_some_mebibytes_is_the_measures_to_read() {
+    let (folder, kept) = measures("delivered-large");
+    // The measure's file passed a megabyte at 1,467 quests, having
+    // near doubled in a day: four mebibytes were days away.
+    let room = " ".repeat(5 * 1024 * 1024);
+    written(&day_file(&folder, 0), &format!("{}{room}", live(6, 0)), 100);
+    let read = said_of(&kept);
+    let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
+    assert_eq!(
+        read, "6 live",
+        "a file of five mebibytes is read, well short of the largest"
     );
 }
 

@@ -85,6 +85,12 @@ pub struct Hello {
     /// link that asked.
     #[serde(default)]
     pub carries: bool,
+    /// Whether its node takes the carry a lane's starter asks of the
+    /// machine the lane stands on, judging it by its own book; an end
+    /// older than this drops who asks and would carry it as its
+    /// maker's program's, so none is asked of it.
+    #[serde(default)]
+    pub carries_starts: bool,
     /// Whether it tells of the carries its machine's node ordered, and
     /// keeps those the other end tells of so the person sees them from
     /// here; an end older than this does neither, and would end a link
@@ -318,6 +324,12 @@ pub struct Hello {
     /// ([`super::asks::older::cannot_carry`]).
     #[serde(default)]
     pub unattended: bool,
+    /// Whether it reads the word that a hypha it shares was renamed
+    /// ([`Say::Renamed`](crate::share::exchange::Say::Renamed)). An
+    /// end older than this can't read what the share then says, so
+    /// it is said none, nor either id of a hypha renamed.
+    #[serde(default)]
+    pub renames: bool,
     /// Whether it takes the sessions a worker's viewers show
     /// ([`Frame::Watched`](super::Frame::Watched)) and tells each
     /// with its `footer` while it is named; an end older than this
@@ -395,6 +407,14 @@ pub struct Hello {
     /// frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub got: bool,
+    /// Whether its node writes `from_proved` only into a line whose
+    /// sender it proved, and strikes the key from every other line
+    /// it hands on; an end from before this sends a file whole, so
+    /// no key is taken from it. It holds of an end newer than its
+    /// node too: an end sends the key only for what the memory of
+    /// its own process keeps as proved, which no file feeds.
+    #[serde(default)]
+    pub proves_from: bool,
     /// Whether it keeps the key the end that made its machine says
     /// it swears its carries by
     /// ([`Frame::SwearBy`](super::Frame::SwearBy)) and takes the
@@ -579,6 +599,7 @@ impl Membership for Realm {
             updates: true,
             runs: true,
             carries: true,
+            carries_starts: true,
             shows: true,
             ends: true,
             ends_starts: true,
@@ -613,9 +634,11 @@ impl Membership for Realm {
             homes: true,
             lists: true,
             unattended: true,
+            renames: true,
             watched: true,
             watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
+            proves_from: true,
             away: true,
             biddings: true,
             arrangements: true,

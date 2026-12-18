@@ -7,12 +7,14 @@ import {
 	mkdtempSync,
 	readdirSync,
 	rmSync,
+	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { writeParked } from "../../../lib/internal/session/park.ts";
 import { ALL } from "../../../lib/mesh/group.ts";
 import { createBoard, type Lease } from "../../../lib/mesh/lease.ts";
 import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
@@ -384,6 +386,19 @@ describe("the sweep", () => {
 		expect(at.transport.ids()).not.toContain(old);
 	});
 
+	it("keeps every inbox if the parks cannot be listed", async () => {
+		const inboxes = join(root, "steer");
+		const inbox = join(inboxes, "4DF0679E");
+		mkdirSync(inbox, { recursive: true });
+		const old = new Date(now - 3 * DAY);
+		utimesSync(inbox, old, old);
+		symlinkSync("parked", join(root, "parked"));
+
+		await sweep({ ...kept(), inboxes, parks: root }, now);
+
+		expect(readdirSync(inboxes)).toEqual(["4DF0679E"]);
+	});
+
 	it("lets go of steer inboxes nobody answers, and never one a present peer does", async () => {
 		const inboxes = join(root, "steer");
 		/** An inbox made this long ago, holding a file of that age when given one. */
@@ -401,7 +416,22 @@ describe("the sweep", () => {
 		inbox("JUSTMADE", 60 * 1000); // made ahead of its presence
 		inbox("WAITING", 3 * DAY, "1-steer.json"); // a steer for a session restored later
 		inbox("LONGGONE", KEEP_MS + 1000, "replies/talk-1.jsonl");
-		const at = { ...kept(), inboxes };
+		const parks = join(root, "park-workflow");
+		inbox("66PC3J", 3 * DAY);
+		inbox("4DF0679E", KEEP_MS + DAY, "1-steer.json");
+		writeParked(
+			{
+				session: "01a28891-27a3-72e8-8f1b-3ce54df0679e",
+				sessionFile: join(root, "session.jsonl"),
+				cwd: root,
+				addresses: ["66PC3J", "4DF0679E"],
+				parkedAt: new Date().toISOString(),
+				pid: process.pid + 1,
+				wake: "",
+			},
+			parks,
+		);
+		const at = { ...kept(), inboxes, parks };
 		at.presences.publish({
 			...presence("quiet", now),
 			addresses: ["QUIETX", "QSTADR"],
@@ -414,6 +444,8 @@ describe("the sweep", () => {
 		}));
 
 		expect(readdirSync(inboxes).sort()).toEqual([
+			"4DF0679E",
+			"66PC3J",
 			"JUSTMADE",
 			"QSTADR",
 			"QUIETX",

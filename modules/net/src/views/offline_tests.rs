@@ -162,7 +162,7 @@ fn nothing_off_the_network_says_nothing_of_it() {
     let text = devices(&network, now(), &Pen::plain(), layout::Room::Unbounded);
     assert!(!text.contains("OFFLINE"), "{text}");
     for (answer, said) in [
-        (home_json(&network), "net --json"),
+        (home_json(&network), "net status --json"),
         (devices_json(&network), "net devices --json"),
     ] {
         assert_eq!(

@@ -184,6 +184,78 @@ describe("waking a parked peer for a message carried in", () => {
 			expect(judged(["#quest/wcjqsg"]).read).toEqual(1);
 		});
 	});
+
+	// 18 December, from a profile of a resting session beside 45 parked
+	// peers that hear a repository's group: each landing line there read
+	// every presence to find its sender, 2 processor seconds an hour,
+	// though a line that asks nothing wakes nobody whoever sent it.
+	describe("reads every presence only once a parked peer would be woken", () => {
+		/** Who was woken for the message, and how often all were read. */
+		function judged(
+			over: Parameters<typeof message>[0],
+			handed: (addresses: readonly string[]) => string | undefined = unread,
+			asleep: Presence = parked,
+		) {
+			let read = 0;
+			const woken = wakeForCarriedIn(
+				message(over),
+				[asleep],
+				() => {
+					read += 1;
+					return [asleep, elsewhere];
+				},
+				nothing,
+				(session) => session === "s-parked",
+				() => undefined,
+				handed,
+			);
+			return { woken, read };
+		}
+
+		it("reads none for news that reaches a parked peer, in its group or at its home", () => {
+			for (const to of [["#quest/wcjqsg"], ["@85PKB2"]]) {
+				expect(judged({ intent: "fyi", to }), to[0]).toEqual({
+					woken: [],
+					read: 0,
+				});
+			}
+		});
+
+		it("reads none for a question the parked peer was handed already", () => {
+			expect(judged({}, () => "2-80ECO2-1-aaaa")).toEqual({
+				woken: [],
+				read: 0,
+			});
+		});
+
+		it("reads none for a question to a peer that parked paused", () => {
+			expect(judged({}, unread, { ...parked, paused: true })).toEqual({
+				woken: [],
+				read: 0,
+			});
+		});
+
+		it("reads them once however many parked peers the message would wake", () => {
+			const second: Presence = { ...parked, session: "s-second" };
+			let read = 0;
+			const woken = wakeForCarriedIn(
+				message({ to: ["#quest/wcjqsg"] }),
+				[parked, second],
+				() => {
+					read += 1;
+					return [parked, second, elsewhere];
+				},
+				nothing,
+				() => true,
+				() => undefined,
+				unread,
+			);
+			expect({ woken, read }).toEqual({
+				woken: ["s-parked", "s-second"],
+				read: 1,
+			});
+		});
+	});
 });
 
 describe("the presences a landing is judged against first", () => {

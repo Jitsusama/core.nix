@@ -298,9 +298,27 @@ grep -q -- '--service-account=\|--scopes=' "${ASKED}" &&
 # link compresses and the run never does, since a run's stdin can carry
 # a key. Each gives up a tunnel that brings no greeting in 13 s.
 : >"${ASKED}"
-"${provider}" link --realm work "${place}" </dev/null || fail "its link failed"
-MYCELIUM_ASKER=Some-Agent_7 "${provider}" run "${place}" -- sh -c 'exit 7' </dev/null ||
-  fail "its run failed"
+"${provider}" link --realm work "${place}" </dev/null 2>"${work}/said" ||
+  fail "its link failed"
+# It says in one line how long each stage before its ssh took, which a
+# node journals beside the link, so a slow dial says which stage held it.
+stages() {
+  grep '^gcp-provider: the ' "$1" | sed -E 's/[0-9]+\.[0-9]{3} s/N s/g'
+}
+# Whether the link's error output, in the file $1, said its stages, its
+# VM read to run by $2 and its master's stage ending in $3.
+stages_were() {
+  local want="gcp-provider: the link to ${place} took N s to read that its VM runs ($2)"
+  want+=", N s to read its key, N s $3"
+  [[ "$(stages "$1")" = "${want}" ]]
+}
+mastered='to have its master; its ssh begins now'
+stages_were "${work}/said" 'the cloud was asked' "${mastered}" ||
+  fail "its first link didn't say its stages: $(cat "${work}/said")"
+MYCELIUM_ASKER=Some-Agent_7 "${provider}" run "${place}" -- sh -c 'exit 7' \
+  </dev/null 2>"${work}/said" || fail "its run failed"
+# A run says none, since its error output may be a person's terminal.
+[[ -z "$(stages "${work}/said")" ]] || fail "its run said a link's stages"
 calls=$(grep "^ssh	" "${ASKED}" || true)
 started=$(grep "^ssh-master	" "${ASKED}" || true)
 for option in ClearAllForwardings=yes ForwardAgent=no ForwardX11=no PermitLocalCommand=no \
@@ -410,8 +428,11 @@ grep -q "	mycelium@${place}	mycelium	bulk	--realm	work$" <<<"${bulk_call}" ||
 
 # A call that finds a master answering starts none.
 : >"${ASKED}"
-"${provider}" link --realm work "${place}" </dev/null || fail "a link over a master failed"
+"${provider}" link --realm work "${place}" </dev/null 2>"${work}/said" ||
+  fail "a link over a master failed"
 ! grep -q "^ssh-master	" "${ASKED}" || fail "a link started a master where one answered"
+stages_were "${work}/said" 'a master answered' "${mastered}" ||
+  fail "a link over a master didn't say its stages: $(cat "${work}/said")"
 # Nor asks Compute Engine whether its VM is stopped or gone: a master
 # that answers rides a path to the place that stands, and each such ask
 # was a gcloud of its own, about 1.7 of a link's 2.5 CPU seconds at
@@ -539,8 +560,11 @@ fi
 rm -f "${socket}"
 : >"${ASKED}"
 linked=0
-STAND_IN_MASTER_SILENT=1 "${provider}" link --realm work "${place}" </dev/null 2>/dev/null || linked=$?
+STAND_IN_MASTER_SILENT=1 "${provider}" link --realm work "${place}" </dev/null 2>"${work}/said" ||
+  linked=$?
 [[ "${linked}" = 255 ]] || fail "a link whose master brought no greeting ended ${linked}, not 255"
+stages_were "${work}/said" 'the cloud was asked' 'for a master the machine never answered' ||
+  fail "a link whose master brought no greeting didn't say its stages: $(cat "${work}/said")"
 [[ "$(grep -c "^ssh-master	" "${ASKED}")" = 1 ]] ||
   fail "a link whose master brought no greeting didn't dial that master once"
 ! grep -q "^ssh	" "${ASKED}" || fail "a link whose master brought no greeting dialled again alone"
@@ -565,10 +589,12 @@ done
 grep -qF -- "${bound}" /proc/net/unix || fail "the stand-in for a hung master never bound its socket"
 : >"${ASKED}"
 beside=ok
-"${provider}" link --realm work "${place}" </dev/null || beside=failed
+"${provider}" link --realm work "${place}" </dev/null 2>"${work}/said" || beside=failed
 kill "${hung}" 2>/dev/null || true
 wait "${hung}" 2>/dev/null || true
 [[ "${beside}" = ok ]] || fail "a link beside a hung master failed"
+stages_were "${work}/said" 'the cloud was asked' 'to find no master, so its ssh dials alone' ||
+  fail "a link beside a hung master didn't say its stages: $(cat "${work}/said")"
 ! grep -q "^ssh-master	" "${ASKED}" ||
   fail "a link started a master over one whose process still held its socket"
 [[ "$(cat "${socket}")" = hung ]] ||
@@ -2216,6 +2242,11 @@ far_says=(
 said_far=$(LC_ALL=C.UTF-8 FAR_SAYS=$(printf '%s\n' "${far_says[@]}") FAR_SAYS_LAST=${cut_off} \
   "${provider}" link --realm work "${fresh}" 2>&1 >/dev/null </dev/null) ||
   fail "a link whose far end said it was gone failed: ${said_far}"
+# Its own line of the dial's stages comes first, before ssh begins, and
+# is no word of the far end's.
+[[ "$(head -n 1 <<<"${said_far}")" = "gcp-provider: the link to ${fresh} took "* ]] ||
+  fail "a link whose far end spoke didn't say its stages first: ${said_far}"
+said_far=$(tail -n +2 <<<"${said_far}")
 for line in "${refused}" "${indented}" "${backslashed}" "${cut_off}"; do
   grep -qxF -- "${line}" <<<"${said_far}" ||
     fail "it didn't pass on a far end's line unchanged: ${line@Q} in ${said_far@Q}"
@@ -2256,6 +2287,10 @@ FAR_SAYS=lingering FAR_LINGERS="${work}/lingers" "${provider}" link --realm work
 linking=$!
 exec 3<"${work}/link-out" 4<"${work}/link-said"
 IFS= read -r -t 120 heard <&4 || true
+# The link's own line of its dial's stages comes before the far end's.
+if [[ "${heard}" = "gcp-provider: the link to ${fresh} took "* ]]; then
+  IFS= read -r -t 120 heard <&4 || true
+fi
 linked=0
 wait "${linking}" || linked=$?
 held=no

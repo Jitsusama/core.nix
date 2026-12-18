@@ -50,6 +50,7 @@
 //! - `windows`: which kitty pane and window each session here is in.
 //! - `cells`: which live session each cell is now, for a look to go to.
 //! - `arrangement`: where each session's window sat, kept to put it back.
+//! - `arranged_from`: what that is kept from, so it's kept only as it moves.
 //! - `kept_places`: where a session moving onto pi's host sat, for its
 //!   viewer.
 //! - `tell`: whom a line Joel says from anywhere goes to, and sending it.
@@ -112,7 +113,8 @@
 //! - `causes`: why Health can't say Spec or Asked For, for its drawer.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
-//! - `delivered`: what a cell's own quest delivered, on its page.
+//! - `delivered`: what a cell's own quest delivered, and the hyphae under it, on
+//!   its page.
 //! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
 //! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
@@ -120,11 +122,13 @@
 //! - `holds`: what the agents' slice takes of this machine, as the kernel counts it.
 //! - `uses`: what each held session uses of its machine, as its node says it.
 //! - `cell_uses`: what a cell uses, worded once for its page, row and drawer.
+//! - `cell_traffic`: what a cell's session carried over its machine's network.
 
 pub mod acts;
 pub mod address;
 pub mod answered;
 pub mod approval;
+pub mod arranged_from;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
@@ -139,6 +143,7 @@ pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;
+pub mod cell_traffic;
 pub mod cell_uses;
 pub mod cells;
 pub mod cells_place;

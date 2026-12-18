@@ -469,6 +469,8 @@
         "afar": "on {machine} \u00b7 act on it there",
         "stays": "your words are kept \u00b7 {name} lives on {machine} \u00b7 Go To opens it",
         "kept": "your words are kept \u00b7 {name} lives on {machine}",
+        "held": "your words are kept \u00b7 {name} lives on {machine} \u00b7 its page holds them",
+        "marked": "words kept",
         "lives": "{name} lives on {machine}: only its choices can be picked from here",
         "away": "{machine}, out of reach",
         "unheld": "not joined \u00b7 {machine} can't hand it over",
@@ -927,6 +929,16 @@
         "logEnded": "its node says nothing of a cell that has ended; its log is counted in its machine's session logs",
         "treesEnded": "its node says nothing of a cell that has ended; trees it left are counted in its machine's work trees",
         "trafficOfCell": "nothing on its machine counts one cell's traffic apart",
+        "trafficOut": "{size} out",
+        "trafficIn": "{size} in",
+        "trafficSince": "since {time}",
+        "trafficHere": "{size} \u00b7 mostly its model calls, through its machine's relay",
+        "noneCounted": "none counted",
+        "trafficCellUncounted": "its machine's firewall counts no traffic",
+        "trafficCellUnseen": "its machine's firewall had counted nothing of it when it last wrote its counts",
+        "trafficCellUnread": "its machine's counts are in a shape this can't read",
+        "trafficCellStale": "its machine stopped writing its counts",
+        "trafficEnded": "its node says nothing of a cell that has ended",
         "holdsCut": "its machine's measure was cut short, so a part may hold more than is said and the rest less",
         "partHeld": "{part} {size}",
         "partTrees": "work trees",
@@ -962,6 +974,10 @@
     { "id": "agents:footprint:since", "in": "agents:footprint", "name": "Counted Since" },
     { "id": "agents:footprint:trees", "in": "agents:footprint", "name": "Its Trees" },
     { "id": "agents:footprint:log", "in": "agents:footprint", "name": "Its Log" },
+    { "id": "agents:footprint:traffic-sent", "in": "agents:footprint", "name": "Left Its Machine" },
+    { "id": "agents:footprint:traffic-received", "in": "agents:footprint", "name": "Came From Outside" },
+    { "id": "agents:footprint:traffic-here", "in": "agents:footprint", "name": "Stayed On Its Machine" },
+    { "id": "agents:footprint:traffic-a-day", "in": "agents:footprint", "name": "A Day At This Rate" },
     { "id": "agents:footprint:node", "in": "agents:footprint", "name": "The Node Itself", "glyph": "program" },
     { "id": "agents:footprint:node-read", "in": "agents:footprint", "name": "Read" },
     { "id": "agents:footprint:node-written", "in": "agents:footprint", "name": "Written" },
@@ -1097,6 +1113,7 @@
       "name": "Delivered",
       "said": {
         "live": "{count} live",
+        "liveAtLeast": "{count}+ live",
         "noneLive": "none live",
         "merged": "{count} merged, not live",
         "open": "{count} open",
@@ -1104,6 +1121,7 @@
         "unknown": "{count} merged where no machine's build could be read",
         "unread": "{count} proposed and not read from their host yet",
         "asOf": "the last seven days, as of {day}",
+        "inPart": "not all this hypha proposed was read",
         "noMeasure": "no daily measure of today or yesterday was read",
         "unnamed": "the daily measure says nothing of this hypha",
         "notOwn": "counted only for a cell on its own hypha",
@@ -1118,6 +1136,20 @@
     { "id": "agents:delivered:unknown-count", "in": "agents:delivered", "name": "Not Known" },
     { "id": "agents:delivered:unread", "in": "agents:delivered", "name": "Not Read Yet" },
     { "id": "agents:delivered:span", "in": "agents:delivered", "name": "Counted Over" },
+    { "id": "agents:delivered:part", "in": "agents:delivered", "name": "Read in Part" },
+    { "id": "agents:delivered:landing", "in": "agents:delivered", "name": "Spent a Landing" },
+    {
+      "id": "agents:under-it",
+      "in": "agents",
+      "name": "Under It",
+      "said": {
+        "noneStarted": "no hypha was started for this one",
+        "older": "the daily measure is older than this figure",
+        "inPart": "not every hypha under it was read whole"
+      }
+    },
+    { "id": "agents:under-it:hyphae", "in": "agents:under-it", "name": "Hyphae Under It" },
+    { "id": "agents:under-it:spent", "in": "agents:under-it", "name": "Spent Under It" },
     { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },
@@ -1191,6 +1223,11 @@
       "id": "agents:hears",
       "in": "agents",
       "name": "Hears"
+    },
+    {
+      "id": "agents:kept",
+      "in": "agents",
+      "name": "Your Words"
     },
     {
       "id": "agents:step",
@@ -1323,6 +1360,19 @@
       "name": "Map",
       "verb": "open",
       "glyph": "web"
+    },
+    {
+      "id": "verb:agent:forget",
+      "command": "forget",
+      "in": "agents",
+      "name": "Forget Your Words",
+      "verb": "forget",
+      "glyph": "dismiss",
+      "ends": "forget",
+      "asked": "Forget Your Words for {name}",
+      "said": {
+        "done": "your words for {name} are gone"
+      }
     },
     {
       "id": "verb:agent:cell",

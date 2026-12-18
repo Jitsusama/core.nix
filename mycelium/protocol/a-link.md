@@ -45,10 +45,11 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
-   "unattended",
+   "unattended", "renames",
+   "proves_from",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles", "joins_back"}}`,
+   "settles", "joins_back", "carries_starts"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -197,6 +198,11 @@ The lines are:
    a session that asks as an attended one does, so an end that
    doesn't say it is asked no start and no reopening that says the
    word, and their asker is told what would mend that.
+   `renames` says it reads the word that a hypha it shares was
+   renamed (`Renamed`, A Shared Quest); an end from before it can't
+   read that word among what the share says, so it is said none,
+   and neither id of a hypha renamed. Each end says
+   `"renames": true`.
    `watched` says it takes the sessions a worker's viewers show
    (`Watched`, in 4 below) and tells each with its `footer` while it
    is named; an end older than it skips the frame, as one it can't
@@ -263,6 +269,11 @@ The lines are:
    an end older than it skips both frames, as ones it can't read,
    so neither is sent to an end that doesn't say it. Each end says
    `"swears": true`.
+   `proves_from` says its node writes `from_proved` only into a
+   line whose sender it proved, and strikes the key from every
+   other line it hands on; from an end that doesn't say it the key
+   is struck, since an end from before it sends a file whole. Each
+   end says `"proves_from": true`.
    `settles` says it hands its node an ask to let go the trees a
    carry left on its machine (`Settle`, frame 47), or refuses it
    saying why; an end from before it would skip the frame, and its
@@ -272,6 +283,11 @@ The lines are:
    that waits on the other end's machine (`JoinBack`, frame 48), or
    refuses it saying why; an end from before it would skip the
    frame, so it is asked none.
+   `carries_starts` says it hands its node the carry of a lane
+   that the cell that started it asks (`Carry` with `starter`,
+   frame 16) as that cell's and no program's; an end from before it
+   would drop which cell asks and hand the carry on as a program's,
+   so it is sent none. Each end says `"carries_starts": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -496,7 +512,12 @@ The lines are:
    say it through its node, whose worker socket and `send` write a
    message again with only the fields the mesh reads. A file
    written straight into the messages folder is read as written,
-   so one saying it keeps only its own word from crossing. An end
+   so one saying it keeps only its own word from crossing. That a
+   message's sender was proved (`from_proved`) is its node's word
+   too: an end sends the key only on a line its node keeps as
+   proved, in the words it was proved in, and takes it, of a line
+   its machine holds no copy of, as the word of the node at the
+   other end where that end said `proves_from` (The Socket). An end
    of a worker passes no message so marked, nor one kept as a
    worker's word, to the end that made its machine or to one that
    declares itself a worker too: each is its own machine's to send,
@@ -2211,12 +2232,21 @@ The lines are:
     where it lives as `relayedFrom`. The sending end's node lays it
     from that stub and never from an asker's word, and the steer's
     own words don't bear it. Only a pick goes so, an answer that
-    gives a `value` and no `other`, no `text` and no `typed`: what
+    gives a `value` and no `other`, no `text` and no `typed`, or a
+    clearing, an answer that says `"cleared": true` and none of
+    those four: what
     the person types stays on the machine they typed it on, and any
     other steer its node laid a machine on is answered `HERE passes
-    on only a pick, a choice an ask or a look shows, and this steer
-    for A on M is none: say it on that machine`, HERE the sending
-    machine, A the address and M the machine, and crosses no link.
+    on only a pick of a shown choice or a clearing of an ask, and
+    this steer for A on M is neither: say it on that machine`, HERE
+    the sending machine, A the address and M the machine, and
+    crosses no link. A clearing goes wherever a pick is said to go
+    here, and each line below that says a pick says `clearing` of
+    one, and `clearing again` where it says `picking again`. An end
+    from before this keeps a clearing on its machine, or refuses
+    one it hears, as no pick, in the words it had: `HERE passes on
+    only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`.
     A pick goes only to an end whose hello says `steers_on`; of any
     other its asker is answered `T's mycelium is too old to pass a
     steer on`, T the other machine. The end that hears a steer
@@ -2661,6 +2691,35 @@ The lines are:
     both. Its node then tells an order a refusal spends, and
     refuses a taking back as a carry that says no reason, with no
     session told.
+    `asked` may say `starter` in place of those two,
+    `{"cell", "held"}`: the cell that started a lane on the other
+    end's machine and asks its carry, by its address, 1 to 255
+    letters and digits, and the hold that lane stands in there, an
+    id of 1 to 64. Said in any other shape, `null` among them, or
+    with a key more, the frame is one this end can't read, which
+    ends the link as the unread body of any known kind an ask may
+    wait on does, and is never read as a program's carry, since
+    the word says by whose word the carry is asked. An end takes such a
+    carry as it takes that cell's end of the lane (`End`, frame
+    18): over a link its key proved, or from a sibling machine a
+    pinned key proved, and for no name alone. One said with
+    `checked`, `stands` or `withdrawn` is refused before its node
+    is asked anything, since a starter saw no person ask and orders
+    nothing that stands. The end runs no step of the carry and
+    hands its node no `CarryAsked`: it hands it one `CarryStart`
+    (The Socket), naming this end's machine as `from`, and answers
+    what that node answers. A node from before `CarryStart` answers
+    that it knows no such request, so no lane is carried on its
+    starter's word as though a program of the machine that made it
+    had asked. A node sends it only for a session on its own
+    machine that its book names the lane's starter (The Worker
+    Socket, `CarryStarted`), and only to an end that said
+    `carries_starts`: of one that didn't, the asker is told
+    `OTHER's mycelium is too old to carry a lane for its starter`.
+    A dialled end of that node's own from before the word is handed
+    none either, and the asker is told that link is from before a
+    lane's starter could ask its carry, and to ask again once it is
+    made afresh.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -4921,6 +4980,53 @@ The lines are:
     machine told over one link is let go as the next under its
     name opens. What its node gives by them is in Carrying a
     Quest. From any other end the frame is let go.
+    A line a made machine tells the end kept as having made it,
+    and no line it swears a made machine beside it, says one key
+    more where the record of that carry's arrival on it says how
+    the carry landed: `"landed": {"at", "whole"}`, when the
+    record was written, as the line's `at` writes a time, and
+    whether it came whole, its scratch laid with nothing needed
+    left, as `timings --moves` reads a record (Carrying a Quest).
+    It says none where the record is absent, says `arriving` or
+    no `whole`, or says an `at` before the line's `at`: a record
+    names no carry, and that one is an earlier carry's, so a
+    clock ahead on the machine a session left costs a carry its
+    word and never gives it another's. Once a line has its word
+    a record that says another `at` is a later arrival's, and
+    changes nothing said of the line. The key is outside
+    the hash and sworn by nobody: the made machine's bare claim
+    of a file a session of that quest can write. That machine
+    looks at the record of each line it tells, so at 64 files a
+    telling at the most, and reads one, 1 MiB at the most and
+    following no link, only where its size, the time it was
+    written or its number in its folder moved since it last
+    read it; a record that is absent is looked for at every
+    telling, and one it said `false` of is looked at at none. A
+    `false` takes the place of a `true` it said and a `true`
+    never that of a `false`, since a record that says nothing of
+    a scratch reads as laid until the scratch is laid late. The
+    end that keeps a telling keeps each such word apart from the
+    lines, under the made machine's name (`landed-told/<machine>`
+    of its node's state), as the line's five words and the key:
+    only of a telling it kept, of a line that names that machine
+    as `to`, with an `at` that reads in 64 bytes at the most, at
+    the line's `at` or after it, and a `whole` that is `true` or
+    `false`. A `landed` that reads
+    otherwise costs the key alone, and its line is kept; so does
+    a word its node can't write, which its log says once a link.
+    The first word it hears of a carry stands, but that `false`
+    takes the place of `true`; a telling without the key, or of
+    none, takes no word away, and the file is written only where
+    a word is new or turned `false`, whole and moved into place
+    with no sync, since a word lost in a crash costs one move
+    its landing and nothing else. It keeps 200 carries of one
+    machine, each name 100 bytes at the most, the oldest ordered
+    going first, and as it writes one machine's file it lets go
+    of the files last written more than seven days before, 64 at
+    a write. Nothing is given, let go, settled, counted or
+    stopped by a word kept so: `timings --moves` alone reads it,
+    when it is asked. An end from before the key keeps the line
+    and reads past the key.
 46. `{"Sessions": {"ask"}}`: say the other end's machine's own
     sessions, answered by `Started` with `{"SessionsOn":
     [session]}`, what that machine's node answers of its own
@@ -6613,7 +6719,11 @@ Three seams shape a link:
   seldom link each other, so what a session on one says to a session
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
-  which link each other themselves. A stub is built field by field:
+  which link each other themselves. An end of a link another machine
+  dialled is a process of its own, and tells them where its node
+  answers that it relays (`Keeps`, The Socket): none where its node
+  is another's worker, or from before that word. A stub is built
+  field by field:
   `session`, of the `addresses` its session is judged by, 64 at most
   as a worker's refusal reads them, those no other session living,
   parked or woken goes by, which may be none, in upper case, each once

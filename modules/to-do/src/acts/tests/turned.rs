@@ -132,6 +132,59 @@ fn a_done_handed_to_its_session_awaits_that_sessions_word_under_its_sends_name()
     );
 }
 
+// His row stays away while a done handed to its session awaits that
+// session's word, by no clock (DM2UB0, 2026-12-18), so the record says
+// that it awaits, which is all the launcher's History reads it by.
+#[test]
+fn a_done_handed_says_on_its_record_that_it_awaits_its_sessions_word_until_that_comes() {
+    let stood = Stood::refusing("harbour is out of reach");
+    let (acts, _) = handing(&stood);
+    assert_eq!(
+        record(&acts).get("awaiting"),
+        None,
+        "no done given, its record says nothing awaits"
+    );
+    *stood.hands.lock().expect("the answer") = Err("harbour is out of reach".to_owned());
+    let before = crate::acts::now_ms();
+    handed(&acts, &stood);
+    assert_eq!(
+        (acts.answered()[0].owed, record(&acts).get("awaiting")),
+        (true, None),
+        "a done the node refused is owed, and awaits no word of a session it never reached"
+    );
+    *stood.hands.lock().expect("the answer") = Ok(());
+    stood.turned_after(5);
+    let id = stood.named.lock().expect("the ids").last().cloned();
+    let told = record(&acts);
+    let since = told["awaiting"]["since"].as_str().unwrap_or_default();
+    let read = since.parse::<jiff::Timestamp>().ok();
+    let read = read.and_then(|at| u64::try_from(at.as_millisecond()).ok());
+    assert_eq!(
+        (
+            acts.answered()[0].owed,
+            read.is_some_and(|at| (before / 1000 * 1000..=crate::acts::now_ms()).contains(&at)),
+            told["awaiting"].as_object().map(serde_json::Map::len)
+        ),
+        (false, true, Some(1)),
+        "handed over, its record says it awaits its session's word, since when he gave it \
+         and no more: {told}"
+    );
+    let another = afar_as(saying(SKIFF, 2));
+    let mut anew = vec![told_as(&both()[0])];
+    acts.tell(&mut anew, &another);
+    assert_eq!(
+        anew[0].get("awaiting"),
+        None,
+        "raised anew, the to-do is not the one that done was given on: nothing of it awaits"
+    );
+    acts.receipt("SKIFF1", &id.unwrap_or_default(), &Receipt::Taken);
+    assert_eq!(
+        record(&acts).get("awaiting"),
+        None,
+        "its session's word that it took it ends the wait on its record too"
+    );
+}
+
 #[test]
 fn a_done_its_session_turns_back_is_his_word_no_longer_and_its_row_says_why() {
     let stood = Stood::refusing("harbour is out of reach");

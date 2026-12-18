@@ -70,6 +70,36 @@ name.
   it frees itself: a pass reaching for room on the host is offered what the
   image holds too, by the host's band, and syncs the image before it
   measures (`backing.rs`). One that doesn't discard frees only itself.
+- **Steps.** A guard steps every five seconds: it measures each disk
+  and decides by what it reads. An account's guard eases to a step
+  every fifteen while every disk it watches reads healthy, measured
+  and a tenth of the disk or more clear of its first band, and is
+  back at five the step one reads nearer than that or has fallen as
+  fast as a hundredth of the disk in fifteen seconds since the read
+  before, a third of that over a wait of five; as it is after a step
+  that failed, one that left a disk it watches unmeasured and the
+  first to read a disk (`src/stepping.rs`). A disk falling slower
+  than that takes over two minutes to its band from there and is
+  stepped every five seconds for the last tenth of the way. Stepping
+  every five seconds on disks nowhere near a band cost one laptop's
+  account 19.4 s of processor an hour (18 December 2026). It never
+  waits longer than fifteen, and the machine's guard doesn't ease,
+  which answers a disk both watch no sooner: the reach and the
+  freeze are the account's, so a writer that takes a tenth of a small
+  disk inside one wait is answered up to ten seconds later than it
+  was. The room is of free bytes alone: a Btrfs disk short of room
+  for its metadata is read as critically full that much later too.
+  What was reasoned from looks five seconds apart keeps them: a guard
+  doesn't ease under a writers' hold, so a call's end settles over
+  as many looks as it did, nor after a step that itself took five
+  seconds or more, so two looks at the power are never further apart
+  than a guard's that doesn't ease and the charger's going is doubted
+  as it was. What an eased guard heeds up to ten seconds later than
+  it did is what a step reads from outside: a clear asked for, which
+  starts at the guard's next step, a writers' mark or a call
+  beginning, a notice put away on the desktop or refused by it, and
+  the charger's coming or going, which is taken at the second look
+  that reads it, up to thirty seconds on where it was ten.
 - **Order.** Below healthy a pass takes, in turn: waste (orphaned targets,
   oversized logs, Nix's leftover build directories, and what a killed git
   left staged in a repository no git works on now), Nix generations and
@@ -2401,9 +2431,44 @@ name.
   state folder, and a machine that takes both modules is refused as
   it is built. A VM test starts the unit under a lock another program
   holds, on a disk of each kind (`tests/vm/disks/disk-count.nix`). A
-  count the timer's span ends keeps
-  nothing of the disk it was reading, which the journal says, and the
-  count before stays with its own time. A pass says in the
+  count by hand that is told to end (SIGTERM, which a unit's manager
+  sends at the end of the unit's span, when the unit is stopped and as
+  the machine goes down) keeps what it had read of a disk it walks:
+  it holds the signal, and from then every folder it has yet to open
+  or list is refused it (`src/walked/until.rs`), so the walk runs out
+  over what it holds listed, which reads nothing more; a folder being
+  listed as the signal comes is listed to its end first. The count
+  says first that it was told to end (`ended` in what is kept, beside
+  `whole: false`), then for each class how many folders beneath its
+  roots it never came to, and each root it never came to by the name
+  the machine declared. It names no folder it stood at: a walk stands
+  wherever its end finds it, and the file is any account's to read,
+  so a name from deep in a tree its reader may not list would be
+  told for a reason no machine can mend. Such a part is kept apart,
+  in `account-ended.json` beside `account.json` (`keep` in
+  `src/accounting.rs`), one a disk and any account's to read, and
+  never in the place of the count kept of that disk: a part holds the
+  classes a walk came to first and little of the rest, so where a
+  count is read it would say a disk nearly empty, to a budget as to a
+  person, and whoever can slow a walk past its span could have had
+  the account say so each night. `account.json` so holds what it held,
+  the last count of each disk that ran to its end, for the thirty
+  days any count is kept; `disk-guard account` says of a disk with a
+  newer part, or a part and no count, that one is kept and where,
+  and a count of the disk that runs to its end lets the part go. The
+  command ends 75, as one to ask again, saying whether a part was
+  kept or nothing. So a disk whose walk and rests take longer than
+  the unit's span says each night what was read within it, where it
+  kept nothing for good. The unit's script starts no count of a
+  further disk once told to end, and the unit gives a count five
+  minutes to run out and keep in (`TimeoutStopSec`), whatever the
+  machine gives its other units: what a walk holds listed, at most
+  two million names, takes a small part of that on a quiet machine,
+  and one listing a wide folder on a busy disk, at idle priority,
+  may not; one ended before it has kept keeps nothing, as does a
+  count of a disk's trees, which is stopped where it stands and keeps
+  what a stop keeps, and an interrupt by
+  hand. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what
@@ -4101,10 +4166,11 @@ name.
   another account's file says ends none. It ends once its file has
   said `off` at every look for fifteen seconds: calls-heard started
   again says so for its first two, mid-call too, and the guard looks
-  every five; a look at which the file says nothing starts the count
-  again, as a follower started twice says `off` twice with nothing
-  between. Each account's call is timed by itself, and one on
-  past four hours holds nothing more until it has ended once, so a
+  every five, a hold keeping it from easing («Steps»); a look at
+  which the file says nothing starts the count again, as a follower
+  started twice says `off` twice with nothing between. Each
+  account's call is timed by itself, and one on past four hours
+  holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
   can keep, holds the tidying four hours and ends no hold another
   account's call asks for. Five things are known

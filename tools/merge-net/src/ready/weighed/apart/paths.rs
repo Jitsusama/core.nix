@@ -103,6 +103,37 @@ fn a_crates_head_is_weighed_again_where_main_moved_what_its_gate_is_made_of() {
     );
 }
 
+// A note of the gate's folders is a page: the gate neither runs it
+// nor is ruled by it, and reads it only of the tree it judges, as
+// it reads the note of every folder of the crate's.
+#[test]
+fn a_crates_head_stands_past_a_note_of_its_gates_folders_and_not_past_a_script_beside_it() {
+    let head = ["mycelium/src/b.rs"];
+    let notes = [
+        "mycelium/scripts/README.md",
+        "mycelium/nix/README.md",
+        "mycelium/nix/checks/README.md",
+    ];
+    assert_eq!(
+        notes.map(|note| stood(&head, &[note])),
+        [true; 3],
+        "a crate's head under a main that moved only a note of its gate's folders isn't \
+         read as one that may stand by its names"
+    );
+    assert_eq!(
+        [
+            stood(&head, &[notes[0], "mycelium/nix/counts.sh"]),
+            stood(&head, &[notes[1], "mycelium/scripts/merge-gate.sh"]),
+            // A page of another name there, and a file named alike.
+            stood(&head, &["mycelium/nix/notes.md"]),
+            stood(&head, &["mycelium/scripts/README.md.sh"]),
+        ],
+        [false; 4],
+        "a crate's head under a main that moved a file of its gate beside a note, or a \
+         file there that is no folder's note, is read as one that may stand by its names"
+    );
+}
+
 // Council 000050, F1, F14 and F23: the lock's stop held for one
 // crate of the tree's hundred and more, so a head of another stood
 // past a main that replaced the lock it is built from.
@@ -230,25 +261,26 @@ fn a_page_both_moved_that_lies_in_a_crate_has_the_head_weighed_again() {
 }
 
 // Council 000054, F4 and F17: main's file would land built from a
-// lock its checks never met, as the head's would the other way.
+// lock its checks never met, as the head's would the other way. A
+// manifest the head moves is asked after apart (`manifests.rs`).
 #[test]
-fn a_head_that_moves_what_a_crate_is_built_from_is_weighed_again_past_that_crates_files() {
+fn a_head_that_moves_a_crates_lock_is_weighed_again_past_that_crates_files() {
     let past = |head: &str, main: &str| stood(&[head], &[main]);
     assert_eq!(
         [
             past("modules/net/Cargo.lock", "modules/net/src/y.rs"),
-            past("modules/net/Cargo.toml", "modules/net/deep/a.rs"),
+            past("modules/net/Cargo.lock", "modules/net/deep/a.rs"),
             past("Cargo.lock", "docs/b.md"),
             // Another crate's file, and one above the head's crate.
-            past("modules/net/Cargo.toml", "modules/network/x.rs"),
-            past("modules/net/deep/Cargo.toml", "modules/net/x.rs"),
+            past("modules/net/Cargo.lock", "modules/network/x.rs"),
+            past("modules/net/deep/Cargo.lock", "modules/net/x.rs"),
         ],
         [false, false, false, true, true],
-        "a head that moves a Cargo.toml or Cargo.lock isn't weighed again past a main \
-         that moved a file under its folder, or is past one that moved another's"
+        "a head that moves a Cargo.lock isn't weighed again past a main that moved a \
+         file under its folder, or is past one that moved another's"
     );
     let got = told("apart-builder", &["docs/b.md"], &["modules/net/Cargo.lock"]);
-    let them = "it, a file under the folder of a Cargo.toml or Cargo.lock the head moves";
+    let them = "it, a file under the folder of a Cargo.lock the head moves";
     assert_eq!(
         got,
         stands(ONE.0, them, ""),

@@ -8,11 +8,17 @@
 //! of the agent's own program is passed over: a worker machine's
 //! launcher takes that to the door a session begins by, in a home of
 //! its own and never in the fence.
+//!
+//! A start is refused a home in the same way, by the machine that
+//! would begin it, which names the call a start names its folder by.
+//! That machine is told a start alone, so the node a sprout was asked
+//! of says the sprout's call in its place ([`a_sprouts`]).
 
 use std::path::Path;
 
 use super::{Shared, refused};
 use crate::declared::{Declared, Kind};
+use crate::hold::start;
 use crate::store::Store;
 use crate::wire::{By, Run};
 
@@ -23,6 +29,31 @@ use crate::wire::{By, Run};
 pub(super) const AT_HOME_STRICTLY: &str = " would begin this run at home, which its strict fence \
      won't let it write, so the run must name the folder of the work it's for: \
      `mycelium run --folder DIR -- COMMAND`";
+
+/// How a machine ends its refusal of a start it won't begin at home
+/// ([`start::begins_strictly`]), after what opens it
+/// ([`start::AT_HOME_STRICTLY`]): the call a start names its folder
+/// by.
+const A_STARTS_CALL: &str = ": `mycelium start --folder DIR -- COMMAND`";
+
+/// How that refusal ends where the start is a sprout's: the call a
+/// sprout names its folder by.
+const A_SPROUTS_CALL: &str = ": `mycelium sprout --in DIR -- WORDS`";
+
+/// `why`, what refused a sprout's start, as the sprout's asker is
+/// told it: a machine's refusal to begin the start at home ends on
+/// the sprout that names a folder, since its asker asked a sprout
+/// and made no start; any other refusal is as it came. How it opens
+/// stays word for word, so whoever reads it by that reads nothing
+/// else.
+pub(super) fn a_sprouts(why: String) -> String {
+    let opens = start::AT_HOME_STRICTLY;
+    let a_starts = format!("{opens}{A_STARTS_CALL}");
+    if !why.contains(&a_starts) {
+        return why;
+    }
+    why.replace(&a_starts, &format!("{opens}{A_SPROUTS_CALL}"))
+}
 
 /// What follows the realm's `agent` program, or `pi`, where `words`
 /// open with it named bare; none where they open with anything else,

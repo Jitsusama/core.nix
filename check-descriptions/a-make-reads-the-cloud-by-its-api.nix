@@ -7,7 +7,11 @@
   a command whole in it, and one wait the cloud holds until the insert ends, each given no more
   seconds than the make has left, the insert written in the place's folder and the VM's id the
   one it says, asked of gcloud where it says none; an insert the cloud ends with an error is its
-  refusal in the cloud's words, and one it never ends fails the make at its own end, its VM
+  refusal in the cloud's words; one still running at the seconds the make waits on it, its VM's
+  disks said, is the make's answer, the VM standing, the insert kept and said in `stops`, and the
+  place's first link waits on it, said gone in mycelium's words where it ends with an error, taken
+  from the place where it ends done, and left where it runs past that link's wait; one whose
+  disks aren't said is waited on, and one never ended then fails the make at its own end, its VM
   deleted; a create the API refuses outright is asked of gcloud, one it answers nothing to, with
   a fault of its own or that it gave up reading is asked after by gcloud first, the VM the make's
   where its insert ends done, the create's refusal where it ends with an error, read of that

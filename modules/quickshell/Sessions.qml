@@ -2596,7 +2596,9 @@ Singleton {
         root.viewKept();
         if (root.placeable() && (root.reopening?.behind.length ?? 0) > 0)
             root.placeBehind();
+        root.refusedJudged();
     }
+    onParkedChanged: root.refusedJudged()
     // A pi begun that ended since, never having said it runs, may be begun
     // again at once (Reopening.seenEnded).
     onEndingChanged: root.begunAt = Reopening.seenEnded(root.begunAt, root.ending,
@@ -3873,11 +3875,15 @@ Singleton {
         }
     }
     // The machine queue's verdict, read as it is now: it's written every few
-    // seconds, and only a reopening asks.
+    // seconds, and only a reopening asks. Every read waits for the file, not
+    // only the first: once loaded, a reload reads in the background and
+    // text() answers what the look before read, so each reopening was paced
+    // by the verdict before its own, and the first after two minutes' quiet
+    // by one too old to be heard, which holds nothing back (Reopening.js).
     FileView {
         id: machineQueue
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/jobs/queue.json`
-        blockLoading: true
+        blockAllReads: true
         printErrors: false
     }
     function hasRoom() {
@@ -8127,8 +8133,10 @@ Singleton {
         steerUnasked(address, fields, then);
     }
     // The same of the shell's own, which is no going there of Joel's: a
-    // session reopened told to carry on.
-    function steerUnasked(address, fields, then) {
+    // session reopened told to carry on. `said`, where given, says what
+    // became of it by the node's answer in steered's place, as a talk's
+    // does (talked), and gives whether it was put.
+    function steerUnasked(address, fields, then, said) {
         const upper = PiSource.capitals(address);
         // One out of an address's shape names no session: nothing is
         // sent, no row is told it was refused, and its caller hears it
@@ -8141,7 +8149,7 @@ Singleton {
         }
         const sent = PiSource.reaches();
         PiSource.steer(upper, fields, answer => {
-            const put = steered(upper, answer, fields?.act ?? "");
+            const put = said ? said(answer) : steered(upper, answer, fields?.act ?? "");
             if (then)
                 then(put, answer, sent);
         });
@@ -8190,7 +8198,8 @@ Singleton {
     // Talks to a session: the words go with an id, so the session writes
     // what became of them where the launcher reads its talks. None go to a
     // session this machine only hears of, which the node hands no words:
-    // its caller, told false, keeps them in its field.
+    // its caller, told false, keeps them in its field. One sent in the
+    // moment before its row says so is judged by its answer (talked).
     function talk(address, words) {
         const text = words.trim();
         if (text === "")
@@ -8202,8 +8211,68 @@ Singleton {
         }
         // Talk gives a parked session a turn, as a question would: the node
         // wakes one parked here once its words are in its inbox.
-        steer(address, { text: text, id: `talk-${Date.now()}` });
+        visit(PiSource.capitals(address));
+        steerUnasked(address, { text: text, id: `talk-${Date.now()}` }, null,
+            answer => talked(address, text, answer, ""));
         return true;
+    }
+
+    // A talk's words the node refused for a session that lives on a machine
+    // this one only hears of, as it does in the moment it knows the session
+    // far and its row here doesn't say so yet (HeardOf.js): said once for
+    // each, with the machine it lives on, for the launcher to lay them back
+    // where they were typed or keep them where no field shows them.
+    signal refusedAfar(string address, string words, string machine)
+    // The talks the node refused whose session doesn't read far yet, by its
+    // address in capitals, judged again as its row changes until it reads
+    // far or no row holds it (HeardOf.js's judged). Only the judgement
+    // waits here: the words are kept on disk from their Return (Drafts.qml),
+    // so a shell started meanwhile loses the laying back, never the words.
+    property var talksRefused: ({})
+    // Says what became of a talk of `words` to the session at `address`, by
+    // the answer to it, the node's or the agents daemon's passing the
+    // node's on, and whether it was put: as any steer's is said (steered,
+    // with the `act` its hand names it by), but for one the node refused in
+    // words whose session reads far by then, which is said by refusedAfar
+    // alone, never in the node's sentence beside it. One refused so whose
+    // session doesn't read far yet is said as the node said it, and waits
+    // to be judged again (talksRefused).
+    function talked(address, words, answer, act) {
+        return refusedTalk(address, words, answer) ? false : steered(address, answer, act);
+    }
+    // Judges a talk of `words` to the session at `address` by the `answer`
+    // to it, and gives whether it was refused for a session that reads far
+    // by then, said by refusedAfar: for a hand that says its answer itself,
+    // as a served row's Talk does (ReadyRows.qml).
+    function refusedTalk(address, words, answer) {
+        const upper = PiSource.capitals(address);
+        if (upper === "" || !HeardOf.refuses(answer))
+            return false;
+        const judged = HeardOf.refusedTalk(talksRefused, upper, String(words), livesOn(upper));
+        talksRefused = judged.pending;
+        if (judged.far.length === 0) {
+            Report.say(`refused ${upper}: judged again as its row changes`);
+            return false;
+        }
+        Report.say(`unsteered ${upper}: it lives on another machine, its words kept`);
+        refusedSaid(judged.far);
+        return true;
+    }
+    // Judges the talks that wait again, as the sessions' rows change: each
+    // by the row livesOn reads its session's machine from, or none.
+    function refusedJudged() {
+        if (Object.keys(talksRefused).length === 0)
+            return;
+        const listed = address => running.concat(parked)
+            .some(one => PiSource.capitals(one.address) === address);
+        const judged = HeardOf.judged(talksRefused,
+            address => (listed(address) ? livesOn(address) : null));
+        talksRefused = judged.pending;
+        refusedSaid(judged.far);
+    }
+    function refusedSaid(far) {
+        for (const one of far)
+            refusedAfar(one.address, one.words, one.machine);
     }
 
     // What a session is, for the launcher to keep one row of it: its window,

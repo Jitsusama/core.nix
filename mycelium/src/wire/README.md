@@ -34,9 +34,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carry.rs`: what a link says to its node as it connects to carry
   that node's asks: the machine it reaches and each kind of ask it
   carries, a word a kind, read and written by one table.
-- `carry_asked.rs`: a carry of a machine's one session that a
-  program on the machine that made that one asks, and who asks it:
-  the unit the program runs in, why, and how long its order stands.
+- `carry_asked.rs`: a carry of a machine's sessions that a program
+  on the machine that made that one asks, or the cell that started
+  them, and who asks it: the unit it runs in, why, how long its
+  order stands, and of a starter its cell and the lane's hold.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
@@ -73,8 +74,8 @@ What `../wire.rs` keeps apart from itself for its length:
   asked it at its own socket by a window and by the end of a link
   it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
-- `keeps.rs`: the folders a node was started with, as it answers
-  an ask for them.
+- `keeps.rs`: what a link that comes in reads of its node, the
+  folders it was started with and whether it relays among them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.
@@ -116,7 +117,8 @@ What `../wire.rs` keeps apart from itself for its length:
   shape reads as none, which the words of who asked a start share.
 - `orchestrates.rs`: what a session says it orchestrates, which a
   node answers and keeps nothing of.
-- `passed.rs`: a pick passed on: what the end of a node's link
+- `passed.rs`: a pick passed on, or a clearing of an ask, which
+  goes in a pick's frame: what the end of a node's link
   with the machine a pick was made on hands that node, for a
   session living on another machine again, read whatever its shape
   with the words it is refused in and each word's bound; and the

@@ -35,16 +35,25 @@ of every session is here.
   the rule). A pass that takes holds a lock, so two never run at
   once; a folder a mount lies in stays. One that holds more than a
   capture keeps is set aside whole with a note and goes after seven
-  quiet days its machine's passes counted, unless a repository in it
-  holds work no remote has (`lib/internal/room/lane-aside.ts`); a
+  quiet days its machine's passes counted, once the work its
+  repositories hold that no remote has is kept whole beside it and
+  read back, on the same disk and only while that disk would be
+  under nine tenths full with it, and never at the pass that first
+  asked for that work (`lib/internal/room/lane-aside.ts`); a
   living session
   gets it back, under the same lock, by the sweeper's
   `--session-folders-back=NAME`, and is read from then on as a
-  session of that folder. `scripts/pi-sweep.ts` runs it.
+  session of that folder. `scripts/pi-sweep.ts` runs it. Known
+  wrong: the file of who asked for which folder back keeps a row
+  for a folder that has since gone, and no pass drops one, so it
+  only grows, by a line a folder asked back.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end
-  counted only by the rules its node noted it by.
+  counted only by the rules its node noted it by. It asks every
+  worker socket the machine laid and tells the reader each one's
+  realm where the environment names none, as a timer's run does
+  (`lib/mesh/nodes-asked.ts`).
 - `asker-at-birth.ts`: who a hypha says asked for it as it is made:
   the person where the run that makes it is on a line of theirs,
   else the hypha its session is on, whose work it then is and whose

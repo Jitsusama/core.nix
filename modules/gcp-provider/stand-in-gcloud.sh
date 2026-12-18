@@ -18,7 +18,10 @@
 # the first describe is refused and the next says it done, or in
 # $LATE_ERRED, where it says the
 # insert ended done with an error, as Compute Engine does when the
-# quota runs out after the VM is listed, and the VM is gone. There is
+# quota runs out after the VM is listed, and the VM is gone. An
+# operation stand-in-curl.sh keeps, as of a create asked of the API, is
+# said by `operations describe` of its name as that file says it, its
+# status and its first error's code. There is
 # no `operations wait`, as gcloud has none. While $WAITS_SAID is set it
 # adds to $ASKED what each ask of a make was asked within, the words of
 # the `timeout` that runs it, and the second it was asked in: a create
@@ -558,6 +561,11 @@ case "${1:-} ${2:-} ${3:-}" in
   name=${op#operation-insert-}
   name=${name%-"${zone}"}
   format=$(flag format "$@")
+  if [[ "${op}" =~ ^operation-[a-zA-Z]+-[0-9]+$ && -f "${CLOUD:?}-beside/operations/${op}" &&
+    "${format}" = 'value(status,error.errors[0].code)' ]]; then
+    jq -r '[.status, .error.errors[0].code // ""] | join("\t")' "${CLOUD}-beside/operations/${op}"
+    exit 0
+  fi
   [[ "${op}" = "operation-insert-${name}-${zone}" && -f "${CLOUD:?}/${name}" &&
     "${format}" = 'value(status,error.errors[0].code)' ]] || {
     printf 'stand-in gcloud: asked operations describe %s %s, which it never is\n' "${op}" "$*" >&2

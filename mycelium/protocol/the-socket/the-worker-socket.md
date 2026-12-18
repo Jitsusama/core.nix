@@ -96,8 +96,12 @@ presence stands, and the leases the node wrote for it (below), until
 a process below that hold presents or the hold ends or parks, since a
 parked hold runs no program to start again. Nor does it stand where
 this node's record of carries says its session was carried from
-here, read as the node reads a carried end but for the sight of
-that session on this machine, which is this very presence: a pi its
+that hold, read as the node reads a carried end but for the sight
+of that session on this machine, which is this very presence, and
+by the carries ordered since that hold began alone. A carry ordered
+before a hold began is one its session came back from, into that
+hold, so a session back from a carry stands there as any other
+does, and is kept where it parks. A pi its
 holder runs itself hands its window to the join of its carried
 session and leaves by a park woken at once, so the hold lives on
 and runs no session, and a presence standing for it would refuse
@@ -749,7 +753,10 @@ collection took before then is named to no start. What the node
 knows of the lay is kept beside its holds as `laid-harness.first`,
 JSON: the path laid, the path before it, and the hold that went
 first with its session, when it went and what became of it, so a
-node started again waits on the same hold. And a session names no
+node started again waits on the same hold. How the lay stands is
+said with the machine's record, as `lay` (The Socket), and on its
+sensed line (Receptors), so whoever follows a harness laid there is
+told of a lay that stopped and of its lifting. And a session names no
 harness in its node's store for itself: an `AgainOwn` whose
 `--harness-tree` is a path within the store, as named or once its
 links are followed, is refused, since a harness there is one root
@@ -1780,31 +1787,46 @@ stays that machine's to read.
 cell at that address was told, at once or waiting: `{"Ok": {"Sensed":
 [...]}}`. Who reads is told by the kernel's word and the node's own
 records, never the ask's. The asking process must run in one hold kept
-here, whatever fence that hold was started in, and be told from any
+here and be told from any
 that took its number since it connected, so one whose start the node
 couldn't read is refused; the session read is the one whose presence
 the node stamped with that hold's wake and that goes by the address
 asked. Which session a hold runs is that hold's own word, as is the
-address its presence goes by, so it reads its own
-records of units the table opens to every cell, and of senses refused,
-and none of a unit open to some fences only. Where any want of its
+address its presence goes by, but the fence the node started that
+hold in is the node's own word, sealed where no session writes, and
+the read is judged by it as the rows a lane is named are: it reads
+its own records of units the table opens to a cell so fenced, and of
+senses refused, and none of a unit shut to that fence. Where the node
+says no fence of the hold, or what says it isn't the node's word
+alone, as it never is where the node's sessions run as its own
+account, the read is judged as a strictly fenced cell's, which is
+shown what the table opens to every cell. Nothing a presence or the ask
+says of a fence is weighed. Where any want of its
 own holds a record it isn't shown, the answer ends with one line
 more, `{"held_back": N, "why"}`, saying how many such wants and why,
+the fence the read was judged at among it,
 which names no unit, want or count of theirs and carries no `want` or
 `seq`, so no reader takes it for a record or asks on past it. It is
 the same line whatever `after` is, so N moves only as a want first
 holds such a record or goes, as a table opens a unit beneath one to
-every cell or no longer does, as a sense taken turns refused, or as
+that fence or no longer does, as the node says a stricter fence of
+the hold, as a sense taken turns refused, or as
 its cell's records move under another session of the cell, and tells
 nothing of when one moved or how far the node has counted; where no
 want holds one, nothing is said. A session asking at the node's own
 socket that the node proves only by the name its process gives reads
-the same way and is told the same. A wait never ends for such a
-record, and reads once more as it ends, so it says how many it was
+as one strictly fenced does and is told the same, why saying that
+proof. A wait never ends for a record its reader isn't shown, and
+reads once more as it ends, so it says how many it was
 kept from then, and never answers none where a read would show a
-record. The node's log says that a read of a cell was proved only by
-name and how many records it was kept from, once a minute a cell at
-most, naming nothing else. Any other asker, a reader
+record. A wait is judged again as it ends: one whose hold the node
+said a stricter fence of while it stood is answered as a read asked
+at its end is. The node's log says that a read of a cell was judged
+at its hold's fence, or proved only by name, and how many records it was
+kept from, once a minute a cell at
+most, naming nothing else. A node from before this shows a lane what
+the table opens to every cell, whatever fence its hold was started
+in. Any other asker, a reader
 in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
 nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
@@ -2960,8 +2982,8 @@ no repository, as one whose `folder` is the word `none` does, since
 that launcher begins a lane's command in no folder but a tree or
 one of the lane's own, and a lane that names nothing is held to no
 folder. So does one from a hold that was cut no tree and stands in
-its sessions' home, where it is not strict; a strict one is refused that
-home by its start, which says so. Each is answered `no_repository`,
+its sessions' home, a strict one too, though its fence won't let
+it write that home. Each is answered `no_repository`,
 as above. On a machine whose node runs its sessions itself, as its
 own account, each begins in its asker's hold's folder. A lane that
 names a folder begins in that folder or doesn't begin: one that
@@ -3379,6 +3401,68 @@ log says which sessions claim it, the first four by id. Of an asker
 whose hold and session it could tell, the node's log says who
 asked, in which hold, and what came of it. An `EndStarted`
 on a connection holding a presence is refused.
+
+A connection may open with `{"CarryStarted": {"held", "to", "why"}}`,
+the carry of a lane the asker's cell sprouted on a machine beside
+this one to the machine `to`, as
+`mycelium holds <id> carry --to <machine> --why <why>` asks where
+no node's own socket is there and `MYCELIUM_WORKER_SOCKET` is
+told; any other field refuses it. It names the lane by the id its
+sprout was answered and nothing else of it: no hypha, since which
+hypha the lane works is what this node hears of the one session
+in its hold, and no machine it stands on, since that is this
+node's book and what it hears of where a carry moved it. `why` is
+one line of 512 bytes at most that holds no control or format
+character, and says something.
+
+The asker is read, and the lane judged its cell's, exactly as an
+`EndStarted` is: not the asker's own hold, the book's newest start
+held as `held` naming that session's address its starter and the
+asking hold the one it was sprouted from, or one the node says its
+session came back from, and no two sessions on the lane's machine
+claiming the hold. Where a carry moved the lane, the node
+follows it as an end does, to the machine and the hold it hears
+the sessions of that start all stand in. A lane that stands on
+this machine, by the book or by what the node hears, is carried
+for no starter: its session carries itself.
+
+The node carries nothing. It asks the machine the lane stands on,
+through the link reaching it, to carry every session of the
+lane's hypha to `to` (`Carry`, frame 16), saying under `asked`
+the asking hold as `unit`, `why`, and `starter`: the cell's
+address and the hold the lane stands in there. That machine's
+node judges the carry again by its own book, tells the lane's
+session and carries it on, or refuses (The Socket, `CarryStart`).
+A link from before `starter`, at either end, is asked nothing and
+the asker is told so, since such an end would pass the carry on
+with its starter unsaid.
+
+It answers `{"Ok": {"CarriedStarted": {"machine", "held", "to"}}}`
+once that machine says its session is told: the machine this node
+asked, which is the one a carry moved the lane to where one
+did, the hold by the id the cell asked by, and the machine it
+goes to, by this node's words and none of that machine's. Told
+is not arrived: the lane's session carries its work and ends,
+and the carry is that machine's node's to see through, as any
+carry it keeps. Or it answers `{"Err": "why"}`, one line that opens with
+this machine's name. Where that machine refuses, the asker is
+told `<here> asked <machine> to carry <held>, and <machine>
+refused in its own words:` and after that why, bounded and made plain
+as an end's refusal passed on is. Where no answer came the word
+is this node's own: `<here> asked <machine> nothing, so <held>
+isn't carried:` where the carry never left, and `<here> sent
+<machine> the carry of <held> and no answer came, so it may be
+carried all the same; look where it runs before asking again:`
+where it went. A hold that is no lane of the asker's is refused
+in one set of words whichever it is, as an end's is, and one
+that more than one session claims in words that say to ask that
+session to carry itself. Of an asker whose hold and session it
+could tell, the node's log says who asked, in which hold, of
+which machine, and what came of it. A `CarryStarted` on a
+connection holding a presence is refused. A node from before this
+answers that it knows no such ask, which the command says as a
+node started before it took the carry of a lane its starter
+asks, to be told to the cell's orchestrator as a finding.
 
 A connection may open with `{"SproutedOwn": {}}`, the read of the
 lanes the asker's cell sprouted, for a cell that would end each as

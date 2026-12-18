@@ -1644,12 +1644,17 @@ the pass's parts: where its `on-its-word` file stands alone
 between the two, it keeps no word of the quest and another
 machine, no gift of it and no record, its ledger names no file
 outside that worker's own folder of the handover, and its scratch
-holds only ahead files and their marks there, it ends its share of
-the quest, takes those files, the folders left empty and the
-`on-its-word` file away, and writes no taking back, so the quest
-comes on that worker's word again. With anything more of the quest
-there it takes nothing away, and its log says what it holds. Known
-wrong: a node begun again binds nothing until a pass is bound
+holds only ahead files and their marks there, a `tmp` that holds
+nothing and a `bulk` of machines' folders that hold nothing, it
+ends its share of the quest, takes those files, the folders left
+empty and the `on-its-word` file away, and writes no taking back,
+so the quest comes on that worker's word again. With anything more
+of the quest there, a part of another session's pass among it, it
+takes nothing away, and its log says what it holds. Known wrong:
+an ahead file of another session of that worker's, no part of
+whose pass lies there, goes with the quest, and is sent again at
+that session's next binding; a node begun again binds nothing
+until a pass is bound
 anew; an ahead file asked for under a mark that is laid again
 before it is sent is sent only once the new mark is found; and a
 worker that has stopped naming the quest on the link is asked for
@@ -1991,7 +1996,21 @@ starts the log says so, each quest is walked once more as it is
 watched again, and looks go on as before. So that it seldom comes to
 this, a link's end raises its own limit on open files to all its hard
 limit and the system allow as it starts, as a node does, its log
-saying from what to what.
+saying from what to what and how many it holds open as it says so.
+
+macOS's stream holds open, for each path it is given, that path and
+every folder above it, and macOS starts no program by a pipe whose
+descriptor is numbered 10,240 or higher. So on a Mac an end
+gives its watcher the folder that holds every quest's record once,
+whole, and no path a record. What that one path hears of a record the
+end doesn't watch is let go as it is heard, before a look or a link is
+told of it. A record that is a link leading out of that folder is
+watched by its own path, the log saying so once, and a named scratch
+folder is watched by its own path on every system. Where the folder
+itself is heard removed or renamed, each record under it is walked
+and the folder is put to the watcher again at the look after. On
+Linux, whose watch holds no descriptor a path, each record is watched
+by its own.
 
 Whether a quest has ended here is its README's word, read by one
 open that waits on no pipe, judged by what was opened and read no
@@ -2559,8 +2578,23 @@ A change found while hearing the other end is said at the next look:
   other files' pieces leave of the seven a quest may ask ahead,
   whatever files hold its turns,
   and the README and then the handover's files are asked before the
-  rest of the quest's, which go by name, since a session carried
-  there waits on them. With four of its handover's files asked, a
+  rest of the quest's, since a session carried there waits on them.
+  The handover's files and the rest each go in an order of the
+  link's own: by a hash of the other end's name, the quest's id and
+  the file's key, least first, each file taking its place as the
+  other end names it. One that waits again unnamed, as an ask
+  that lapsed does, is asked behind those, by name. Several ends
+  that name one quest to a machine that lacks it are so each asked
+  for other files, and a body crosses about once: twice only where
+  one link's turn comes to a file while another's ask for it is on
+  its way. A file
+  another link brought by its turn, held under the hash this link's
+  other end named, takes no turn and is asked of no end; it is said
+  held, in place of the ask, to the machine that made this one
+  alone. The asks made together are said by name, the handover's
+  and the rest each in the turns their kind took, so a quest with
+  as many files waiting as are asked at once, or fewer, is asked
+  for them by name. With four of its handover's files asked, a
   quest's turn goes to a file that is none of the handover's while
   one waits, so the files of its record wait on a turn and never
   on a handover's backlog, which keeps every carry made through
@@ -2691,6 +2725,113 @@ A change found while hearing the other end is said at the next look:
   file, so a machine reset seconds after files were laid there holds
   them under their names with no bytes, which its node, started again,
   says as the worker machine's own change.
+- `{"Renamed": {"quest", "was"}}`: a hypha this end shares went by
+  the id `was` and goes by `quest`. It is said once a link,
+  ahead of the first `Shares` that names `quest`, only to an end
+  whose hello says `renames` (A Link), and only by an end the other
+  takes at its word: the end that made the other's machine, or
+  either of two machines no machine made, neither a worker. An end
+  that hears one holds the two ids to their shapes before either
+  names a path: `was` an id under `QEST`, and `quest` that id with
+  `HYPH` where `QEST` stood, its day and tag kept. One shaped
+  otherwise, and one from an end not taken at its word, as a
+  worker's or one from a worker beside this one, renames nothing
+  and is logged once a link.
+
+A shared hypha is renamed by `mycelium rename QEST-…`, asked on a
+machine no machine made. A folder a hand renames on one machine
+reads at the other end of a link as every file of the record
+deleted, so the share makes the moves itself. The command refuses,
+moving nothing, in one line that opens on the machine's name: a word
+that is no id under `QEST`; a machine another machine made; a hypha
+of which this machine keeps no record, scratch or ledger; one of
+which it keeps something under the id it would be given, since two
+hyphae are never merged; one that has ended here, which the harness
+renames on each machine apart; one whose record here waits for
+another machine's copy; a node that doesn't answer which machines
+and sessions there are; a machine that shares the hypha, by its
+ledger here or by a gift, and that a link reaches, whose node says
+no `takes_hyph`; such a machine no hello of which, read on a link
+here, says `renames`, since its end would be said neither id; a
+session that lives on the hypha on any machine, busy or idle, whose
+folders the rename would take from under it; and a hypha this
+account's configuration names by the older id and not the newer.
+The configuration says which it names in
+`mycelium/hyphae-named-<realm>` under the account's configuration
+folder, a line an id: the id whole, a tab, and where it is named.
+A machine with no such file names none.
+
+What a hello says of `renames` is kept for the command, which is a
+process of its own: `renames-read/<machine>` in mycelium's own
+folder, an empty file. Each hello read on a link that shares lays it
+where the hello says `renames` and takes it away where it doesn't,
+at either end; one that says what the mark does writes nothing. A
+node takes the mark away too as it lets go of a machine it made that
+is released for good. So the refusal judges the link a rename would
+be said on, whose build may be older than its node's. A sharer no
+link reaches is not judged by it, nor one reached only through
+another machine that made it.
+
+The moves are made holding the ledgers of both ids and this
+machine's gifts. A mark is laid first, `renamed/<quest>.moving` in
+mycelium's own folder, and while it stands no link looks at either
+id or says it. Where the rename was asked, each file of the record
+that the share carries is read for `was`, whole, with no letter or
+digit hard against it, and written with `quest` in its place, under
+the hypha's lock. A file past 4 MiB, one that is no UTF-8 text and
+one reached through a link are left. After that the ledger is set
+by as `shared/<quest>.moving`, which no look reads, and taken away
+from under `was` with what this process held back of it. The record's
+folder and the scratch's are each renamed, by one rename, with
+nothing inside opened. The marks `given`, `begun`, `siblings`,
+`asking` and `told-changed` hold for each machine under `was` are
+renamed, and the marks of a person's stop beside the ledger. The
+ledger is laid under `quest`, and the mark becomes `renamed/<quest>`,
+which stands for good. Nothing that stands under `quest` is ever
+written over: the move that would fails, and the mark of the moves
+under way stands. The lock file of the older id's ledger and what
+`before-share/` keeps under the older id stay as they are.
+
+The command prints a JSON line, `{"quest", "was", "mentions",
+"files", "said"}`: how many times the record's files said the older
+id, in how many files, and a sentence for whoever asked. Asked again
+of a hypha so renamed it answers so, with no mentions; asked
+again of one whose moves were cut short it finishes them, judged by
+nothing more.
+
+Each link reads the marks once a whole look, and a mark's move makes
+every link's next look whole. A link whose other end says `renames`
+and takes this end at its word says `Renamed` ahead of the hypha
+under `quest`; the files rewritten cross as any change this machine
+made. An end that hears it and keeps nothing under `was` does
+nothing. One that keeps something under both ids moves neither, and
+shares neither on that link until one is gone, which the log says.
+Otherwise it marks the moves as under way and makes them as above,
+rewriting no file, so no two machines write one file apart; where a
+process works inside the record or the scratch there, as a session
+does, it shares the hypha on no link and makes the moves at the
+first whole look that finds none. Moves cut short are finished by
+the next whole look of any link, but for those of a rename asked
+there that owes its files' rewriting, which asking again
+finishes.
+
+The older id finds the hypha too. A README that names it as
+`parent` names the record kept under the newer id, where none is
+kept under the older; a node asked for a hypha by the older id
+answers with the one it holds by the newer; and nothing is taken up
+under the older id beside the newer, by a worker's naming it or by
+another end's sharing it.
+
+An end whose hello says no `renames` can't read the word, so it is
+said neither id of a hypha renamed here: its copy stays under the
+older id and takes no change until its node is updated, which the
+log says once a link. An end that reads the word and is
+said none, as a machine served as a worker that this end didn't
+make is, the machine that keeps copies among them, is said the
+hypha under `quest` alone: it keeps its copy under the older id,
+which takes no change, and takes up nothing under the newer beside
+it. Two workers beside each other say none: each takes it from the
+machine that made it.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance
@@ -3024,9 +3165,12 @@ say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a
-deletion aren't waited on. It looks four times a second, as long as
-`--within` says, and prints one JSON line, as the harness's spawn
-reads it. Told no `--within`, it is given 120 seconds, and 120 more
+deletion aren't waited on. It looks as a ledger it reads moves on
+this machine, the quest's own or that of a quest above it, and a
+quarter of a second after its last look where none does or its
+watch of them can't be made, as long as `--within` says, and prints
+one JSON line, as the harness's spawn reads it. Told no
+`--within`, it is given 120 seconds, and 120 more
 past each look that finds fewer files lacked than any look before
 it: it goes on while files land, and ends `behind` 120 seconds
 after the last look that found fewer. It is judged by the fewest

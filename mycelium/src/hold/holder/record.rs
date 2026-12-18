@@ -33,6 +33,10 @@ pub(super) struct Kept {
     /// Whether a change couldn't be written and none has been written
     /// whole since, so the file says what an earlier one did.
     stale: bool,
+    /// The journal's line of the start that last failed, where no
+    /// start has succeeded since: never written, kept so that line
+    /// is said once and not at every wake that fails the same way.
+    unstarted: Option<String>,
 }
 
 impl Kept {
@@ -82,6 +86,7 @@ impl Record {
                 next: 0,
                 ended: false,
                 stale: false,
+                unstarted: None,
             }),
         };
         record.save(&record.kept())?;
@@ -223,12 +228,27 @@ impl Record {
     }
 
     /// Says the program runs again, as `pid`, started with `command`.
+    /// A start that fails after it is a failure of its own, so what
+    /// was said of one before it is forgotten.
     pub(super) fn runs(&self, pid: u32, command: &[String]) {
         self.changes(|kept| {
             kept.held.pid = pid;
             command.clone_into(&mut kept.held.command);
             kept.held.parked = false;
+            kept.unstarted = None;
         });
+    }
+
+    /// Whether `line`, the journal's of a start that failed, is news:
+    /// not the line said of the start that last failed, no start
+    /// having succeeded since. It is remembered as said.
+    pub(super) fn fails_anew(&self, line: &str) -> bool {
+        let mut kept = self.kept();
+        let anew = kept.unstarted.as_deref() != Some(line);
+        if anew {
+            kept.unstarted = Some(line.to_owned());
+        }
+        anew
     }
 
     /// What it says now of the terminals joined, kept with how the

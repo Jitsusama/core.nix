@@ -46,7 +46,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fs, io};
 
-use super::super::{Shared, Vouched};
+use super::super::{Shared, Vouched, at_home};
 use super::own;
 use crate::hold::is_an_id;
 use crate::lines::RefusalLine;
@@ -56,7 +56,7 @@ use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{lane, stood, told_apart};
-pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
+pub(super) use beside::{Asks, EndStarted, Ended, carried, ended, lacking, said_looser};
 use beside::{Begins, fenced_as};
 pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
@@ -163,7 +163,7 @@ pub(super) async fn sprout<S: Store>(
         sprouted_from: Some(hold.clone()),
     }));
     let gift = gives::gift(shared, &session, (asked, names.1), &mut start).await?;
-    let began = match node.started(start, 0).await {
+    let began = match node.started(start, 0).await.map_err(at_home::a_sprouts) {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {

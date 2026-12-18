@@ -10,14 +10,17 @@ The parts of `../holder.rs` kept apart from it:
   program fails: it keeps what it tried, the program and never the
   words, and where the command that failed was named for it, starts
   the command its record held before, where that names the same
-  session, parking only where that fails too.
+  session, parking only where that fails too. A start that leaves
+  it parked is said in the journal once, with the folder and the
+  system's error.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.
 - `record.rs`: the record a holder keeps beside its socket, what it
   holds, the terminals joined to it and the windows they said they
   are, written whole again at each change and taken away as the
-  holder ends.
+  holder ends; and, unwritten, what the journal was last told of a
+  start that failed.
 - `starting.rs`: how a holder makes each start of its program: the
   command it runs, the words it runs through, the folder it begins
   in and what it is told, and what is said of one that didn't start.

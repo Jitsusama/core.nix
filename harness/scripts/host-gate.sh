@@ -30,7 +30,10 @@
 # Whoever names it answers for its being that one. With eight files at
 # once the suite took about 20 minutes of a room on 4 December, and
 # with sixteen about nine of a room of 88 cores on 9 December, so a
-# room's `review.merge.gates` entry names its time.
+# room's `review.merge.gates` entry names its time. Where the room has
+# the cores, lent-check-gate.sh starts this gate as a lane beside the
+# check, to make that run and say how it ended, and hands the gate
+# that follows the check the word that it passed (gate-lanes.sh).
 #
 # Before any of that it holds the host generation (host/generation). A
 # running host keeps its own code while its conversations follow the
@@ -126,6 +129,11 @@ prose='(^|/)README\.md$'
 source "$(dirname "${BASH_SOURCE[0]}")/gate-objects.sh"
 # shellcheck source=gate-here.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-here.sh"
+# The words a run of test:host goes through where this gate is a lane,
+# which gate-lanes.sh fills, and none where it isn't.
+gate_lane_mine=()
+# shellcheck source=gate-lanes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gate-lanes.sh"
 gate_objects host-gate "$sha"
 # The commit as it was named, for a command a refusal prints, and as a
 # line says it: with the folder's own commit after it where the gate
@@ -270,6 +278,7 @@ if [[ -n $unwalked ]]; then
 fi
 if [[ ${#touched[@]} == 0 ]]; then
   echo "host-gate: $sha touches nothing pi hosts run, so test:host isn't needed"
+  gate_lane_done 0 unowed
   gate_passed host-gate
   exit 0
 fi
@@ -312,50 +321,40 @@ if [[ -z $GATE_FOLDER ]]; then
   set -e
 fi
 if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
-  # mycelium's client for the attach cases, as the room has it; fd, rg
-  # and script(1) are found on the PATH the gate was started with.
-  if ! attach=$(command -v mycelium); then
+  # mycelium's client for the attach cases, as the room has it
+  # (host-attach.sh); fd, rg and script(1) are found on the PATH the
+  # gate was started with.
+  attach=
+  # shellcheck source=host-attach.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/host-attach.sh"
+  if ! host_attach host-gate; then
     echo "host-gate: this room has no mycelium on its PATH, which test:host's attach cases run, so it can't run here at $sha." >&2
     exit 1
-  fi
-  # A room's own may be a wrapper script that picks the build to run.
-  # The attach cases read their client's bytes for what it can do, and
-  # a script holds none of it, so they're handed the build behind it,
-  # as the wrapper picks: the one the node published, then the image's,
-  # which the wrapper names in its first row that opens `own=`, as a
-  # room's image writes it. A build is a file this account can read and
-  # run that is no script itself; a folder can be "run" too. The file
-  # that names the published one is trusted no further than the PATH
-  # is, which names the wrapper and is this account's to set.
-  if [[ $(head -c 2 "$attach" 2> /dev/null) == "#!" ]]; then
-    wrapper=$attach
-    published=$(cat "${HOST_GATE_PUBLISHED:-/run/mycelium-taken/build}" 2> /dev/null) || published=
-    image=$(sed -n 's/^own=//p' "$wrapper" 2> /dev/null | head -n 1)
-    for each in "${published:+$published/bin/mycelium}" "$image"; do
-      if [[ -f $each && -r $each && -x $each && $(head -c 2 "$each" 2> /dev/null) != "#!" ]]; then
-        attach=$each
-        break
-      fi
-    done
-    if [[ $attach == "$wrapper" ]]; then
-      echo "host-gate: this room's mycelium, $wrapper, is a wrapper that names no build this account can run, so test:host's attach cases run it as it is, and say what it lacks." >&2
-    else
-      echo "host-gate: this room's mycelium, $wrapper, is a wrapper, so test:host's attach cases run the build behind it, $attach"
-    fi
   fi
   # As host-run.sh runs it on a lender: a file for each two cores, which
   # vitest.config.ts caps.
   cores=$(nproc 2> /dev/null || echo 2)
   gate_tools_here
   said=$gate_said/$asked_id.test-host.log
-  echo "host-gate: this room runs no keeper, so test:host runs here at $sha on $runtime"
-  set +e
-  gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
-    env PI_HOST_RUNTIME="$runtime" MYCELIUM_BIN="$attach" PI_HOST_ASKS_TWICE=1 \
-    PI_HOST_WORKERS="${PI_HOST_WORKERS:-$((cores / 2 > 0 ? cores / 2 : 1))}" \
-    bash -c '{ pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile; } && exec pnpm test:host'
-  ended=$?
-  set -e
+  # Handed the word that the run was made beside the check, at this
+  # commit on this runtime, and passed, the gate makes none: what it
+  # said lies where a run here keeps it. A gate started as that lane
+  # runs with a home of its own, and ends once it has said how.
+  if [[ -n $gate_hosted && $gate_hosted == "$asked_id $runtime" ]]; then
+    echo "host-gate: this room runs no keeper, so test:host ran here at $sha on $runtime, beside the check"
+    ended=0
+  else
+    echo "host-gate: this room runs no keeper, so test:host runs here at $sha on $runtime"
+    set +e
+    gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
+      env PI_HOST_RUNTIME="$runtime" MYCELIUM_BIN="$attach" PI_HOST_ASKS_TWICE=1 \
+      PI_HOST_WORKERS="${PI_HOST_WORKERS:-$((cores / 2 > 0 ? cores / 2 : 1))}" \
+      ${gate_lane_mine[@]+"${gate_lane_mine[@]}"} \
+      bash -c '{ pnpm install --frozen-lockfile > /dev/null 2>&1 || pnpm install --frozen-lockfile; } && exec pnpm test:host'
+    ended=$?
+    set -e
+    gate_lane_done "$ended" ran "$ended" "$runtime"
+  fi
   if [[ $ended == 0 ]]; then
     echo "host-gate: test:host passed here at $sha on $runtime"
     gate_here_twice "$said" "$sha" || true

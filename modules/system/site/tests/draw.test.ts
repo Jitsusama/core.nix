@@ -319,8 +319,8 @@ it("says why there are no machines to draw, and still draws the parts across the
   const why = (says: string) => bare(outline(systemTold([], { says }), [], NOW));
   assert.deepEqual(why("the node knows of no machine"), ["The node knows of no machine."]);
   assert.deepEqual(
-    why("just now net --json ended with 1: no route."),
-    ["Just now net --json ended with 1: no route."],
+    why("just now net status --json ended with 1: no route."),
+    ["Just now net status --json ended with 1: no route."],
     "a why ending in its own mark didn't end once",
   );
   assert.deepEqual(why("is the modem on?"), ["Is the modem on?"]);

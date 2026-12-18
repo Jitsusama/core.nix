@@ -4,7 +4,7 @@
 //! machine it names takes and by which word of its own, what never
 //! crosses so, and what takes the mark away.
 
-use super::beside_record::{made_two, talk_beside, told_by};
+use super::beside_record::{link_home, made_two, talk_beside, told_by};
 use super::*;
 
 /// The ahead file of skiff's session `s1`, in skiff's own folder of
@@ -165,6 +165,83 @@ fn an_ahead_file_said_before_a_word_stood_to_take_it_by_is_taken_once_one_stands
         in_scratch(&tern, QUEST, FILE).as_deref(),
         Some(FIRST),
         "what skiff said before tern's word stood lands once it stands"
+    );
+}
+
+// What tern kept of a file said before any word stood is kept no
+// more once the handover is marked as taken for a carry, on the
+// ground that the carry's gift has the file said again with the
+// rest. So it is: skiff, which said the hypha to tern with no
+// folder until the gift, says every file whole at the gift, the
+// ahead file among them though nothing changed in it.
+#[test]
+fn a_bound_ahead_file_tern_kept_unasked_crosses_at_the_carrys_gift() {
+    let (_osprey, skiff, tern) = tern_given_nothing();
+    passed(&skiff, FIRST);
+    left_in_scratch(&skiff, QUEST, TALK, b"its talk\n");
+    bound(&skiff, "tern");
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, FILE),
+        None,
+        "the control: no word standing on tern, the ahead file is kept and not asked for"
+    );
+
+    let given = skiff.places.give("tern", QUEST);
+    given.expect("given, as a carry gives it");
+    let marking = tern.places.marking("skiff", QUEST, None, true);
+    let marked = marking.on_its_word().make();
+    marked.expect("marked, as an arrival let on skiff's own word marks it");
+    talk_twice(&mut ends);
+    talk_twice(&mut ends);
+    assert_eq!(
+        (
+            in_scratch(&tern, QUEST, FILE).as_deref(),
+            in_scratch(&tern, QUEST, TALK).as_deref()
+        ),
+        (Some(FIRST), Some(&b"its talk\n"[..])),
+        "the ahead file lands with the rest of skiff's folder, by the carry's road"
+    );
+}
+
+// A link to the machine that made a worker is no link between two
+// workers. That machine, which asked a carry back, takes a bound
+// ahead file as it takes any file the worker hands over, and says
+// of it what it says of the file beside it, word for word in kind
+// and number: nothing is said there of where an ahead file landed.
+#[test]
+fn the_machine_that_made_a_worker_says_of_its_ahead_file_what_it_says_of_any() {
+    let (osprey, skiff, _tern) = tern_given_nothing();
+    passed(&skiff, FIRST);
+    left_in_scratch(&skiff, QUEST, TALK, b"its talk\n");
+    bound(&skiff, "tern");
+    asked_back(&osprey, "skiff");
+    let (mut near, mut far) = link_home(&osprey, &skiff);
+    let (mut by_osprey, _) = talk_heard(&mut near, &mut far);
+    by_osprey.extend(talk_heard(&mut near, &mut far).0);
+    assert_eq!(
+        (
+            in_scratch(&osprey, QUEST, FILE).as_deref(),
+            in_scratch(&osprey, QUEST, TALK).as_deref()
+        ),
+        (Some(FIRST), Some(&b"its talk\n"[..])),
+        "the control: both files of skiff's folder stand on the machine that made it"
+    );
+    let said = |file: &str| {
+        let key = (QUEST.to_owned(), format!("scratch/{file}"));
+        let names = |say: &&Say| files_named(std::slice::from_ref(*say)).contains(&key);
+        let kinds = by_osprey.iter().filter(names).map(std::mem::discriminant);
+        kinds.collect::<Vec<_>>()
+    };
+    assert!(
+        !said(TALK).is_empty(),
+        "the control: that machine names a file it takes as it asks for it"
+    );
+    assert_eq!(
+        said(FILE),
+        said(TALK),
+        "it says of the ahead file what it says of the file beside it, and no more"
     );
 }
 
@@ -494,6 +571,80 @@ fn a_word_held_for_a_pass_alone_is_let_go_with_what_the_pass_left() {
         (Some(FIRST), None),
         "the file stands on skiff as its session wrote it, and comes to tern by nothing"
     );
+}
+
+// The harm, read from the programs that lay a pass and none run:
+// this machine's node makes the hypha's `tmp` for each run of the
+// harness that lays or drops a pass, and the harness takes a
+// dropped pass's parts out of `bulk/skiff` and leaves the folders.
+// So where a pass was really laid the scratch never held the
+// handover alone, and the hypha was never let go. Folders that hold
+// nothing are what the pass left, and go with its ahead file.
+#[test]
+fn a_pass_let_go_takes_the_empty_folders_its_laying_left() {
+    let ((_osprey, _skiff, tern), _ends) = passed_ahead_to_tern();
+    let scratch = tern.places.scratch.join(QUEST);
+    for left in ["tmp", "bulk/skiff", "bulk/heron"] {
+        fs::create_dir_all(scratch.join(left)).expect("a folder a pass's laying left");
+    }
+
+    let let_go = tern.places.let_go_of_a_pass("skiff", QUEST);
+    assert_eq!(
+        let_go,
+        Ok(true),
+        "a `tmp` and a `bulk` that hold no file are what a pass left, and the hypha is let go"
+    );
+    let marked = tern.places.held_on_its_word("skiff", QUEST);
+    assert!(
+        !marked.expect("the mark is looked for") && !tern.places.ledgers().shares(QUEST),
+        "tern holds the hypha on skiff's word no more, and shares it no more"
+    );
+    assert!(
+        !scratch.exists(),
+        "and the folders go with the ahead file: none of the hypha's scratch stands on tern"
+    );
+}
+
+// What is let go with no person's word is only what holds
+// nothing. A part of another session's pass, or a file a run left
+// in the hypha's `tmp`, is more than this pass left, and all of it
+// stays: the word, the file found and the ahead file.
+#[test]
+fn a_file_in_a_folder_a_pass_left_keeps_the_hypha_from_being_let_go() {
+    let files = [
+        "tmp/a-run-left",
+        "bulk/skiff/s2.ahead.1.1.tar",
+        "bulk/skiff/s2.ahead/talk.jsonl",
+        "bulk/heron/s3.scratch.1.tar",
+        "bulk/kept.json",
+    ];
+    for file in files {
+        let ((_osprey, _skiff, tern), _ends) = passed_ahead_to_tern();
+        let at = tern.places.scratch.join(QUEST).join(file);
+        fs::create_dir_all(at.parent().expect("it lies in a folder")).expect("its folder");
+        fs::write(&at, b"kept\n").expect("a file left there");
+
+        let let_go = tern.places.let_go_of_a_pass("skiff", QUEST);
+        let why = format!(
+            "{QUEST} is held on skiff's own word still: this machine holds more in that \
+             hypha's scratch than a pass's ahead files"
+        );
+        assert_eq!(
+            let_go,
+            Err(why),
+            "with {file} in the hypha's scratch on tern, nothing is let go"
+        );
+        let marked = tern.places.held_on_its_word("skiff", QUEST);
+        assert!(
+            marked.expect("the mark is looked for") && at.is_file(),
+            "with {file} on tern, the word and that file stand"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, FILE).as_deref(),
+            Some(FIRST),
+            "with {file} on tern, the ahead file stands"
+        );
+    }
 }
 
 // A session whose pass was dropped may pass again, to the same

@@ -53,6 +53,13 @@ fn still_at(at: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -
 }
 
 impl Guard {
+    /// How many disks it watches, measured yet or not: a status says
+    /// only those something has measured.
+    #[must_use]
+    pub fn disks_watched(&self) -> usize {
+        self.watched.len()
+    }
+
     /// The pool `path` lies on, as the step's thread looks it up
     /// at each look the README lists as held beside a folder's
     /// first: held as out for as long as the look is, as that one

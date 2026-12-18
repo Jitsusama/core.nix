@@ -28,14 +28,21 @@
 //! longest of those. A carry its node told of and said no time for,
 //! as a node from before tells every carry and any node one on its
 //! way, is a move whose end wasn't said, and takes no time said
-//! anywhere.
+//! anywhere. A carry that failed at `find` is an order refused
+//! before a session was told of it, and no move.
 //!
 //! How it landed is the arrival's own word and nothing softer: whole
 //! where its file says `whole`, and of a scratch it brought that it
 //! was laid and nothing needed stayed. One whose scratch was laid
 //! only later landed short, mended or not. A file that still says it
 //! is arriving, one another carry left and no file at all are not
-//! known, counted apart from whole and from short.
+//! known, counted apart from whole and from short. Of a carry its
+//! node told of, whose arrival's file may come home by no road, the
+//! machine it landed on says the same word of the same file beside
+//! the sworn line it tells this one's node, which keeps it
+//! (`moves/landed.rs`). That word names its carry and a file names
+//! none, so the word is the move's where it was said; a move no
+//! file and no such word says of is not known.
 //!
 //! Software began a move where its line names the node as who ordered
 //! it, `node@<machine>`: a program asked the carry of the node, or the
@@ -61,9 +68,13 @@ use serde_json::Value;
 use crate::carry::through;
 use crate::timings::{Act, CARRIED, CARRIED_KEPT, Carry, Moved, Timed, Took};
 
+pub mod landed;
+mod legs;
 #[cfg(test)]
 mod tests;
 mod told;
+
+use legs::Legs;
 
 /// The folders of a quest's scratch another machine's outbox lands in
 /// open with this, that machine's name after it
@@ -235,6 +246,13 @@ fn sound(carry: &Carry) -> bool {
         && (carry.sessions.iter()).all(|moved| plain(&moved.session, NAME_MOST))
 }
 
+/// Whether `carry` told a session to go. One that failed at `find`
+/// is an order refused before any session was told of it: it
+/// carried nothing, so it is no move and no arrival is its.
+fn began(carry: &Carry) -> bool {
+    carry.record.failed.as_deref() != Some("find")
+}
+
 /// The steps of `carry` for the session `moved`, whose arrival took
 /// `arrive` where a file says so.
 fn steps(carry: &Carry, moved: Option<&Moved>, arrive: Option<&Timed>) -> Vec<Took> {
@@ -275,8 +293,15 @@ fn steps(carry: &Carry, moved: Option<&Moved>, arrive: Option<&Timed>) -> Vec<To
 /// What the file of `moved`'s arrival says of `carry`, read in the
 /// `quest`'s scratch on the machine `here`: how it landed, and how
 /// long its arrival took. A file stamped outside the carry, give or
-/// take two clocks, is another carry's.
-fn arrival(quest: &Path, here: &str, carry: &Carry, moved: &Moved) -> (Landed, Option<Timed>) {
+/// take two clocks, is another carry's, and so is one stamped nearer
+/// another of `legs`, the carries read.
+fn arrival(
+    quest: &Path,
+    here: &str,
+    carry: &Carry,
+    moved: &Moved,
+    legs: &Legs,
+) -> (Landed, Option<Timed>) {
     let record = &carry.record;
     let to = record.to.as_deref().unwrap_or_default();
     let file = if to == here {
@@ -296,22 +321,14 @@ fn arrival(quest: &Path, here: &str, carry: &Carry, moved: &Moved) -> (Landed, O
         let after = at >= asked.checked_sub(CLOCKS_APART).ok()?;
         let before =
             ended.is_none_or(|ended| ended.checked_add(CLOCKS_APART).is_ok_and(|by| at <= by));
-        (after && before).then_some(said)
+        (after && before && legs.own(carry, moved, at)).then_some(said)
     };
     let Some(said) = read() else {
         return (Landed::Unknown, None);
     };
     let timed = serde_json::from_value::<Timed>(said["timed"]["arrive"].clone()).ok();
     let timed = timed.as_ref().map(kept);
-    if said["arriving"] == true || !said["whole"].is_boolean() {
-        return (Landed::Unknown, timed);
-    }
-    let scratch = &said["scratch"];
-    let laid = scratch.is_null()
-        || (scratch["laid"] != false && scratch["stayedNeeded"].as_u64().unwrap_or(0) == 0);
-    let whole = said["whole"] == true && laid && said["scratchLate"].is_null();
-    let landed = if whole { Landed::Whole } else { Landed::Short };
-    (landed, timed)
+    (landed::by_record(&said), timed)
 }
 
 /// How `carry` ended.
@@ -326,14 +343,15 @@ fn ended(carry: &Carry) -> End {
 
 /// Each move `carry` records, a session a move, read against the
 /// arrivals the `quest`'s scratch holds on the machine `here`, which
-/// knows the machine it went to or not, as `to_known` says.
-fn moves_of(carry: &Carry, quest: &Path, here: &str, to_known: bool) -> Vec<Move> {
+/// knows the machine it went to or not, as `to_known` says; `legs`
+/// are the carries read, which say whose an arrival's file is.
+fn moves_of(carry: &Carry, quest: &Path, here: &str, to_known: bool, legs: &Legs) -> Vec<Move> {
     let record = &carry.record;
     let one = |moved: Option<&Moved>| {
         let asked = moved.and_then(|moved| moved.asked.as_deref());
         let asked = asked.filter(|asked| asked.parse::<jiff::Timestamp>().is_ok());
         let (landed, arrive) = moved.map_or((Landed::Unknown, None), |moved| {
-            arrival(quest, here, carry, moved)
+            arrival(quest, here, carry, moved, legs)
         });
         // The line's own word of the arrival stands where no file
         // here says one.
@@ -379,6 +397,10 @@ pub struct Held<'a> {
     /// The folder its node keeps what each machine told it of its
     /// carries in, a file a machine.
     pub told: &'a Path,
+    /// The folder its node keeps how the carries that went to each
+    /// machine it made landed in, as that machine said, a file a
+    /// machine ([`landed::TOLD`]).
+    pub landed: &'a Path,
 }
 
 /// What lies in `folder`, by name; nothing where it can't be listed.
@@ -394,35 +416,13 @@ fn named(path: &Path) -> Option<&str> {
     path.file_name()?.to_str()
 }
 
-/// The moves that ended from `since` until `until` that `held` holds
-/// a line of: the carries its own timings keep, each another machine
-/// laid in a quest's outbox that was taken home, and each another
-/// machine's node told this one's of ([`told::carries`]), a move
-/// said twice counted once ([`told::Told::joins`]). Such a line is
-/// that machine's claim, so it is taken as from the machine its
-/// folder names and only of the quest whose scratch it came home to.
-/// They come oldest first.
-#[must_use]
-pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> Vec<Move> {
-    let ahead = until.checked_add(CLOCKS_APART).unwrap_or(until);
-    let within = |carry: &Carry| {
-        let at = carry.record.at.parse::<jiff::Timestamp>();
-        carry.record.act == Act::Carry
-            && sound(carry)
-            && at.is_ok_and(|at| since <= at && at <= ahead)
-    };
-    let mut moves: Vec<Move> = (held.own.iter())
-        .filter(|carry| within(carry))
-        .flat_map(|carry| {
-            let quest = held.scratch.join(&carry.record.subject);
-            moves_of(carry, &quest, held.machine, true)
-        })
-        .collect();
-    let known = |carry: &Carry| {
-        let to = carry.record.to.as_deref();
-        to.is_some_and(|to| to == held.machine || held.made.contains(to))
-    };
-    for quest in folders(held.scratch) {
+/// The carries each machine laid in a quest's outbox that was taken
+/// home to `scratch`, each with that quest's scratch: of each file
+/// its newest [`CARRIED_KEPT`] lines, each as from the machine its
+/// folder names and only of the quest it came home to.
+fn laid(scratch: &Path) -> Vec<(PathBuf, Carry)> {
+    let mut carries = Vec::new();
+    for quest in folders(scratch) {
         for taken in folders(&quest) {
             let Some(from) = named(&taken).and_then(|name| name.strip_prefix(TAKEN_FROM)) else {
                 continue;
@@ -430,22 +430,73 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
             let laid = through::done_read(&taken.join(CARRIED)).unwrap_or_default();
             let lines: Vec<&str> = laid.lines().collect();
             let newest = &lines[lines.len().saturating_sub(CARRIED_KEPT)..];
-            let carries =
-                (newest.iter()).filter_map(|line| serde_json::from_str::<Carry>(line).ok());
-            for mut carry in carries {
+            let lines = (newest.iter()).filter_map(|line| serde_json::from_str::<Carry>(line).ok());
+            for mut carry in lines {
                 from.clone_into(&mut carry.record.from);
-                if within(&carry) && named(&quest) == Some(&carry.record.subject) {
-                    moves.extend(moves_of(&carry, &quest, held.machine, known(&carry)));
+                if named(&quest) == Some(&carry.record.subject) {
+                    carries.push((quest.clone(), carry));
                 }
             }
         }
     }
-    for told in told::carries(held.told, held.machine) {
+    carries
+}
+
+/// The moves that ended from `since` until `until` that `held` holds
+/// a line of: the carries its own timings keep, each another machine
+/// laid in a quest's outbox that was taken home, and each another
+/// machine's node told this one's of ([`told::carries`]), a move
+/// said twice counted once ([`told::Told::joins`]) and one the
+/// machine it went to told of landing as that machine said
+/// ([`landed::Heard`]), whatever a file says. Such a line is
+/// that machine's claim, so it is taken as from the machine its
+/// folder names and only of the quest whose scratch it came home to.
+/// Every such line is read before a move is made of one, in the hour
+/// or not, since an arrival's file is the carry's it is stamped
+/// nearest ([`Legs`]). They come oldest first.
+#[must_use]
+pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> Vec<Move> {
+    let ahead = until.checked_add(CLOCKS_APART).unwrap_or(until);
+    let within = |carry: &Carry| {
+        let at = carry.record.at.parse::<jiff::Timestamp>();
+        carry.record.act == Act::Carry
+            && sound(carry)
+            && began(carry)
+            && at.is_ok_and(|at| since <= at && at <= ahead)
+    };
+    let taken = laid(held.scratch);
+    let told = told::carries(held.told, held.machine);
+    let mut legs = Legs::default();
+    let lines = (held.own.iter())
+        .chain(taken.iter().map(|(_, carry)| carry))
+        .chain(told.iter().map(|told| &told.carry));
+    lines.for_each(|carry| legs.take(carry));
+    let mut moves: Vec<Move> = (held.own.iter())
+        .filter(|carry| within(carry))
+        .flat_map(|carry| {
+            let quest = held.scratch.join(&carry.record.subject);
+            moves_of(carry, &quest, held.machine, true, &legs)
+        })
+        .collect();
+    let known = |carry: &Carry| {
+        let to = carry.record.to.as_deref();
+        to.is_some_and(|to| to == held.machine || held.made.contains(to))
+    };
+    for (quest, carry) in taken.iter().filter(|(_, carry)| within(carry)) {
+        moves.extend(moves_of(carry, quest, held.machine, known(carry), &legs));
+    }
+    let mut heard = landed::Heard::kept_in(held.landed, held.machine);
+    for told in &told {
         let carry = &told.carry;
         if within(carry) {
             let quest = held.scratch.join(&carry.record.subject);
-            for one in moves_of(carry, &quest, held.machine, known(carry)) {
-                told.joins(&mut moves, one);
+            // A file of an arrival names no carry, and the word does.
+            let word = told.landed(&mut heard);
+            for mut one in moves_of(carry, &quest, held.machine, known(carry), &legs) {
+                if word != Landed::Unknown {
+                    one.landed = word;
+                }
+                told.joins(&mut moves, one, word);
             }
         }
     }

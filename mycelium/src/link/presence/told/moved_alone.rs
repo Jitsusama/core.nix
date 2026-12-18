@@ -30,8 +30,10 @@
 //! every pass anything else wakes: a minute's keep, a session's pace
 //! come due, an answer of the node's, a word of the other end's. A
 //! link that tells the machine that made its own who lives beside
-//! it, and an end that says its node's going, pass whole at every
-//! wake.
+//! it passes whole at every wake. So does an end that says its
+//! node's going while it owes word of one ([`End::owes_no_going`]),
+//! and at a word that moves whether a session's node keeps it
+//! ([`going::kept_alike`]).
 //!
 //! A worker's link with a worker beside it tells few of its
 //! machine's sessions, and which it tells turns on who lives here
@@ -62,7 +64,7 @@ use tokio::io::AsyncWrite;
 use tokio::time::Instant;
 
 use crate::hold;
-use crate::link::presence::told::{held_once, interest, parks, started};
+use crate::link::presence::told::{going, held_once, interest, parks, started};
 use crate::link::tally::Counted;
 use crate::link::{End, Living, Sent, names, paced, send, stubs};
 use crate::mesh;
@@ -310,7 +312,7 @@ impl<S: Store> End<S> {
         let beside = self.homed.siblings();
         let stands = (beside || !self.homed.tells_few())
             && !self.tells_maker()
-            && self.says_going().is_none()
+            && self.owes_no_going()
             && self.told_first.is_empty()
             && self.judging.interest.is_some() == (self.worker || beside)
             && (Arc::ptr_eq(&passed.held, &read.held) || passed.held == read.held)
@@ -338,7 +340,8 @@ impl<S: Store> End<S> {
                 None => {}
             }
             let lives = self.lives_here(presence, boot.as_deref());
-            if lives != self.lives_here(before, boot.as_deref()) {
+            let alike = going::kept_alike(before, presence);
+            if lives != self.lives_here(before, boot.as_deref()) || !alike {
                 return None;
             }
             // One the other end is left untold of is said by no

@@ -180,6 +180,7 @@ session's `seat`: prose and what is shown say machine and session.
 | ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
 | anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
 | leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| under | where a hypha sits beneath one other, as the daily measure counts it: the hypha leading it, else the hypha of the cell that asked for it, else the one its work split from, a tie making none; what is under a hypha is every hypha beneath it at every depth, its own work left out, said on a cell's page as Under It beside what its own hypha Delivered | child quests, descendants, subtree | `parent` and `under` in the measure's daily file, `agents:under-it` |
 | plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
 | research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
@@ -240,6 +241,7 @@ session's `seat`: prose and what is shown say machine and session.
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
 | its trees | what the work trees a cell's session holds take on disk, as its machine last measured them; a floor, said with a plus, where the measure was cut short | | `uses.trees` |
 | its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| a cell's traffic | what a cell's session sent and received, as its machine's firewall counted it since the session's first packet: out and in across the machine's edge, and apart what stayed on its machine, mostly its model calls through the machine's relay | | `uses.traffic`, `uses.traffic_unsaid` |
 | what holds disk | the parts that hold a machine's disk, as its machine last measured them: work trees, session logs, the store and the rest; each measured part a floor, said with a plus, where the measure was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
@@ -725,6 +727,7 @@ now, and keep or stop keeping a folder.
 | disk guard | the program that keeps each filesystem from filling: one for the machine, one for the account | | `disk-guard system`, `disk-guard user` |
 | freeze | the disk guard stopping a program that fills a filesystem, until there's room | frozen | `SIGSTOP` |
 | thaw | letting a frozen program carry on | | `disk-guard thaw` |
+| ease | the account's disk guard looking every fifteen seconds where it looks every five, while every filesystem it watches is far from its first band | back off, slow down | `stepping::Eases` |
 | filling | the disk guard's first band, under a quarter free, when it starts taking room back | pressure | `filling` |
 | nearly full | the disk guard's second band, under a tenth free, when it takes more | urgent | `nearly-full`, a config's `nearly_full` |
 | critically full | the disk guard's last band, under 4% free, when it may freeze what fills the disk | critical | `critically-full`, a config's `critically_full` |

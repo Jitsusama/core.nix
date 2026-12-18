@@ -70,7 +70,10 @@ cell asks the source itself. The reader each runs is sense-reader, in
 |               | readers' tests are in `../tests`                           |
 | `ordered.sh`  | the check that systemd starts a reader's stand, rounds,    |
 |               | timer and path unit at login in an order it keeps, with    |
-|               | no cycle                                                   |
+|               | no cycle; given the unit that moves the state folder       |
+|               | (`../state-subvolume`), that the move is ordered           |
+|               | before the rounds and the stand, and that ordering it      |
+|               | before the timer or the path unit would close a cycle      |
 
 The calendar's reader and the mail's are made of the same rounds beside
 what they read, in `../../google/senses.nix`, and Slack's is its own

@@ -209,11 +209,26 @@ export function settleBegun(
  * no place's hosts, so the work's own services are said by their role.
  * Every session sends it on every turn, in two tools' words: keep it
  * to the list. The last is the node's refusal and not the fence's: a
- * machine's table of senses may open a change or a Slack channel to
- * unfenced cells alone.
+ * machine's table of senses opens each unit to every cell, to a fenced
+ * one too, or to unfenced cells alone, and it is the table's to say
+ * which. So the words name two sources such a table keeps for
+ * unfenced cells, and no change: they once said «senses on changes and
+ * Slack», and the proof start on the desktop (18 December), fenced by
+ * default, was taken a sense on a change of a repository its table
+ * opens to every cell. The two tools' declarations are held to a
+ * count of characters, which these words fill: a longer list here
+ * takes its room from the rest.
  */
 export const FENCED_AT_HOME =
-	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on changes and Slack.";
+	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on Slack and mail.";
+
+/**
+ * What a node refuses a fenced session, by example, as a refusal's way
+ * back and a none's answer say it: a sense its machine's table keeps
+ * for unfenced cells. No change is among the examples, as above.
+ */
+export const KEPT_FOR_UNFENCED =
+	"a sense of Slack or mail where its table keeps those for unfenced cells";
 
 /**
  * What a refusal in `session` ends on, read as the refusal is said: by
@@ -243,5 +258,5 @@ export function wayBack(begun: Begun | undefined): string | undefined {
 	const starter = begun.by
 		? `its starter, ${begun.by}, by address (mesh_send, intent question)`
 		: "the cell that started it, by address (mesh_send, intent question)";
-	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as senses on a change or a Slack channel, comes back only where the node lowers the fence it kept: it is asked to where the session has ended before it is begun again, and the starter's answer says whether it did. Where it didn't, ask for a fresh session with none in its place.`;
+	return `pi: this session was begun in the agent fence by default, as each fresh session an agent starts on the person's own machine is. Where its work can't be done inside the fence, ask ${starter} to begin it again with none: \`hypha inoculate\` with this hypha's id, fence none and the reason. That keeps this session and its log, and its commands run with no fence from its next start. What this machine's node refuses a session it has once seen fenced, as ${KEPT_FOR_UNFENCED}, comes back only where the node lowers the fence it kept: it is asked to where the session has ended before it is begun again, and the starter's answer says whether it did. Where it didn't, ask for a fresh session with none in its place.`;
 }

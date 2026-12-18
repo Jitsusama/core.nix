@@ -4,7 +4,8 @@
 //! chunk by chunk, the record of each check's reads it judged from and how
 //! far main and the tree had moved from it, how old the tree's last commit
 //! was when the run began, how long it waited for a base's record another
-//! machine kept, what the comparison named, and
+//! machine kept, which rung its base ended on ([`Rung`]), what the
+//! comparison named, and
 //! the build: where it ran,
 //! and, on a lent builder, what it sent up, so a build sent there is seen
 //! to cost the upload nothing bulky.
@@ -33,6 +34,44 @@ pub struct Run {
     waited: Duration,
     aged: Option<u64>,
     awaited: Option<(Duration, bool)>,
+    carried: Option<Carried>,
+    rung: Option<(Rung, Duration)>,
+}
+
+/// How a run got its base's derivations: the rung it ended on of the
+/// ladder a comparison goes down (`compare` in `main.rs`). Until 18
+/// December 2026 no line said it, and a count of the runs that
+/// evaluated a base whole against those that found it kept was read
+/// out of four other fields, one run at a time.
+enum Rung {
+    /// Kept here already, by its commit or its tree.
+    Kept,
+    /// Kept by another machine, whose record the run waited for.
+    Came,
+    /// Carried from the record of a head of main it came after.
+    Carried(Carried),
+    /// Evaluated whole.
+    Whole,
+}
+
+/// What a base carried from a recorded head: the head, and how many
+/// of the base's checks, VM tests among them, were left to evaluate.
+struct Carried {
+    head: String,
+    left: usize,
+    checks: usize,
+}
+
+impl Rung {
+    /// The rung's name in the log.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Kept => "kept",
+            Self::Came => "came",
+            Self::Carried(_) => "carried",
+            Self::Whole => "whole",
+        }
+    }
 }
 
 /// When the tree's last commit was made, in seconds since 1970, or none,
@@ -110,7 +149,102 @@ impl Run {
             waited: Duration::ZERO,
             aged: None,
             awaited: None,
+            carried: None,
+            rung: None,
         }
+    }
+
+    /// Note that the base took what the record of `head` held and left
+    /// `left` of its `checks` to evaluate (`alone::past`), for the rung
+    /// the run says once the base is got ([`Self::based`]).
+    pub fn carried(&mut self, head: &str, left: usize, checks: usize) {
+        let head = head.to_owned();
+        self.carried = Some(Carried { head, left, checks });
+    }
+
+    /// Note the rung the base ended on, once it is got, and give the
+    /// line that says it: whether anything of it was `evaluated`, and
+    /// what getting it `took` after any wait for another machine's
+    /// record, which is said apart, so the two add to what the base
+    /// cost the run.
+    pub fn based(&mut self, evaluated: bool, took: Duration) -> String {
+        let carried = self.carried.take();
+        let rung = if evaluated {
+            carried.map_or(Rung::Whole, Rung::Carried)
+        } else if self.awaited.is_some_and(|(_, came)| came) {
+            Rung::Came
+        } else {
+            Rung::Kept
+        };
+        let said = self.rung_said(&rung, took);
+        self.rung = Some((rung, took));
+        said
+    }
+
+    /// How many files main moved from the recorded head to the base,
+    /// where git could say ([`Self::recorded`]).
+    fn back(&self) -> Option<u64> {
+        self.recorded.as_ref()?.get("main")?.as_u64()
+    }
+
+    /// The line of a base that ended on `rung` after `took`.
+    fn rung_said(&self, rung: &Rung, took: Duration) -> String {
+        let base = self.base.get(..12).unwrap_or(&self.base);
+        let took = seconds(took);
+        let waited = self.awaited.map(|(waited, _)| seconds(waited));
+        let how = match rung {
+            Rung::Kept => {
+                return format!("the base {base} was kept, so none of its checks was evaluated");
+            }
+            Rung::Came => {
+                return format!(
+                    "the base {base}'s record was waited for {:.1} s and came from another \
+                     machine, so none of its checks was evaluated",
+                    waited.unwrap_or_default()
+                );
+            }
+            Rung::Carried(carried) => {
+                let back = self.back().map_or_else(String::new, |back| {
+                    format!(", {back} file{} back", if back == 1 { "" } else { "s" })
+                });
+                format!(
+                    "carried from {}{back}: {} of its {} checks {} evaluated, in {took:.1} s",
+                    carried.head.get(..12).unwrap_or(&carried.head),
+                    carried.left,
+                    carried.checks,
+                    if carried.left == 1 { "was" } else { "were" }
+                )
+            }
+            Rung::Whole => format!("evaluated whole, in {took:.1} s"),
+        };
+        match self.awaited {
+            Some((waited, false)) => format!(
+                "the base {base}'s record was waited for {:.1} s and did not come; it was {how}",
+                seconds(waited)
+            ),
+            _ => format!("the base {base} was {how}"),
+        }
+    }
+
+    /// The rung as the log keeps it: its name, what getting the base
+    /// took after any wait, the wait where one stood, and of a carry
+    /// the head, how far back it stood and what was left to evaluate.
+    fn rung_logged(&self) -> Value {
+        let Some((rung, took)) = &self.rung else {
+            return Value::Null;
+        };
+        let mut logged = json!({
+            "of": rung.name(),
+            "seconds": seconds(*took),
+            "waited": self.awaited.map(|(waited, _)| seconds(waited)),
+        });
+        if let Rung::Carried(carried) = rung {
+            logged["from"] = json!(carried.head);
+            logged["back"] = json!(self.back());
+            logged["left"] = json!(carried.left);
+            logged["checks"] = json!(carried.checks);
+        }
+        logged
     }
 
     /// Note that the run waited this long for the base's record, which
@@ -134,9 +268,14 @@ impl Run {
     }
 
     /// A run of the same base and system, for a side evaluated on a
-    /// thread of its own to note its evaluations in (`beside.rs`).
+    /// thread of its own to note its evaluations in (`beside.rs`). It
+    /// holds the record this one judges from, which a base's rung
+    /// says how far back stood.
     pub fn aside(&self) -> Self {
-        Self::new(&self.base, &self.system)
+        Self {
+            recorded: self.recorded.clone(),
+            ..Self::new(&self.base, &self.system)
+        }
     }
 
     /// Note that the base was got beside the tree's other checks: what
@@ -145,6 +284,7 @@ impl Run {
     /// `held` bytes at their most.
     pub fn beside(&mut self, aside: Self, held: u64) {
         self.awaited = aside.awaited.or(self.awaited);
+        self.rung = aside.rung.or(self.rung.take());
         self.evaluations.splice(0..0, aside.evaluations);
         self.beside = Some(held);
     }
@@ -289,6 +429,7 @@ impl Run {
                 .map(|(of, took)| json!({ "of": of, "seconds": seconds(*took) }))
                 .collect::<Vec<_>>(),
             "recorded": self.recorded,
+            "rung": self.rung_logged(),
             "named": self.named,
             "left": self.left,
             "built": self.built,
@@ -474,6 +615,156 @@ mod tests {
             Run::new("abc", "x86_64-linux").line()["beside"],
             Value::Null,
             "a run whose base went first logged that it went beside"
+        );
+    }
+
+    /// A base and a head of main it came after, as a run names them.
+    const BASE: &str = "0123456789abcdef0123";
+    const HEAD: &str = "9876543210fedcba9876";
+
+    #[test]
+    fn a_run_says_and_logs_the_rung_its_base_ended_on() {
+        let took = Duration::from_millis(96_340);
+        let mut kept = Run::new(BASE, "x86_64-linux");
+        assert_eq!(
+            kept.based(false, Duration::ZERO),
+            "the base 0123456789ab was kept, so none of its checks was evaluated",
+            "a base kept already didn't say so"
+        );
+        assert_eq!(
+            kept.line()["rung"],
+            json!({ "of": "kept", "seconds": 0.0, "waited": null }),
+            "a base kept already wasn't logged as kept"
+        );
+        let mut whole = Run::new(BASE, "x86_64-linux");
+        assert_eq!(
+            whole.based(true, took),
+            "the base 0123456789ab was evaluated whole, in 96.3 s",
+            "a base evaluated whole didn't say so"
+        );
+        assert_eq!(
+            whole.line()["rung"],
+            json!({ "of": "whole", "seconds": 96.3, "waited": null }),
+            "a base evaluated whole wasn't logged as whole"
+        );
+        let mut carried = Run::new(BASE, "x86_64-linux");
+        carried.recorded(HEAD, Some(14), None);
+        carried.carried(HEAD, 212, 1822);
+        assert_eq!(
+            carried.based(true, took),
+            "the base 0123456789ab was carried from 9876543210fe, 14 files back: 212 of its \
+             1822 checks were evaluated, in 96.3 s",
+            "a base carried from a recorded head didn't say from which, how far and how much"
+        );
+        assert_eq!(
+            carried.line()["rung"],
+            json!({
+                "of": "carried", "seconds": 96.3, "waited": null,
+                "from": HEAD, "back": 14, "left": 212, "checks": 1822,
+            }),
+            "a carry's head, how far back it stood and what was left weren't logged"
+        );
+        // One file back and one check left, and a head git couldn't
+        // count the files from.
+        let mut near = Run::new(BASE, "x86_64-linux");
+        near.recorded(HEAD, Some(1), None);
+        near.carried(HEAD, 1, 3);
+        assert_eq!(
+            near.based(true, took),
+            "the base 0123456789ab was carried from 9876543210fe, 1 file back: 1 of its 3 \
+             checks was evaluated, in 96.3 s",
+            "a carry of one file and one check counted them as many"
+        );
+        let mut uncounted = Run::new(BASE, "x86_64-linux");
+        uncounted.recorded(HEAD, None, None);
+        uncounted.carried(HEAD, 0, 3);
+        assert_eq!(
+            uncounted.based(true, took),
+            "the base 0123456789ab was carried from 9876543210fe: 0 of its 3 checks were \
+             evaluated, in 96.3 s",
+            "a carry git couldn't count the files of said a count"
+        );
+        assert_eq!(
+            uncounted.line()["rung"]["back"],
+            Value::Null,
+            "a carry git couldn't count the files of logged a count"
+        );
+    }
+
+    #[test]
+    fn a_base_waited_for_says_its_wait_apart_from_what_getting_it_took() {
+        let mut came = Run::new(BASE, "x86_64-linux");
+        came.awaited(Duration::from_secs(207), true);
+        assert_eq!(
+            came.based(false, Duration::ZERO),
+            "the base 0123456789ab's record was waited for 207.0 s and came from another \
+             machine, so none of its checks was evaluated",
+            "a base whose record came didn't say the wait and that it came"
+        );
+        assert_eq!(
+            came.line()["rung"],
+            json!({ "of": "came", "seconds": 0.0, "waited": 207.0 }),
+            "a base whose record came wasn't logged apart from one kept here"
+        );
+        // The wait and what the base took after it add to what the base
+        // cost the run: neither figure holds the other.
+        let mut whole = Run::new(BASE, "x86_64-linux");
+        whole.awaited(Duration::from_secs(74), false);
+        assert_eq!(
+            whole.based(true, Duration::from_millis(496_600)),
+            "the base 0123456789ab's record was waited for 74.0 s and did not come; it was \
+             evaluated whole, in 496.6 s",
+            "a base evaluated after a wait that brought nothing didn't say the wait first"
+        );
+        assert_eq!(
+            whole.line()["rung"],
+            json!({ "of": "whole", "seconds": 496.6, "waited": 74.0 }),
+            "the seconds of a base evaluated after a wait held the wait, or the wait was lost"
+        );
+        let mut carried = Run::new(BASE, "x86_64-linux");
+        carried.recorded(HEAD, Some(2), None);
+        carried.awaited(Duration::from_secs(74), false);
+        carried.carried(HEAD, 4, 9);
+        assert_eq!(
+            carried.based(true, Duration::from_secs(30)),
+            "the base 0123456789ab's record was waited for 74.0 s and did not come; it was \
+             carried from 9876543210fe, 2 files back: 4 of its 9 checks were evaluated, in \
+             30.0 s",
+            "a base carried after a wait that brought nothing didn't say the wait first"
+        );
+    }
+
+    #[test]
+    fn a_base_got_beside_its_tree_keeps_its_rung_and_how_far_back_its_record_stood() {
+        let mut run = Run::new(BASE, "x86_64-linux");
+        run.recorded(HEAD, Some(3), Some(1));
+        let mut aside = run.aside();
+        aside.carried(HEAD, 2, 5);
+        let said = aside.based(true, Duration::from_secs(12));
+        assert!(
+            said.contains("carried from 9876543210fe, 3 files back: 2 of its 5 checks"),
+            "a base got on a thread of its own didn't say how far back its record stood: {said}"
+        );
+        run.beside(aside, 1 << 30);
+        assert_eq!(
+            run.line()["rung"],
+            json!({
+                "of": "carried", "seconds": 12.0, "waited": null,
+                "from": HEAD, "back": 3, "left": 2, "checks": 5,
+            }),
+            "the rung of a base got beside its tree wasn't logged with the run"
+        );
+    }
+
+    #[test]
+    fn a_run_whose_base_was_never_got_logs_no_rung() {
+        let mut run = Run::new(BASE, "x86_64-linux");
+        // A carry that was noted, and a base that then failed.
+        run.carried(HEAD, 1, 2);
+        assert_eq!(
+            run.line()["rung"],
+            Value::Null,
+            "a run whose base was never got logged a rung for it"
         );
     }
 

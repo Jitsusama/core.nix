@@ -79,7 +79,7 @@ mod session_judged;
 mod wakes;
 
 use std::cell::OnceCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
@@ -157,6 +157,8 @@ const HELD_BACK_MOST: i64 = 3_600_000;
 /// against the sessions.
 pub(in crate::node) struct Landed {
     id: String,
+    /// The peer who asked, only for a question the node took.
+    asker: Option<String>,
     at: Instant,
     /// When its id says it was sent, in milliseconds, or when it
     /// landed where it says no time.
@@ -189,6 +191,7 @@ pub(in crate::node) struct Landed {
 /// was sent.
 struct Owed {
     id: String,
+    asker: Option<String>,
     at: Instant,
     sent: i64,
 }
@@ -205,6 +208,11 @@ struct Owing {
 /// it began, and when it was noted woken.
 struct Woken {
     wake: String,
+    /// Who asked the questions this node wrote the wake for or
+    /// settled against it, never a sender a file of the hold names.
+    askers: BTreeSet<String>,
+    /// When this node wrote the wake, where it did.
+    written: Option<jiff::Timestamp>,
     at: Instant,
     noted: Instant,
 }
@@ -317,6 +325,23 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Rousing {
+    /// Adds the askers of questions this node woke this park for
+    /// by the time its holder failed. A new park, a start or the
+    /// end of the wait for a start leaves no word of the wake.
+    pub(super) fn askers(&self, wake: &str, at: &str, cells: &mut BTreeSet<String>) -> bool {
+        let Ok(failed) = at.parse::<jiff::Timestamp>() else {
+            return false;
+        };
+        let kept = held(&self.kept);
+        let before = cells.len();
+        for one in kept.woken.values() {
+            if one.wake == wake && one.written.is_some_and(|written| written <= failed) {
+                cells.extend(one.askers.iter().cloned());
+            }
+        }
+        cells.len() != before
+    }
+
     /// Whether a look of the node's own runs or is asked for.
     #[cfg(test)]
     pub(in crate::node) fn looks(&self) -> bool {
@@ -376,6 +401,7 @@ impl Kept {
             .flatten();
         owing.lines.push_back(Owed {
             id: line.id.clone(),
+            asker: line.asker.clone(),
             at,
             sent: line.sent,
         });
@@ -489,6 +515,8 @@ impl<S: Store> Shared<S> {
         let reached = now_ms();
         (self.starts_apart && shaped).then(|| Landed {
             id: line.id.clone(),
+            asker: (line.intent == Some(Intent::Question) && crate::forage::is_address(&line.from))
+                .then(|| line.from.to_ascii_uppercase()),
             at: now,
             sent: sent_at(&line.id).unwrap_or(reached),
             reached,

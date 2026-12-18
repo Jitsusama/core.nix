@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Landing } from "../landed.ts";
-import { cellsAt, type Day, pastOf, wholeDayOf } from "../past.ts";
+import { cellsAt, type Day, endedOf, pastOf, wholeDayOf } from "../past.ts";
 import { spansOf } from "../talked.ts";
 import { webOf } from "../web.ts";
 import { reading } from "./reading.ts";
@@ -110,7 +110,13 @@ it("draws a cell that has ended since from its first talk to its last, by its ad
   assert.equal(there(20).includes("ENDED4"), true, "through the end of its last span");
   assert.equal(there(30).includes("ENDED4"), false);
   const ended = cellsAt(NOW, SPANS, at(10)).find((cell) => cell["name"] === "ENDED4");
-  assert.deepEqual(ended, { kind: "cell", type: "session", name: "ENDED4", standing: "moving" });
+  assert.deepEqual(ended, {
+    kind: "cell",
+    type: "session",
+    name: "ENDED4",
+    title: "ENDED4",
+    standing: "moving",
+  });
   assert.equal(there(70).includes("node"), false, "what talked that is no session is no cell");
 });
 
@@ -183,4 +189,19 @@ it("holds every cell the day may draw in one reading, for places to be settled o
     ["ENDED4~TERN01", "GULL03~TERN01", "node~TERN01", "SKUA02~TERN01"],
     "with every tie of the day, so each is settled near what it talked with",
   );
+});
+
+it("says when each cell that has ended since stood, and of none that lives", () => {
+  assert.deepEqual(
+    [...endedOf(NOW, SPANS)],
+    [["ENDED4", { from: at(0), to: at(20) }]],
+    "from its first talk to its last: no living cell, and nothing that is no session",
+  );
+});
+
+// A cell with no title, no window and no machine is named by where it runs, which for one
+// ended since read "a cell on no machine": every row of them alike in the outline.
+it("names a cell that has ended since by its address, on the map and in the outline", () => {
+  const web = webOf(pastOf(NOW, DAY, at(20)));
+  assert.equal(web?.marks.get("ENDED4")?.cell?.short, "ENDED4");
 });

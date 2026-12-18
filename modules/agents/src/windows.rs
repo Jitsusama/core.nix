@@ -250,6 +250,21 @@ pub fn records<S: BuildHasher>(
     windows: &Held,
     orchestrating: &HashSet<&str, S>,
 ) -> Vec<Value> {
+    records_read(sessions, windows, orchestrating).0
+}
+
+/// Each kitty's process as its socket named it or its file beside it
+/// was read (`kitty_pid`), by its socket.
+pub type Kitties = HashMap<String, Option<u64>>;
+
+/// [`records`], and each kitty's process as they read it: all they read
+/// beyond what they're given, so what's kept from them can tell when
+/// they'd read otherwise ([`kitties_stand`]).
+pub fn records_read<S: BuildHasher>(
+    sessions: &[Session<'_>],
+    windows: &Held,
+    orchestrating: &HashSet<&str, S>,
+) -> (Vec<Value>, Kitties) {
     let windows = listed(windows);
     let titles: HashMap<&str, String> = sessions
         .iter()
@@ -270,7 +285,7 @@ pub fn records<S: BuildHasher>(
     for window in found.iter().filter_map(|each| each.shown) {
         *said.entry(window).or_default() += 1;
     }
-    found
+    let records = found
         .into_iter()
         .map(|each| {
             let address = each.one.address();
@@ -300,7 +315,13 @@ pub fn records<S: BuildHasher>(
             }
             record
         })
-        .collect()
+        .collect();
+    (records, pids)
+}
+
+/// Whether each kitty's process reads now as `read` holds it.
+pub fn kitties_stand(read: &Kitties) -> bool {
+    read.iter().all(|(socket, pid)| kitty_pid(socket) == *pid)
 }
 
 #[cfg(test)]

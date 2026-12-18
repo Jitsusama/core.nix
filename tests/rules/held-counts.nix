@@ -657,6 +657,33 @@
 # VM tests' lines are held 27 higher, at 52320: that one test in
 # tests/vm/disks/disk-count-vm-test.py and no more, so the room main
 # had stays what it was.
+# Three changes each add one VM test, of 27, 26 and 33 lines, and each
+# wrote this figure up by its own lines, so whichever landed first undid
+# the others' line and they were cut again, one of them five times. VM
+# tests' lines are held 100 higher, at 52420, room for those three as
+# repeated lines are held with room: a change that adds a VM test the
+# figure's reviewer said yes to leaves this file alone while the room
+# lasts, and the figure comes back down toward what main counts once
+# the three have landed.
+# The same day VM tests' lines rose by 67 more, to 52487, for two subtests of
+# tests/vm/disks/subvolumes-vm-test.py and no more, so the room main had
+# stays what it was. A folder's move into a subvolume is told its
+# writers, and that a start a timer fires waits behind the move's own
+# start while a writer it isn't told keeps the folder, that a round
+# mid-run is waited out, and that a process left in a standing unit's
+# group counts where a group with none doesn't, are a real manager's,
+# the kernel's groups' and Btrfs's doing, which no stand-in shows; how
+# the writers are sorted and counted is held in a shell check
+# (modules/subvolumes/writers-check.sh).
+# A count told to end, as its unit's manager ends one at the end of its
+# span, keeps what it had read apart from the counts that ran to their
+# end, begins no disk after it and, of a disk's trees, keeps nothing:
+# the signal reaching the count and its shell, the unit's five minutes
+# to keep in, the file's mode under what the unit may write, and that
+# no count kept is touched show only on a running machine, where the
+# command by hand is root's and no cargo case reaches it. VM tests'
+# lines are held 23 higher, at 52510: that one test and its names in
+# tests/vm/disks/disk-count-vm-test.py and no more.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -673,7 +700,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52320;
+    vm-test-lines = 52510;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

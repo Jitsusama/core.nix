@@ -24,7 +24,9 @@ import {
 	type KeptRow,
 	keptRowsDir,
 	readKeptRows,
+	readKeptUnanswered,
 	writeKeptRows,
+	writeKeptUnanswered,
 } from "../../../lib/guardian/kept-rows.ts";
 import {
 	answerWanted,
@@ -360,6 +362,19 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(parkAsked(clock)).toEqual([
 			"an act waits on a row for the person's word",
 		]);
+	});
+
+	// The file keeps what a panel left unanswered began beside the
+	// rows: a mark is no row, and a park refused for one a new wrong.
+	it("is none, and holds no park, where the file keeps only what a panel left unanswered began", () => {
+		const marked = { since: NOON, began: new Date(NOON - HOUR).toISOString() };
+		writeKeptUnanswered("s-1", marked);
+
+		const { standing } = startsAgain();
+
+		expect(standing(), "a row raised for a mark").toBeUndefined();
+		expect(parkAsked(clock)).toEqual([]);
+		expect(readKeptUnanswered("s-1"), "the start left it").toEqual(marked);
 	});
 });
 

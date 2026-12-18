@@ -975,7 +975,7 @@ impl Homed {
 /// quest while this end carried none with it.
 fn unheard_share(other: &str, say: &Say) -> String {
     let what = match say {
-        Say::Shares { .. } => "said which hyphae it shares",
+        Say::Shares { .. } | Say::Renamed { .. } => "said which hyphae it shares",
         Say::Holds { .. } => "said what it holds of a hypha",
         Say::Want { .. } | Say::Name { .. } => "asked for a file",
         Say::Piece { .. } | Say::File { .. } => "sent a file",
@@ -4220,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.is_some()),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.as_ref()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on
@@ -6196,7 +6196,7 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(&id, &body, path).await;
+        self.hear_as_taken(&id, body, path).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await

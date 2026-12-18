@@ -13,6 +13,7 @@
 
 use super::super::super::super::Shared;
 use super::super::super::super::tree_again::Tree;
+use super::begins_own::began_with_no_repository;
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::emptied::marked;
 use super::*;
@@ -85,8 +86,9 @@ async fn a_lane_naming_nothing_from_a_hold_in_a_folder_of_its_work_begins_in_tha
 // A machine that costs nothing holds what was lent with it, which
 // may be reached from no cloud machine, so its work is held to it
 // and its lane that names nothing is weighed by nothing. Nothing
-// tells this one a worker's, so its lane is strict, and is refused
-// the sessions' home its fence won't let it write.
+// tells this one a worker's, so its lane is strict, and its fence
+// won't let it write the sessions' home: it begins on skiff with no
+// repository, in a folder of its own.
 #[tokio::test]
 async fn a_lane_naming_nothing_on_a_machine_that_costs_nothing_is_placed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -95,19 +97,12 @@ async fn a_lane_naming_nothing_on_a_machine_that_costs_nothing_is_placed_nowhere
     let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     skiff.launches_home = Some(dir.path().to_owned());
     full_beside_two_heard(&skiff, false);
-    let refused = match sprouts(&skiff, naming_nothing()).await {
-        Ok(sprouted) => panic!(
-            "a lane on a machine that costs nothing is held to it: it began on {}",
-            sprouted.machine
-        ),
-        Err(why) => why,
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a strict lane held to skiff begins there in its own folder: {why}"),
     };
-    assert!(
-        refused.contains("skiff would begin this start at home"),
-        "it is answered by skiff, which refuses it its sessions' home: {refused}"
-    );
+    began_with_no_repository(&sprouted, dir.path(), &given);
     neither_asked(&tern, &wren);
-    assert!(!given.exists(), "and nothing is started on skiff");
 }
 
 // A machine an asker names is never changed for another: a lane that
@@ -132,28 +127,22 @@ async fn a_lane_that_names_its_own_machine_begins_there_from_its_sessions_home()
 // A strict lane begins on no machine beside, so one from a hold that
 // may sprout nothing looser is weighed by nothing. On its asker's
 // machine it would begin in the sessions' home, which a strict fence
-// won't let it write, and it is refused saying so.
+// won't let it write, so it begins there with no repository, in a
+// folder of its own.
 #[tokio::test]
-async fn a_strict_holds_lane_naming_nothing_is_refused_its_sessions_home_and_placed_nowhere() {
+async fn a_strict_holds_lane_naming_nothing_is_placed_nowhere_and_begins_in_its_own_folder() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, given, _) = skiff_beside_machines(dir.path());
     let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
     at_home_and_full(&mut skiff, dir.path());
-    let refused = match sprouts(&skiff, naming_nothing()).await {
-        Ok(sprouted) => panic!(
-            "a strict hold's lane is refused its sessions' home: it began on {}",
-            sprouted.machine
-        ),
-        Err(why) => why,
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a strict hold's lane begins on skiff in its own folder: {why}"),
     };
-    assert!(
-        refused.contains("which its strict fence won't let it write"),
-        "it is refused the home its fence won't let it write: {refused}"
-    );
+    began_with_no_repository(&sprouted, dir.path(), &given);
     neither_asked(&tern, &wren);
-    assert!(!given.exists(), "and nothing is started on skiff");
 }
 
 // With no machine beside that a sprout may name, the lane has one
@@ -255,7 +244,7 @@ async fn a_lane_placed_beside_begins_in_a_tree_cut_for_the_zone_its_askers_tree_
 
 // A lane that asks for the strict fence is a strict hold's lane to
 // every judge: no machine beside begins it, so the placing weighs it
-// by nothing, and in its sessions' home it is refused as that one is.
+// by nothing, and from its sessions' home it begins as that one does.
 #[tokio::test]
 async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -264,6 +253,27 @@ async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere(
     let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     at_home_and_full(&mut skiff, dir.path());
     let asked = json!({"words": ["plan the trip"], "fence": "strict"});
+    let sprouted = match sprouts(&skiff, asked).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane asked strict begins on skiff in its own folder: {why}"),
+    };
+    began_with_no_repository(&sprouted, dir.path(), &given);
+    neither_asked(&tern, &wren);
+}
+
+// A lane's asker made a sprout and no start, so a refusal that ends
+// on the start naming a folder sends it to a call it never made, in
+// words no sprout takes. Refused its sessions' home, a lane is told
+// the sprout that names the folder it begins in. Skiff runs its
+// sessions as another account and declares no program that makes a
+// lane's own folder, so a strict lane has nowhere but that home.
+#[tokio::test]
+async fn a_lane_refused_its_sessions_home_is_told_the_sprout_that_names_a_folder() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = skiff_beside_machines(dir.path());
+    at_home_and_full(&mut skiff, dir.path());
+    made_there::runs_apart(&mut skiff, None);
+    let asked = json!({"words": ["plan the trip"], "fence": "strict"});
     let refused = match sprouts(&skiff, asked).await {
         Ok(sprouted) => panic!(
             "a lane asked strict is refused its sessions' home: it began on {}",
@@ -271,10 +281,12 @@ async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere(
         ),
         Err(why) => why,
     };
-    assert!(
-        refused.contains("which its strict fence won't let it write"),
-        "it is refused the home its fence won't let it write: {refused}"
+    assert_eq!(
+        refused,
+        "skiff would begin this start at home, which its strict fence won't let it write, \
+         so the start must name the folder of the work it's for: \
+         `mycelium sprout --in DIR -- WORDS`",
+        "it is told the sprout that names a folder, the call its asker made"
     );
-    neither_asked(&tern, &wren);
     assert!(!given.exists(), "and nothing is started on skiff");
 }
