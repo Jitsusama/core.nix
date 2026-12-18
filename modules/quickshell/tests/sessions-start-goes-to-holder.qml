@@ -243,6 +243,8 @@ ShellRoot {
         blockLoading: true
     }
 
+    // A start ends once its decider has answered, in a process of its own,
+    // so each step is looked at often rather than heard.
     Timer {
         running: true
         repeat: true
@@ -250,6 +252,8 @@ ShellRoot {
         onTriggered: root.check()
     }
 
+    // The check ends a case at a minute and says nothing of where it was,
+    // so the case ends itself first, saying the step it waits at.
     Timer {
         running: true
         interval: 50000
