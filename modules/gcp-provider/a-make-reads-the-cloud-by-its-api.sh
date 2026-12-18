@@ -6,6 +6,11 @@
 # through stand-in-curl.sh and stand-in-api-token.sh, and asks gcloud
 # for the create alone; stand-in-gcloud.sh is the cloud behind both.
 #
+# Long because each make here is judged against the cloud the makes
+# before it left, the disks kept filled, the places made and the
+# turns taken, and a second file would make that cloud over again
+# with the same helpers.
+#
 # - A make asks for one token and reads the image it boots by one GET
 #   before its create, and the boot disk it made by one after: gcloud
 #   is asked for the create and nothing else. With a data snapshot
