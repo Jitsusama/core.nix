@@ -38,10 +38,7 @@
       "in": "notices",
       "name": "Talk",
       "verb": "talk",
-      "glyph": "reply",
-      "said": {
-        "reads": "talk, read"
-      }
+      "glyph": "reply"
     },
     {
       "id": "verb:notice:copy",
@@ -58,9 +55,6 @@
       "name": "Mark It Read",
       "verb": "mark",
       "glyph": "read",
-      "said": {
-        "reads": "mark read"
-      },
       "states": {
         "read": {
           "name": "Mark It Unread",
@@ -74,10 +68,7 @@
       "in": "notices",
       "name": "Reply",
       "verb": "reply",
-      "glyph": "reply",
-      "said": {
-        "reads": "reply, read"
-      }
+      "glyph": "reply"
     },
     {
       "id": "notices:asks:reply",
@@ -119,10 +110,7 @@
       "in": "notices",
       "name": "Open the Link",
       "verb": "open",
-      "glyph": "link",
-      "said": {
-        "reads": "open, read"
-      }
+      "glyph": "link"
     },
     {
       "id": "verb:notices:all",
@@ -140,7 +128,10 @@
       "in": "notices",
       "name": "Show Them",
       "verb": "show",
-      "glyph": "notifications"
+      "glyph": "notifications",
+      "said": {
+        "seen": "show, seen"
+      }
     },
     {
       "id": "verb:notices:seen",

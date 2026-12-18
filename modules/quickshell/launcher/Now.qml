@@ -4550,6 +4550,10 @@ Provider {
             side: changed.there
                 || (asking(madeFrom) ? waitingSaid("answerThere", {}) : made.side),
             verb: Words.verb("verb:on:waiting:go"),
+            // The foot at rest says where its Return goes whole, "go to it",
+            // as an answer that reached nobody says it; going there reads
+            // nothing, an ask being ended only by its answer.
+            verbSaid: (Words.of("verb:on:waiting:go").said ?? {}).there ?? "",
             stays: false,
             run: goes
         } : changed.side !== "" ? { side: changed.side } : {},
@@ -7288,6 +7292,9 @@ Provider {
             // One into a place of the launcher's own steps into it with
             // the card up, never a setting (Piece.qml).
             into: action.into ?? "",
+            // What the foot says its Return ends, where it ends something
+            // beside what its verb names, as Show Them does (Waiting.qml).
+            verbSaid: action.verbSaid,
             // The piece's act as it is when run, since its row may be kept
             // while the act was made again saying the same.
             run: () => ((now().every ?? now().actions)[at] ?? action).run(provider.shell)
@@ -7337,6 +7344,7 @@ Provider {
             // verb where it gives one, else its name ("let it sleep").
             verb: piece.actions.length === 0 ? "close"
                 : piece.actions[0].verb ?? piece.actions[0].name.toLowerCase(),
+            verbSaid: piece.actions[0]?.verbSaid,
             name: piece.title,
             side: piece.value,
             sideItems: piece.valueItems ?? [],

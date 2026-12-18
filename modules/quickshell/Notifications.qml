@@ -121,7 +121,10 @@ Scope {
     // they are never related to my desktop anyways. also, i really only care to step
     // through the important stuff"), or, where the machine is set to the list
     // (`notices.opens`), Desktop, those unread and then History (launcher/Now.qml's
-    // leadsTo).
+    // leadsTo). There it is the chord the margin's Show Them wears, the same key of his to
+    // the same list, so it ends what waits as that act does and says so the same
+    // (Notices.qml's shown). Under Do Not Disturb it is Show What's Held's chord, which
+    // only shows them: what's held stays waiting until he lets notices show again.
     function history() {
         const front = line.chosen;
         const onScreen = !Quiet.on && (Notices.front.order ?? []).length > 0;
@@ -132,6 +135,8 @@ Scope {
         else
             launcher.intoOn(onScreen ? "onScreen" : "notices",
                 row => front >= 0 && row.notice === front, onScreen);
+        if (!onScreen && letters === null && !Quiet.on)
+            Notices.shown();
     }
 
     // The pile Super+N goes through a letter at a time, which Now holds, or null where

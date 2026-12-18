@@ -105,6 +105,14 @@ function calm(missed, answering, quiet) {
         && !LISTED.includes(notice.app) && !answered.includes(sourceOf(notice)));
 }
 
+// The journal's line of a Show Them that ended `waited` notices' waiting,
+// the margin's act or its chord (Notices.qml's shown): how many, and that
+// none was read, so no reader of the journal takes it for a marking made
+// with no key of his. "" where none waited, since it ended nothing.
+function shownSaid(waited) {
+    return waited > 0 ? `Now: waiting notices ended by Show Them, none read: ${waited}` : "";
+}
+
 // What Now's rows say of the notices each source holds (`held`): each
 // one's id, when it came and who sent it, in their order, which is all
 // they read of one. A string, so a binding on it runs again only when it
