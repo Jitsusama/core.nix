@@ -156,12 +156,15 @@ export async function roomRefusesCarry(
  * The machine a carry goes to, with the room's word on what its
  * pi-carry takes where the order that asked the carry held one, and
  * its node's word, where the order held that, that its road for
- * large files reaches the machine (scratch-parts-packed.ts).
+ * large files reaches the machine (scratch-parts-packed.ts), and
+ * which pass ahead stands there whole, where its node sent the
+ * session's scratch before the order (scratch-ahead.ts).
  */
 export type Going = {
 	readonly to: string;
 	readonly takes?: string;
 	readonly bulk?: true;
+	readonly ahead?: number;
 };
 
 /** `going` as a machine and its word, where only its name was given. */

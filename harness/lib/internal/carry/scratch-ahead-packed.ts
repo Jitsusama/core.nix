@@ -56,15 +56,16 @@ import {
 	sentRead,
 	sentWritten,
 	signatureOf,
-	type Whole,
-	wholeOf,
 	worthAhead,
 } from "./scratch-ahead.ts";
+import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
+import { type Whole, wholeOf } from "./scratch-counted.ts";
 import { type Stayed, type StayedSaid, saidOf } from "./scratch-goes.ts";
 import { type Going, saidAt } from "./scratch-going.ts";
 import { planned, scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
+	type AheadStands,
 	LIMITS,
 	type Limits,
 	type Names,
@@ -123,7 +124,11 @@ export interface Written {
 export type Passed =
 	| Written
 	| { readonly stands: number }
-	| { readonly not: string };
+	| {
+			readonly not: string;
+			/** Set where one was due and couldn't be written. */
+			readonly failed?: true;
+	  };
 
 /** A done file's word of a scratch whose last pass its carry packed. */
 export interface InLast extends StayedSaid {
@@ -283,11 +288,24 @@ async function sending(
  * the scratch whole where none has. Answers the pass written, with
  * its ahead file in the handover for a node to send; the pass that
  * stands, where nothing changed since it; or why there is none.
+ * One process at a time packs a session's passes
+ * (scratch-ahead-held.ts): a second is refused.
  */
 export async function passAhead(
 	passing: Passing,
 	how: How = {},
 ): Promise<Passed> {
+	const letGo = heldAlone(keptIn(passing));
+	if (letGo === undefined) return { not: HELD_BY_ANOTHER, failed: true };
+	try {
+		return await passedAlone(passing, how);
+	} finally {
+		letGo();
+	}
+}
+
+/** Packs as {@link passAhead} does, the passes held for this process alone. */
+async function passedAlone(passing: Passing, how: How): Promise<Passed> {
 	const held = { ...LIMITS, ...how.limits };
 	const worth = how.worth ?? worthAhead;
 	const { scratch, machine, session, to } = passing;
@@ -316,7 +334,7 @@ export async function passAhead(
 		await earlierTakenOut(names).catch(() => undefined);
 		sends = `its parts couldn't be written (${messageOf(error)})`;
 	}
-	if (typeof sends === "string") return { not: sends };
+	if (typeof sends === "string") return { not: sends, failed: true };
 	const { wrote, unsent } = sends;
 	keep(passing, sentAfter(sent, walk.now, changed, { to, pass }, unsent));
 	const { after, gone } = changed;
@@ -339,14 +357,19 @@ function holding(now: ReadonlyMap<string, Standing>): Omit<Whole, "sha256"> {
 }
 
 /**
- * Keeps that `passing`'s pass `pass` landed whole, as the node that
- * sent it was told, so the next pass builds on it. Whether it was
- * one of the passes kept here.
+ * Keeps that `passing`'s pass `pass` stands whole at the machine
+ * it was sent to, as the node that sent it was told, so the next
+ * pass builds on it. One earlier than a pass kept as landed, or
+ * none at all, is a pass no later one was built on there: none is
+ * then kept as landed, and the next pass sends the scratch whole.
+ * Whether it was one of the passes kept here.
  */
 export function passLanded(passing: Passing, pass: number): boolean {
 	const sent = keptOf(passing);
 	if (sent === undefined || pass > sent.pass) return false;
-	keep(passing, landedAt(sent, pass));
+	// What passes between the two named gone is no longer kept.
+	const lower = pass < sent.landed;
+	keep(passing, lower ? { ...sent, landed: 0 } : landedAt(sent, pass));
 	return true;
 }
 
@@ -357,17 +380,38 @@ export function passLanded(passing: Passing, pass: number): boolean {
  * done file says of it, and the archive's name where one is to be
  * placed. Nothing where there is no last pass, so the carry packs
  * its scratch whole: no pass sent there is kept, the one that
- * stands is none this machine could build on, or what changed
- * since goes in no one archive.
+ * stands is none this machine could build on, what changed since
+ * goes in no one archive, or another process packs a pass of its
+ * session's now.
  */
 export async function lastPass(
 	passing: Passing,
 	into: string,
 	stands: number,
 	limits: Partial<Limits> = {},
-): Promise<
-	{ readonly said: InLast; readonly placed: readonly string[] } | undefined
-> {
+): Promise<Last | undefined> {
+	const letGo = heldAlone(keptIn(passing));
+	if (letGo === undefined) return undefined;
+	try {
+		return await lastAlone(passing, into, stands, limits);
+	} finally {
+		letGo();
+	}
+}
+
+/** A last pass packed: what its done file says, and what is placed. */
+interface Last {
+	readonly said: InLast;
+	readonly placed: readonly string[];
+}
+
+/** Packs as {@link lastPass} does, the passes held for this process alone. */
+async function lastAlone(
+	passing: Passing,
+	into: string,
+	stands: number,
+	limits: Partial<Limits>,
+): Promise<Last | undefined> {
 	const held = { ...LIMITS, ...limits };
 	const { scratch, machine, session, to } = passing;
 	const kept = keptOf(passing);
@@ -420,6 +464,44 @@ export async function lastPass(
 		ahead: { after, gone, ...whole },
 	};
 	return { said, placed: archive === undefined ? [] : [name] };
+}
+
+/** What of a carry the packing of its scratch after a pass reads. */
+interface LeavingAfter {
+	readonly scratch?: string | undefined;
+	readonly quest: string;
+	readonly session: { readonly id: string };
+	/** The pass that stands at the machine it goes to, where one does. */
+	readonly ahead?: AheadStands | undefined;
+	readonly hiddenGoes?: boolean | undefined;
+}
+
+/**
+ * Packs the carry's scratch into the staging folder `into` after
+ * the pass ahead `carrying` names, less the trees that `went` and
+ * those `left` ({@link lastPass}). Nothing where the carry names no
+ * pass, there is no last pass, or one couldn't be packed: its
+ * scratch then goes whole, as it always has
+ * (scratch-parts-packed.ts's `packedWhole`).
+ */
+export async function packedAfter(
+	carrying: LeavingAfter,
+	into: string,
+	[went, left]: readonly [readonly string[], readonly string[]],
+	limits: Partial<Limits> = {},
+): Promise<Last | undefined> {
+	const { scratch, quest, ahead, hiddenGoes } = carrying;
+	if (scratch === undefined || ahead === undefined) return undefined;
+	const session = carrying.session.id;
+	const { from: machine, to, pass } = ahead;
+	const trees = { taken: went, left, hiddenGoes };
+	const passing = { scratch, quest, session, machine, to, ...trees };
+	try {
+		return await lastPass(passing, into, pass, limits);
+	} catch {
+		// Whatever kept it from being packed, the scratch goes whole.
+		return undefined;
+	}
 }
 
 /**

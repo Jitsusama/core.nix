@@ -63,6 +63,7 @@ import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import {
+	scratchAheadSaid,
 	scratchGzippedSaid,
 	scratchHiddenNamesSaid,
 	scratchPartsAwaitedSaid,
@@ -110,6 +111,23 @@ export interface Lays extends AlsoGoes {
 	readonly parts?: string | undefined;
 	/** Whether it unzips an archive that crossed gzipped. */
 	readonly gzipped?: boolean | undefined;
+	/**
+	 * The pass ahead its scratch follows, where one stands at the
+	 * machine it goes to and that machine places one
+	 * (scratch-ahead-packed.ts): the machine it leaves and the one it
+	 * goes to, by name, and the pass's number.
+	 */
+	readonly ahead?: AheadStands | undefined;
+}
+
+/** A pass ahead that stands at the machine a carry goes to. */
+export interface AheadStands {
+	/** The machine the carry leaves. */
+	readonly from: string;
+	/** The machine it goes to, where the pass stands. */
+	readonly to: string;
+	/** The number of the pass that stands there whole. */
+	readonly pass: number;
 }
 
 /** What of a carry the packing of its scratch reads. */
@@ -215,13 +233,18 @@ export const LIMITS: Limits = {
  * comes on would call each one missing. A hidden name below the
  * top: where that machine's own word says its arrival lays one. Its
  * one archive gzipped: where that word says its arrival unzips one.
- * No word stands in for another.
+ * After a pass ahead: where its node's order numbers the pass that
+ * stands at that machine and the machine's own word says its
+ * arrival places one. No word stands in for another.
  */
 export function laysFor(going: GoingTo, machine: string): Lays {
 	const lays =
 		scratchPartsSaid(going.takes) && scratchPartsAwaitedSaid(going.takes);
+	const { to, ahead: pass } = going;
+	const places = pass !== undefined && scratchAheadSaid(going.takes);
 	return {
 		...(going.bulk === true && lays ? { parts: machine } : {}),
+		...(places ? { ahead: { from: machine, to, pass } } : {}),
 		...(scratchHiddenNamesSaid(going.takes) ? { hiddenGoes: true } : {}),
 		...(scratchGzippedSaid(going.takes) ? { gzipped: true } : {}),
 	};

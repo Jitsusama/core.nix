@@ -13,6 +13,9 @@
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts left [--session <id>]
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine>
+ *       [--whole | --landed <pass>]
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --from <machine>
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -103,6 +106,11 @@
  * runs, whether a tree bound for the room's shared trees is made
  * there. It reads none of the person's state.
  *
+ * The last two send a session's scratch ahead of any carry, asked by
+ * a node on the machine the session runs on and then on the one its
+ * scratch is sent to (lib/internal/carry/scratch-ahead-asked.ts), so
+ * a carry ordered later brings only what changed since.
+ *
  * Each exits 64 when it was asked wrongly. `--help` says how to ask it,
  * on stdout, before any of the person's state is read.
  */
@@ -173,6 +181,7 @@ import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
+import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledHere } from "../lib/internal/carry/settle-here.ts";
@@ -239,6 +248,8 @@ const asked = (() => {
 				tree: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
+				landed: { type: "string" },
+				whole: { type: "boolean" },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -246,7 +257,7 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, ...values } = asked.values;
+const { say: saying, whole: wholePass, ...values } = asked.values;
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -254,6 +265,7 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
+await aheadAsked(positionals, values, wholePass === true);
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");

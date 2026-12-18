@@ -34,11 +34,10 @@
  *
  * A pass says no sum of the whole: a session's files change under
  * it. The sum that counts is the one a carry's done file says, from
- * its last walk with the session's jobs stopped ({@link wholeOf}),
- * which the arrival counts its folder against.
+ * its last walk with the session's jobs stopped
+ * (scratch-counted.ts), which the arrival counts its folder against.
  */
 
-import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../record.ts";
@@ -46,6 +45,13 @@ import { type Part, partsFolderOf, partsListed } from "./scratch-parts.ts";
 
 /** The most paths a pass names as gone; past it the pass goes whole. */
 export const GONE_MOST = 4096;
+
+/**
+ * The most bytes the paths a pass names as gone hold in all: a
+ * node reads a done file and an ahead file whole up to 4 MiB, and
+ * these lie in one beside its parts.
+ */
+const GONE_BYTES_MOST = 1024 * 1024;
 
 /** The most bytes of a path a pass names as gone. */
 const PATH_MOST = 4096;
@@ -254,7 +260,8 @@ export interface Changed {
  * would stand in its way, and each a pass not known to have landed
  * named. The scratch whole, following nothing, where no pass is
  * remembered, none has landed since the last that went whole, or
- * more paths are gone than a pass names.
+ * more paths are gone than a pass names, by their count or their
+ * bytes.
  */
 export function changedSince(
 	now: ReadonlyMap<string, Standing>,
@@ -278,7 +285,9 @@ export function changedSince(
 	}
 	for (const path of sent.files.keys()) if (!now.has(path)) gone.add(path);
 	for (const [path, pass] of sent.gone) if (pass > stands) gone.add(path);
-	if (gone.size > GONE_MOST) return whole;
+	let named = 0;
+	for (const path of gone) named += Buffer.byteLength(path);
+	if (gone.size > GONE_MOST || named > GONE_BYTES_MOST) return whole;
 	return { after: stands, goes, gone: [...gone].sort() };
 }
 
@@ -388,33 +397,6 @@ export function sentRead(
 		gone.set(path, pass);
 	}
 	return { to, pass: last, base, landed, files, gone };
-}
-
-/** What a scratch holds in all, and the sum that says so. */
-export interface Whole {
-	readonly files: number;
-	readonly bytes: number;
-	/** The SHA-256, in lower-case hex, of each path and size, sorted. */
-	readonly sha256: string;
-}
-
-/**
- * What `files` hold in all, each a path and its bytes, in whatever
- * order they come: the count, the bytes of all, and the SHA-256 of
- * each path with its size, a line each, sorted by path. Two
- * scratches that hold the same files at the same sizes say the
- * same one; what each file holds is held by the sum of the part
- * that brought it.
- */
-export function wholeOf(files: Iterable<readonly [string, number]>): Whole {
-	const sorted = [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-	const hash = createHash("sha256");
-	let bytes = 0;
-	for (const [path, size] of sorted) {
-		hash.update(`${path}\u0000${size}\n`);
-		bytes += size;
-	}
-	return { files: sorted.length, bytes, sha256: hash.digest("hex") };
 }
 
 /**

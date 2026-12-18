@@ -109,6 +109,7 @@ import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
+import { layCarried } from "./scratch-ahead-placed.ts";
 import {
 	ARCHIVE_ABSENT,
 	archiveNamedIn,
@@ -128,7 +129,7 @@ import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
-import { layCrossed, unreadHere } from "./scratch-unzipped.ts";
+import { unreadHere } from "./scratch-unzipped.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
 export const LAID_LATE_TOLD = "carry-scratch-laid-late";
@@ -375,11 +376,7 @@ export function layLanded(
 	const { parts } = awaited;
 	const laid = withPacked(
 		parts === undefined
-			? layCrossed({
-					archive: awaited.archive,
-					scratch: awaited.scratch,
-					now: at.now,
-				})
+			? layCarried({ ...awaited, now: at.now })
 			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);

@@ -29,6 +29,10 @@
  * stands whole where every file it brought was laid: one that left
  * a file out is laid as far as it went and said so, and no carry
  * follows it.
+ *
+ * One process at a time lays into a folder or places it
+ * (scratch-ahead-held.ts): whoever comes second is refused, and
+ * asks again.
  */
 
 import { spawnSync } from "node:child_process";
@@ -49,6 +53,7 @@ import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { messageOf } from "./message.ts";
 import { type AheadSaid, aheadFolderOf } from "./scratch-ahead.ts";
+import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
 import { BULK, type Stayed } from "./scratch-goes.ts";
 import { HELD_PATHS, HOLD_FOLDER } from "./scratch-laid.ts";
 import { partsFolderOf } from "./scratch-parts.ts";
@@ -135,6 +140,14 @@ export function keepStands(folder: Folder, stands: Stands): void {
 	const file = keptIn(folder);
 	mkdirSync(dirname(file), { recursive: true });
 	writeWhole(file, `${JSON.stringify(stands)}\n`, { durable: true });
+}
+
+/**
+ * Holds `folder`'s folder for this process alone, to lay into it
+ * or place it: what lets it go, or nothing where another holds it.
+ */
+export function folderHeld(folder: Folder): (() => void) | undefined {
+	return heldAlone(keptIn(folder));
 }
 
 /**
@@ -274,6 +287,17 @@ function whyNotOver(
  * it stands whole; or why it wasn't laid, with the folder as it was.
  */
 export function layPass(laying: PassLaying): PassLaid {
+	const letGo = folderHeld(laying);
+	if (letGo === undefined) return { not: HELD_BY_ANOTHER };
+	try {
+		return laidAlone(laying);
+	} finally {
+		letGo();
+	}
+}
+
+/** Lays as {@link layPass} does, the folder held for this process alone. */
+function laidAlone(laying: PassLaying): PassLaid {
 	const { scratch, from, session, said, now } = laying;
 	const stands = standsIn(laying);
 	if (said.pass <= stands.pass && stands.cut === undefined) {

@@ -26,41 +26,64 @@
  * A folder that doesn't hold up is left where it is, the scratch
  * untouched and named whole and needed: the pass its carry follows
  * doesn't stand here whole, or the count differs. The machine it
- * left still holds every file.
+ * left still holds every file. An archive that hasn't come yet is
+ * said as a laying says one, with the folder untouched, so
+ * `pi-carry lays` places the scratch once it lands
+ * (scratch-late.ts).
+ *
+ * What was placed is kept in this machine's state, by the carry
+ * that brought it, so an arrival of the same carry asked again
+ * says what the first did and not that no pass stands.
  */
 
 import {
 	closeSync,
 	lstatSync,
+	mkdirSync,
 	openSync,
 	readdirSync,
+	readFileSync,
 	readSync,
 	renameSync,
 	type Stats,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { removeTree } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
+import { writeWhole } from "../write-whole.ts";
+import { carryOf } from "./arrival-holds.ts";
+import { scratchSaid } from "./arrival-record.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
-import {
-	aheadFolderOf,
-	GONE_MOST,
-	isGonePath,
-	type Whole,
-	wholeOf,
-} from "./scratch-ahead.ts";
+import { aheadFolderOf, GONE_MOST, isGonePath } from "./scratch-ahead.ts";
+import { HELD_BY_ANOTHER } from "./scratch-ahead-held.ts";
 import {
 	flushed,
+	folderHeld,
 	keepStands,
 	standsIn,
 	takenOut,
 } from "./scratch-ahead-laid.ts";
+import {
+	type Counted,
+	type Whole,
+	wholeIn,
+	wholeOf,
+} from "./scratch-counted.ts";
 import { type Stayed, saidOf, WHY } from "./scratch-goes.ts";
-import { layScratch, READ_AS_FILE, type ScratchLaid } from "./scratch-laid.ts";
+import { isGzippedName } from "./scratch-gzipped.ts";
+import {
+	ARCHIVE_ABSENT,
+	type Laying,
+	layScratch,
+	READ_AS_FILE,
+	type ScratchLaid,
+} from "./scratch-laid.ts";
+import { recordOf } from "./scratch-parts-record.ts";
+import { layCrossed } from "./scratch-unzipped.ts";
 
-/** A sum, in lower-case hex. */
-const SUM = /^[0-9a-f]{64}$/;
+/** The name, in this machine's state, a scratch placed is kept under. */
+const PLACED = "carry-ahead-placed";
 
 /** How many bytes of two files are held against each other at once. */
 const HELD_AT_ONCE = 1024 * 1024;
@@ -73,14 +96,12 @@ export interface LastSaid extends Whole {
 	readonly gone: readonly string[];
 }
 
-/** A scratch laid from the passes sent ahead of its carry. */
-export interface PlacedAhead extends ScratchLaid {
-	/**
-	 * What the folder was counted to hold before it was placed, where
-	 * it held what the done file says the scratch held in all.
-	 */
-	readonly counted?: Whole;
-}
+/**
+ * A scratch laid from the passes sent ahead of its carry, with what
+ * its folder was counted to hold before it was placed, where that
+ * was what the done file says the scratch held in all.
+ */
+export type PlacedAhead = ScratchLaid & Counted;
 
 /** What placing a scratch sent ahead needs. */
 export interface Placing {
@@ -94,6 +115,25 @@ export interface Placing {
 	readonly said: LastSaid;
 	/** This machine's clock, in milliseconds. */
 	readonly now: number;
+	/** The carry that brought it, as its done file names it. */
+	readonly carry?: string | undefined;
+	/** Why it wasn't placed where its archive isn't there, in its arrival's words. */
+	readonly absent?: string | undefined;
+}
+
+/** A carry's scratch to lay, which may have been sent ahead. */
+export interface Carried {
+	readonly handover: Handover;
+	/** The quest's scratch folder here. */
+	readonly scratch: string;
+	/** The machine the session left. */
+	readonly from: string;
+	/** Where the carry's archive lies, where its done file names one. */
+	readonly archive?: string | undefined;
+	/** This machine's clock, in milliseconds. */
+	readonly now: number;
+	/** Why it wasn't laid where its archive isn't there. */
+	readonly absent?: string | undefined;
 }
 
 /** Whether `count` is a whole number from none up. */
@@ -120,13 +160,44 @@ export function lastNamedIn(handover: Handover): LastSaid | string | undefined {
 	if (!gone.every(isGonePath)) {
 		return `${file} names as gone a path that is none of a scratch`;
 	}
-	if (!isCount(files) || !isCount(bytes)) {
-		return `${file} says no count of what its scratch holds`;
+	const whole = wholeIn({ files, bytes, sha256 });
+	if (whole === undefined) {
+		return `${file} says no count or no sum of what its scratch holds`;
 	}
-	if (typeof sha256 !== "string" || !SUM.test(sha256)) {
-		return `${file} says no sum of what its scratch holds`;
+	return { after, gone, ...whole };
+}
+
+/** The file what `placing` placed is kept in. */
+function placedIn({ scratch, from, session }: Placing): string {
+	return recordOf(scratch, from, session, PLACED);
+}
+
+/**
+ * What an earlier arrival of `placing`'s carry placed, as it said
+ * it; nothing where none did, or the one kept is another carry's.
+ */
+function placedBefore(placing: Placing): PlacedAhead | undefined {
+	let read: unknown;
+	try {
+		read = JSON.parse(readFileSync(placedIn(placing), "utf8"));
+	} catch {
+		// None was written, or one that is no record: none was placed.
+		return undefined;
 	}
-	return { after, gone, files, bytes, sha256 };
+	if (!isRecord(read) || placing.carry === undefined) return undefined;
+	if (read.carry !== placing.carry) return undefined;
+	const laid = scratchSaid(read.laid);
+	const same = laid?.counted?.sha256 === placing.said.sha256;
+	return laid?.laid === true && same ? laid : undefined;
+}
+
+/** Keeps `laid` as what `placing`'s carry placed, where it names its carry. */
+function keepPlaced(placing: Placing, laid: PlacedAhead): void {
+	if (placing.carry === undefined) return;
+	const file = placedIn(placing);
+	mkdirSync(dirname(file), { recursive: true });
+	const kept = { carry: placing.carry, laid };
+	writeWhole(file, `${JSON.stringify(kept)}\n`, { durable: true });
 }
 
 /** The scratch named whole and needed, not laid, for `why`. */
@@ -240,19 +311,48 @@ function put(from: string, to: string, path: string, placed: Placed): void {
  * the folder counted against what the done file says, and then each
  * entry moved into the scratch. What was laid and what stayed, as a
  * laying says it, with the count; or the scratch named whole, not
- * laid, where the folder doesn't hold up, which then stays.
+ * laid, where the folder doesn't hold up, which then stays. Where
+ * the pass doesn't stand and an earlier arrival of the same carry
+ * placed it, what that one said; and where the archive isn't there
+ * yet, that, with nothing touched.
  */
 export function placeAhead(placing: Placing): PlacedAhead {
+	const letGo = folderHeld(placing);
+	if (letGo === undefined) {
+		const { from, session } = placing;
+		return notLaid(
+			`${HELD_BY_ANOTHER}; what came lies in bulk/${from}/${session}.ahead/`,
+		);
+	}
+	try {
+		return placedAlone(placing);
+	} finally {
+		letGo();
+	}
+}
+
+/** Places as {@link placeAhead} does, the folder held for this process alone. */
+function placedAlone(placing: Placing): PlacedAhead {
 	const { scratch, from, session, said, archive, now } = placing;
 	const stands = standsIn(placing);
 	const folder = aheadFolderOf(scratch, from, session);
 	const lies = `bulk/${from}/${session}.ahead/`;
 	if (!stands.whole || stands.cut !== undefined || stands.pass !== said.after) {
+		const before = placedBefore(placing);
+		if (before !== undefined) return before;
 		const stood = stands.pass === 0 ? "none" : `pass ${stands.pass}`;
 		const how = stands.whole ? "" : ", and not whole";
 		return notLaid(
 			`its carry follows pass ${said.after} of those sent ahead, and ${stood} stands here${how}; what came lies in ${lies}`,
 		);
+	}
+	if (
+		archive !== undefined &&
+		lstatSync(archive, { throwIfNoEntry: false }) === undefined
+	) {
+		const why = placing.absent ?? ARCHIVE_ABSENT;
+		const lacked = [{ path: basename(archive), why }];
+		return { laid: false, files: 0, bytes: 0, ...saidOf(lacked) };
 	}
 	try {
 		keepStands(placing, { ...stands, whole: false, cut: said.after + 1 });
@@ -285,17 +385,58 @@ export function placeAhead(placing: Placing): PlacedAhead {
 		put(folder, scratch, "", placed);
 		removeTree(folder);
 		flushed(scratch);
-		keepStands(placing, { pass: 0, whole: false });
-		return {
+		const laid = {
 			laid: true,
 			files: files - placed.files,
 			bytes: bytes - placed.bytes,
 			...saidOf(placed.stayed),
 			counted: { files, bytes, sha256 },
 		};
+		// Before the pass is kept as gone, so one is always there to read.
+		keepPlaced(placing, laid);
+		keepStands(placing, { pass: 0, whole: false });
+		return laid;
 	} catch (error) {
 		return notLaid(
 			`what was sent ahead couldn't be placed (${messageOf(error)}); what came lies in ${lies}`,
 		);
 	}
+}
+
+/**
+ * Places the scratch of the carry `carried` names where its done
+ * file says it follows a pass sent ahead ({@link placeAhead}), and
+ * says what came of it; nothing where its scratch went as a carry's
+ * always has, which is then laid as one. A done file that names a
+ * pass in no shape a carry writes, or an archive that crossed
+ * gzipped, which no last pass does, has the scratch named whole and
+ * not laid.
+ */
+export function aheadPlaced(carried: Carried): PlacedAhead | undefined {
+	const { handover, archive } = carried;
+	const said = lastNamedIn(handover);
+	if (said === undefined) return undefined;
+	if (typeof said === "string") {
+		return notLaid(`${said}, so what was sent ahead wasn't placed`);
+	}
+	if (archive !== undefined && isGzippedName(basename(archive))) {
+		return notLaid(
+			"its done file names a gzipped archive after a pass sent ahead, as no carry writes one, so what was sent ahead wasn't placed",
+		);
+	}
+	const { session } = handover;
+	return placeAhead({ ...carried, session, said, carry: carryOf(handover.at) });
+}
+
+/**
+ * Lays the archive `laying` names for the carry whose done file is
+ * `handover`, from the machine `from`: placed after the passes sent
+ * ahead where the done file says it follows one
+ * ({@link aheadPlaced}), and laid as scratch-unzipped.ts's
+ * `layCrossed` lays one otherwise.
+ */
+export function layCarried(
+	laying: Laying & Pick<Carried, "from" | "handover">,
+): ScratchLaid {
+	return aheadPlaced(laying) ?? layCrossed(laying);
 }
