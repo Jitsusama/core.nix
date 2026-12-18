@@ -13451,6 +13451,18 @@ Scope {
             askedToOpen();
         if (!open && !opening)
             openChord = name;
+        // Opened whole from shut over a home already kept, as the first
+        // chord under a share is and a place a program asks for, only its
+        // own source is wanted as it's entered, as in a kept place's fill
+        // (filled): the rest sleep and follow the open as each wakes, a
+        // few a frame after its own (wakeNext). All followed in the turn
+        // it opened in: the six of Joel's sixty openings not drawn from
+        // what was kept spent 14 to 20 ms of their settling there and
+        // reached the screen 44 to 53 ms from the chord (2026-12-18). With
+        // no home kept, home is found as it opens, from every source.
+        const sliced = !open && !opening && homeKept.length > 0 && !wantedEarly;
+        if (sliced)
+            wakeQueued(true);
         const walked = (way ?? []).length > 0;
         if (walked) {
             const begun = stepBegun();
@@ -13467,6 +13479,11 @@ Scope {
         }
         if (walked || !asks)
             keepPlace(name);
+        if (sliced) {
+            wakeBegan = KeyTimes.now();
+            wakeCharged = [];
+            wakeLater();
+        }
         if (asked)
             askDone();
     }
@@ -15813,26 +15830,10 @@ Scope {
         // nothing saying which part (BXNMUC, 2026-11-14, 09:18 to 09:45).
         const joinedBefore = choicesJoined;
         const ordering = KeyTimes.now();
-        wakeQueue = wakingOrder();
-        // Each follows the open as it wakes, not in the turn the launcher
-        // opens in (Provider.qml's followsOpen), unless its rows are wanted
-        // before then: a place a chord opens has its own follow as it's
-        // entered, as the source of each step it's drawn holding does here
-        // (wantedOf), and the source of a row held becoming, as a quest
-        // being carried home holds its session's for minutes. A share begun
-        // fills it with every source following, so each one's hiding is
-        // read as an open launcher's.
-        const late = !wantedEarly && by !== "key" && by !== "click" && by !== "share";
-        for (const source of wakeQueue) {
-            source.followsOpen = !late;
-            source.asleep = true;
-        }
-        followThose(wantedOf, "a place, step or act held");
+        // A share begun fills it with every source following, so each
+        // one's hiding is read as an open launcher's.
+        wakeQueued(!wantedEarly && by !== "key" && by !== "click" && by !== "share");
         feltSpan("ordering waking", ordering);
-        wakeSlices = [];
-        wakeRefreshedBeside = 0;
-        wakeRefreshedLast = false;
-        waking = true;
         // A place a chord opened, opened whole now, as its chord would.
         const place = openInto;
         const setBefore = stepsSet.times;
@@ -15886,7 +15887,31 @@ Scope {
         fillEarly = null;
     }
 
-    // Whether a kept opening's sources are waking, and those still to wake,
+    // Puts every source that waits its turn to sleep, in the order they
+    // wake (wakingOrder), and begins the waking anew, for an opening about
+    // to open: a kept card's fill (filled) and a place opened whole from
+    // shut (into). `late`, each follows the open as it wakes, not in the
+    // turn the launcher opens in (Provider.qml's followsOpen), unless its
+    // rows are wanted before then: a place a chord opens has its own
+    // follow as it's entered, as the source of each step it's drawn
+    // holding does here (wantedOf), and the source of a row held
+    // becoming, as a quest being carried home holds its session's for
+    // minutes. Its caller wakes the first slice once it has opened
+    // (wakeLater).
+    function wakeQueued(late) {
+        wakeQueue = wakingOrder();
+        for (const source of wakeQueue) {
+            source.followsOpen = !late;
+            source.asleep = true;
+        }
+        followThose(wantedOf, "a place, step or act held");
+        wakeSlices = [];
+        wakeRefreshedBeside = 0;
+        wakeRefreshedLast = false;
+        waking = true;
+    }
+
+    // Whether an opening's sources are waking, and those still to wake,
     // in order, each `asleep` till then (Provider.qml). Each woke inside
     // `open` at once before, and Joel's kept openings stood 195 to 220 ms
     // past their first frame with the thread busy throughout: a fifth of
@@ -16301,7 +16326,7 @@ Scope {
         const last = openingsTimed[openingsTimed.length - 1];
         if (openAsked >= 0)
             wokeEarly = woke;
-        else if (last?.kept && last.slices === undefined)
+        else if ((last?.kept || last?.sliced) && last.slices === undefined)
             openingsTimed = openingsTimed.slice(0, -1).concat([Object.assign({}, last, woke)]);
         const said = wakeSlices.map(one => one.refreshed
             ? `a held refresh ${Math.round(one.took)}`
@@ -17037,8 +17062,13 @@ Scope {
             frames: kept ? openFramesWaited : 1, woke: kept ? {} : openWoke,
             into: openChord, over: over?.viewer ?? "", thread,
             collecting: Math.round(collecting) };
+        // One opened whole whose sources wake after its frame (into) says
+        // so, and takes its waking as a kept one does, here where it ended
+        // before the frame and as it ends where it hasn't (wokeSaid).
         if (kept)
             Object.assign(timed, { shown: rowsSaid() }, wokeEarly ?? {});
+        else if (waking || wokeEarly !== null)
+            Object.assign(timed, { sliced: true }, wokeEarly ?? {});
         wokeEarly = null;
         openingsTimed = openingsTimed.concat([timed]).slice(-20);
         if (kept)
