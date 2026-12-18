@@ -2484,7 +2484,8 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
 
 /// How a changed-checks run that went to no builder ends, for `why`: its
 /// caller runs it here, unless it's kept to the lent builders, which
-/// leaves nothing to run here.
+/// leaves nothing to run here, or the machine holds sessions, which it
+/// then says with where its runs go ([`told_last`]).
 fn unsent(why: &str) -> Failure {
     if there::lent_only() {
         return ended::backs_off(
@@ -2492,9 +2493,20 @@ fn unsent(why: &str) -> Failure {
             format!("{why}, and --lent-only runs nothing here"),
         );
     }
-    ended::backs_off(
-        taken_nowhere(),
-        format!("{why}, so changed-checks runs here"),
+    let last = told_last("and ", "so changed-checks runs here");
+    ended::backs_off(taken_nowhere(), format!("{why}, {last}"))
+}
+
+/// What a changed-checks run that wasn't sent is told last of running
+/// on this machine: `unheld` where it holds no sessions, and where it
+/// does, `joined` to what it is told before, that it holds them and
+/// where its runs go. changed-checks evaluates nothing beside them,
+/// asked `--here` or not, so a run told that changed-checks runs it
+/// there was sent to a way that is refused.
+fn told_last(joined: &str, unheld: &str) -> String {
+    holds_sessions().map_or_else(
+        || unheld.to_owned(),
+        |held| format!("{joined}{}", held.turns_away()),
     )
 }
 
@@ -2505,32 +2517,16 @@ fn unsent(why: &str) -> Failure {
 /// evaluate here for 8 minutes. So none runs here unasked.
 fn none_answered(lending: bool) -> Failure {
     if lending {
+        let last = told_last("", "changed-checks --here runs it on this machine");
         return ended::backs_off(
             left_unbuilt(),
-            "no builder or evaluator answered, and a lender runs, so nothing was evaluated \
-             here; changed-checks --here runs it on this machine",
+            format!(
+                "no builder or evaluator answered, and a lender runs, so nothing was \
+                 evaluated here; {last}"
+            ),
         );
     }
     unsent("no builder or evaluator answered")
-}
-
-/// How a changed-checks run no builder or evaluator answered ends on a
-/// machine that sends its runs away and holds sessions, `held`: as
-/// [`none_answered`] ends it, told where the machine's runs go and
-/// not that changed-checks runs it there, which it refuses to.
-fn none_answered_beside_sessions(held: &changed::sessions::Held, lending: bool) -> Failure {
-    let exit = if lending || there::lent_only() {
-        left_unbuilt()
-    } else {
-        taken_nowhere()
-    };
-    ended::backs_off(
-        exit,
-        format!(
-            "no builder or evaluator answered, and {}",
-            held.turns_away()
-        ),
-    )
 }
 
 /// How a changed-checks run ends that a machine that builds for itself
@@ -2726,11 +2722,7 @@ fn changed_there(
         if builds_itself() {
             return Err(unrun_here());
         }
-        let lending = there::lends(&dir) || there::lends(&more_dir);
-        return Err(match holds_sessions() {
-            Some(held) => none_answered_beside_sessions(&held, lending),
-            None => none_answered(lending),
-        });
+        return Err(none_answered(there::lends(&dir) || there::lends(&more_dir)));
     };
     if let Err(code) = kept_after_a_mac(
         &passed,

@@ -55,6 +55,12 @@ impl Named {
         Self(said)
     }
 
+    /// Whether `file` was read as what the home module writes, and not
+    /// as one that names nothing for being unread or written otherwise.
+    pub fn written(&self) -> bool {
+        self.0.is_object()
+    }
+
     /// The word it names as `name`, or none where it names none there.
     pub fn word(&self, name: &str) -> Option<&str> {
         self.0

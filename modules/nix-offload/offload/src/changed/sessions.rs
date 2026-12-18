@@ -39,6 +39,11 @@ pub struct Held {
     /// What a run turned away is told to do instead, in the machine's
     /// words.
     pub says: Option<String>,
+    /// Whether its file couldn't be read as what the home module
+    /// writes, so that it names no mark and no words: said to a run
+    /// turned away, since a mark laid then frees nothing and nothing
+    /// else says why.
+    pub unread: bool,
 }
 
 /// What this machine says of holding sessions, as XDG's config folder,
@@ -68,6 +73,7 @@ pub fn holds_sessions(config: &Path) -> Option<Held> {
         .any(|mark| mark.is_absolute() && mark.exists());
     (!holds_none).then(|| Held {
         says: named.words("says"),
+        unread: !named.written(),
     })
 }
 
@@ -76,8 +82,13 @@ impl Held {
     /// and last where the run goes, in the machine's own words where it
     /// has some.
     pub fn turns_away(&self) -> String {
+        let unread = if self.unread {
+            format!(", and its file {NAMED} can't be read, so it names no mark and no words")
+        } else {
+            String::new()
+        };
         format!(
-            "this machine holds sessions, so no changed-checks run is evaluated on it: {}",
+            "this machine holds sessions, so no changed-checks run is evaluated on it{unread}: {}",
             self.says.as_deref().unwrap_or(ELSEWHERE)
         )
     }
@@ -126,6 +137,7 @@ mod tests {
             holds_sessions(config.path()),
             Some(Held {
                 says: Some("lay it by the run road".to_owned()),
+                unread: false,
             }),
             "with no mark laid, the machine didn't say it holds sessions"
         );
@@ -160,8 +172,6 @@ mod tests {
             r#"{"unless":[],"says":""}"#,
             r#"{"unless":null,"says":null}"#,
             r#"{"unless":[7, ""]}"#,
-            "",
-            "not what is written",
         ] {
             assert_eq!(
                 holds_sessions(config(Some(text)).path()),
@@ -171,12 +181,40 @@ mod tests {
         }
     }
 
+    /// What a machine says whose file is there and can't be read as
+    /// what the home module writes.
+    fn unread() -> Held {
+        Held {
+            says: None,
+            unread: true,
+        }
+    }
+
+    #[test]
+    fn a_file_that_cant_be_read_still_says_so_and_that_it_cant() {
+        for text in ["", "not what is written", "[]", "null"] {
+            assert_eq!(
+                holds_sessions(config(Some(text)).path()),
+                Some(unread()),
+                "a file holding {text:?} didn't say the machine holds sessions, or that it \
+                 can't be read"
+            );
+        }
+        // A mark laid then frees nothing, and nothing else says why.
+        assert_eq!(
+            unread().turns_away(),
+            "this machine holds sessions, so no changed-checks run is evaluated on it, and its \
+             file nix-offload/holds-sessions can't be read, so it names no mark and no words: \
+             push its commit and run it on a machine that holds none"
+        );
+    }
+
     #[test]
     fn a_file_that_is_a_link_to_nothing_still_says_so() {
         let config = config(None);
         let gone = config.path().join("gone-from-the-store");
         std::os::unix::fs::symlink(gone, config.path().join(NAMED)).expect("a link is made");
-        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+        assert_eq!(holds_sessions(config.path()), Some(unread()));
     }
 
     #[test]
@@ -186,7 +224,7 @@ mod tests {
         let config = tempfile::tempdir().expect("a config folder");
         let folder = Path::new(NAMED).parent().expect("the file's folder");
         fs::write(config.path().join(folder), "").expect("a file where the folder goes");
-        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+        assert_eq!(holds_sessions(config.path()), Some(unread()));
     }
 
     #[test]
@@ -222,6 +260,7 @@ mod tests {
     fn a_run_turned_away_is_told_the_machine_why_and_last_where_it_goes() {
         let named = Held {
             says: Some("lay it by the run road".to_owned()),
+            unread: false,
         };
         assert_eq!(
             named.turns_away(),
