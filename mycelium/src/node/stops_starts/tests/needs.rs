@@ -15,9 +15,12 @@ use super::acts::{asked, line, may, osprey, outside, skiff_beside_osprey};
 use super::empties::{looks, only_kept_line};
 use super::read;
 use crate::balance::{Act, Pack, Verdict};
+use crate::facts::{self, Readiness, RunsListed};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
 use crate::node::stops_starts::armed::May;
-use crate::node::stops_starts::needs::{Asks, NEED_SAID, Need, due_at_need, settled};
+use crate::node::stops_starts::needs::{
+    Asks, FORGOTTEN_AFTER, NEED_SAID, Need, due_at_need, settled,
+};
 use crate::node::stops_starts::starts::{SETTLES_WITHIN, Starting, keep_stopped, stopped};
 use crate::node::tests::rests::lacking;
 
@@ -35,6 +38,30 @@ fn pack(verdict: Verdict, more: Option<usize>) -> Pack {
         more,
         ..Pack::default()
     }
+}
+
+/// A pack that says one more by placers whose lists name `listed`
+/// machines and are `short` of as many: what is asked for at once.
+pub(super) fn at_once(short: u32, listed: u32) -> Pack {
+    let held = json!({
+        "runs": short, "cores": 8, "machines_short": short, "listed": listed,
+        "said_by": ["heron"]
+    });
+    Pack {
+        unplaced: Some(serde_json::from_value(held).expect("what is held unplaced")),
+        ..pack(Verdict::OneMore, usize::try_from(short).ok())
+    }
+}
+
+/// Heron, a machine a link reaches whose placer lists `machines`.
+pub(super) fn lists(machines: &[&str]) -> facts::Machine {
+    let mut heron = osprey(Some(0), 0, 0);
+    "heron".clone_into(&mut heron.name);
+    heron.runs_listed = Some(Box::new(RunsListed {
+        machines: names(machines),
+        lets_go: None,
+    }));
+    heron
 }
 
 /// Osprey as root's file arms a node for it, made beside the book.
@@ -351,5 +378,131 @@ async fn a_looks_own_start_waits_on_those_asked_at_need() {
         stopped(&folder).ok(),
         Some(names(&["osprey"])),
         "the machine stays one it stopped"
+    );
+}
+
+// Six machines were lacking for half an hour and one was started:
+// a machine started counted as meeting the need once it was
+// weighed, though its placer's word stayed as short until it
+// listed the machine.
+#[test]
+fn a_machine_started_for_the_lists_is_settled_only_once_a_list_names_it() {
+    let mut short = at_once(3, 12);
+    short.weighed = names(&["kestrel", "osprey"]);
+    let said = lacking(osprey(Some(0), 0, 0), Some(&[]));
+    assert!(
+        !settled("osprey", Some(&short), &[said.clone(), lists(&["kestrel"])]),
+        "weighed and lacking nothing, and no list names it"
+    );
+    short.weighed = names(&["kestrel"]);
+    assert!(
+        settled("osprey", Some(&short), &[lists(&["kestrel", "osprey"])]),
+        "a list names it, weighed or not"
+    );
+    let mut afar = lists(&["osprey"]);
+    afar.state = Readiness::Unreachable;
+    assert!(
+        !settled("osprey", Some(&short), &[said, afar]),
+        "the one list that names it is of a machine out of reach"
+    );
+}
+
+// A machine started for what the lists lack is held against them
+// from the second its asking begins until a list names it or it
+// reads stopped again, and for an hour at the most: one asked for
+// another need, and one its provider didn't start, never are.
+#[test]
+fn a_start_for_the_lists_is_held_against_them_until_listed_or_an_hour_on() {
+    let (asks, began) = (Asks::default(), Instant::now());
+    let never = |_: &str| false;
+    assert!(
+        asks.begin("osprey", began) && asks.begin("kestrel", began),
+        "two are asked"
+    );
+    asks.for_lists("osprey");
+    assert_eq!(
+        asks.unlisted(began, never),
+        1,
+        "the one being asked for the lists, and not the one asked otherwise"
+    );
+    asks.end("osprey", began, true);
+    asks.end("kestrel", began, true);
+    let short = began + FORGOTTEN_AFTER - Duration::from_secs(1);
+    assert_eq!(asks.unlisted(short, never), 1, "a second short of an hour");
+    assert!(asks.begin("wren", began), "a third is asked");
+    asks.for_lists("wren");
+    asks.end("wren", began, false);
+    assert_eq!(
+        asks.unlisted(short, never),
+        1,
+        "one its provider didn't start is held against nothing"
+    );
+    assert_eq!(
+        asks.unlisted(short, |one| one == "osprey"),
+        0,
+        "a list names it, or it reads stopped again"
+    );
+    assert!(asks.begin("tern", began), "a fourth is asked");
+    asks.for_lists("tern");
+    asks.end("tern", began, true);
+    assert_eq!(asks.unlisted(short, never), 1, "one started for the lists");
+    assert_eq!(
+        asks.unlisted(began + FORGOTTEN_AFTER, never),
+        0,
+        "an hour on"
+    );
+}
+
+/// How many starts skiff's node, beside osprey that it stopped,
+/// has out after two readings together say `short`, a start by a
+/// look of its having ended well that second.
+async fn out_after_a_looks_start(dir: &Path, short: Pack) -> (usize, Starting) {
+    let skiff = skiff_beside_osprey(dir, &osprey(Some(0), 0, 600), "exit 0");
+    let folder = looks(dir);
+    keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
+    let armed = armed_for_osprey();
+    let (stopping, mut starting) = (Acting::default(), Starting::default());
+    starting.started.at(Instant::now());
+    let mut reading = read(Some(Verdict::OneMore), 0);
+    reading.pack = Some(Box::new(short));
+    for _ in 0..2 {
+        let held = (&stopping, &mut starting);
+        skiff.starts_at_need(&reading, &armed, held, &folder).await;
+    }
+    (starting.asks.out(Instant::now(), |_| false), starting)
+}
+
+// What the lists lack is asked started though a look's start ended
+// well that second: that start counts as one machine out and one no
+// list names, and holds back the rest no longer. The machine so
+// started is held against the lists, and where one unlisted is all
+// that may stand so nothing is asked.
+#[tokio::test]
+async fn what_the_lists_lack_is_started_though_a_looks_start_just_ended_well() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (out, starting) = out_after_a_looks_start(dir.path(), at_once(3, 12)).await;
+    assert_eq!(out, 1, "three short of twelve listed: one more is begun");
+    assert_eq!(
+        asked_soon(dir.path()).await.as_deref(),
+        Some("start osprey-vm TERN02\n"),
+        "its provider is asked to start osprey"
+    );
+    kept_soon(&dir.path().join("stops-and-starts")).await;
+    assert_eq!(
+        starting.asks.unlisted(Instant::now(), |_| false),
+        1,
+        "and osprey is held against the lists until one names it"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (out, _) = out_after_a_looks_start(dir.path(), at_once(3, 2)).await;
+    assert_eq!(
+        out, 0,
+        "three short of two listed: the look's start is the one that may stand unlisted"
+    );
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (out, _) = out_after_a_looks_start(dir.path(), pack(Verdict::OneMore, Some(3))).await;
+    assert_eq!(
+        out, 0,
+        "three short by no list: a look's start holds the rest ten minutes, as it did"
     );
 }

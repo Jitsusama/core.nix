@@ -55,6 +55,10 @@ pub(super) enum Start {
     /// One more is wanted, and the starts that are out cover it, or
     /// a look's start ended well inside [`starts::SETTLES_WITHIN`].
     Settling,
+    /// More is wanted at once by what the placers' lists lack, and
+    /// the machines the node started for them that no list names
+    /// yet are as many as may stand so ([`super::needs::Asks::unlisted`]).
+    Unlisted,
     /// More is wanted, and another machine is asked first.
     Another,
     /// It is the one a start would ask next.

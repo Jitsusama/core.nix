@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use super::acts::{line, may, osprey, skiff_beside_osprey};
 use super::empties::looks;
+use super::needs::{at_once, lists};
 use super::read;
 use super::starts::stopped_since;
 use crate::balance::{Act, Load, Verdict};
@@ -311,5 +312,61 @@ async fn a_machine_kept_up_for_another_reason_says_nothing_of_a_start() {
             {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "due"},
             {"machine": "skiff", "sessions": 0, "why": "own"},
         ])
+    );
+}
+
+// A listing that takes no machine up would have had the node start
+// every stopped machine it may for nothing: of twenty-four listed,
+// three it started that no list names are all that may stand so,
+// and a start they hold back says so in the look's line.
+#[test]
+fn a_start_the_unlisted_hold_back_says_so() {
+    let mut hands = Hands::default();
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 24)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    let starts = |machine: &str| {
+        let asks = &hands.starting.asks;
+        assert!(asks.begin(machine, began), "{machine} is asked");
+        asks.for_lists(machine);
+        asks.end(machine, began, true);
+    };
+    let stops = line(true, Act::Stop, Some("gull"));
+    let order = names(&["osprey", "heron", "wren"]);
+    let says = |others: &[crate::facts::Machine]| -> Vec<_> {
+        let held = Held::of(&short, &hands, others, began + SETTLES_WITHIN);
+        (order.iter())
+            .map(|machine| held.holds(machine, &stops, &order))
+            .collect()
+    };
+    starts("kestrel");
+    starts("tern");
+    assert_eq!(
+        says(&[]),
+        vec![
+            (Start::Due, None),
+            (Start::Another, Some("osprey".to_owned())),
+            (Start::Another, Some("osprey".to_owned())),
+        ],
+        "six wanted and two unlisted of twenty-four: one more may stand so"
+    );
+    starts("plover");
+    assert_eq!(
+        says(&[]),
+        vec![(Start::Unlisted, None); 3],
+        "three unlisted: none more, ten minutes on and for an hour"
+    );
+    assert_eq!(
+        says(&[lists(&["kestrel", "plover", "tern"])]),
+        vec![(Start::Due, None); 3],
+        "a list names the three: three more may stand unlisted"
+    );
+    assert_eq!(
+        serde_json::to_value(Start::Unlisted).ok(),
+        Some(json!("unlisted")),
+        "as the look's line words it"
     );
 }

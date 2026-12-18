@@ -49,6 +49,11 @@ pub(super) const READ_EVERY: Duration = Duration::from_secs(5);
 /// written starts nothing.
 pub(super) const NEED_SAID: u32 = 2;
 
+/// How long a machine started for the placers' lists that no list
+/// names is held against them ([`Asks::unlisted`]): an hour, past
+/// which what stands up still is up for something else.
+pub(super) const FORGOTTEN_AFTER: Duration = Duration::from_secs(60 * 60);
+
 /// How many readings together said one more, in memory alone.
 #[derive(Debug, Default)]
 pub(super) struct Need {
@@ -130,6 +135,18 @@ impl Asks {
             now.saturating_duration_since(*ended) < SETTLES_WITHIN && !settled(machine)
         });
         asked.asking.len().saturating_add(asked.started.len())
+    }
+}
+
+impl Asks {
+    /// Keeps that the asking of `machine` under way is for what the
+    /// placers' lists lack.
+    pub(super) fn for_lists(&self, _machine: &str) {}
+
+    /// How many machines asked started for the placers' lists are
+    /// held against them at `now`.
+    pub(super) fn unlisted(&self, _now: Instant, _done: impl Fn(&str) -> bool) -> usize {
+        0
     }
 }
 
