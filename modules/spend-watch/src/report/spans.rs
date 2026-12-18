@@ -24,7 +24,7 @@ pub struct Figure {
 }
 
 impl Figure {
-    fn of(spent: Option<&(f64, bool)>) -> Figure {
+    pub(super) fn of(spent: Option<&(f64, bool)>) -> Figure {
         let (amount, estimated) = spent.copied().unwrap_or_default();
         let said = if amount < 0.005 {
             String::new()
