@@ -327,16 +327,16 @@ fn the_log_is_told_once_as_the_place_the_word_and_what_keeps_it_change() {
             &[]
         ),
         [
-            "asks for its own machine to be stopped at no word of its keeper's: the file at \
-          /etc/mycelium/stops-itself isn't taken: its group or anyone may write it"
+            "asks for its own machine to be stopped at no word of its keeper's, since the \
+          file at /etc/mycelium/stops-itself isn't taken: its group or anyone may write it"
         ],
         "root's file not taken"
     );
     assert_eq!(
         told((Ok(None), None), &[]),
         [
-            "asks for its own machine to be stopped no more once its keeper releases it: the \
-          file at /etc/mycelium/stops-itself arms it for that no longer"
+            "asks no more for its own machine to be stopped once its keeper releases it: the \
+          file at /etc/mycelium/stops-itself names no place for a keeper's word"
         ],
         "no place named any longer"
     );
