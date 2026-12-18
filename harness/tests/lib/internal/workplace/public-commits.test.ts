@@ -116,6 +116,8 @@ describe("the list a machine's config tells for commits bound for a public remot
 			[{ ...rule, unlessHolds: "sample" }],
 			[{ ...rule, unlessHolds: [7] }],
 			[{ ...rule, unlessHolds: [""] }],
+			// So short a word is in nearly every value, and would let all pass.
+			[{ ...rule, unlessHolds: ["ab"] }],
 			[{ ...rule, unlessHolds: ["w".repeat(65)] }],
 			[{ ...rule, unlessHolds: Array(4097).fill("sample") }],
 			[{ ...rule, unless_holds: ["sample"] }],
@@ -132,6 +134,8 @@ describe("the list a machine's config tells for commits bound for a public remot
 			{ entropy: 3.5 },
 			{ unless: "^a+$" },
 			{ unlessHolds: ["sample"] },
+			{ Entropy: 3.5 },
+			{ unless_holds: ["sample"] },
 		]) {
 			const refuse = [{ rule: "keyed", text: "key=(\\w+)", ...more }];
 			expect(settledList({ ...MADE_UP_LIST, refuse }), "refuse").toEqual({

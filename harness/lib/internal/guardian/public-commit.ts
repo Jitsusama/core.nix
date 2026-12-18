@@ -303,10 +303,10 @@ function weighsIn(
 		// names no group reads one; where none did, nothing is weighed.
 		const value = match.slice(1).find((group) => group);
 		if (value === undefined) continue;
-		if (unless?.test(value)) continue;
+		// Weighed first: few values reach the floor, and the words are many.
+		if (entropyOf(value) < entropy || unless?.test(value)) continue;
 		const lower = value.toLowerCase();
-		if (unlessHolds.some((word) => lower.includes(word))) continue;
-		if (entropyOf(value) >= entropy) return true;
+		if (!unlessHolds.some((word) => lower.includes(word))) return true;
 	}
 	return false;
 }

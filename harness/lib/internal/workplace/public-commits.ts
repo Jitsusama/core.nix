@@ -49,7 +49,8 @@
  * 0 and at most 8. A match none of whose groups took part passes, and
  * so does one whose group `unless` matches, a pattern run over the
  * group alone, in the rule's case, or whose group holds one of
- * `unlessHolds`, a list of words told apart by no case: a scan keeps
+ * `unlessHolds`, a list of words of three characters or more, told
+ * apart by no case: a scan keeps
  * such a list, of the words a made-up value holds and a key doesn't,
  * over a thousand long, and a rule without it refuses the lines the
  * scan lets by. A line is weighed alone, so a
@@ -144,6 +145,9 @@ const MOST_WORDS = 4096;
 /** How long such a word may be. */
 const MOST_WORD = 64;
 
+/** How short: a shorter one is in nearly every value. */
+const LEAST_WORD = 3;
+
 /** A remote: a host in lower case, then its path's parts. */
 const REMOTE =
 	/^(?=.{1,200}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:\/[A-Za-z0-9._-]+)+\/?$/u;
@@ -152,7 +156,7 @@ const REMOTE =
 const RULE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 
 /** The shape in words, as every sentence about it says. */
-const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, and unlessHolds, a list of at most ${MOST_WORDS} words of at most ${MOST_WORD} characters, with anyCase as the others, and no path, as a rule of refuse holds no entropy, unless or unlessHolds`;
+const PUBLIC_COMMITS_RULE = `an object holding remotes, a list of at most ${MOST_REMOTES} remotes, each a host in lower case and a path with no scheme or user, a ".git" at its end dropped, one ending in "/" naming every repository under it, and refuse, a list of at most ${MOST_RULES} rules, no two of one name, each holding rule, a name of at most 40 lower-case letters, digits and hyphens, and text, path or both, each a JavaScript regular expression of at most ${MOST_PATTERN} characters, and, where its case is not to tell, anyCase set true; and, where a value is to be weighed, weighed, a list of at most ${MOST_RULES} rules named as no other rule of either list is, each holding rule, text, such an expression with a capture group, entropy, a number over 0 and at most ${MOST_ENTROPY}, and, where some values pass, unless, such an expression, and unlessHolds, a list of at most ${MOST_WORDS} words of ${LEAST_WORD} to ${MOST_WORD} characters, with anyCase as the others, and no path, as a rule of refuse holds no entropy, unless or unlessHolds`;
 
 /** The keys a rule holds. */
 const RULE_KEYS = ["rule", "text", "path", "anyCase"];
@@ -196,9 +200,11 @@ function compiled(
 /** One rule as it is written, or nothing where it isn't in the shape read. */
 function ruleIn(row: unknown): PublicCommitRule | undefined {
 	if (!isRecord(row) || slipped(row, RULE_KEYS)) return undefined;
-	// A rule that names a floor or what passes was meant to weigh, and
-	// read by its pattern alone would refuse every line the pattern took.
-	if ("entropy" in row || "unless" in row || "unlessHolds" in row) {
+	// A rule that names a floor or what passes, however spelt, was meant
+	// to weigh, and read by its pattern alone would refuse every line the
+	// pattern took.
+	const weighs = ["entropy", "unless", "unlessHolds"];
+	if (weighs.some((key) => key in row) || slipped(row, weighs)) {
 		return undefined;
 	}
 	const { rule, text, path, anyCase } = row;
@@ -232,7 +238,9 @@ function isWords(value: unknown): value is string[] {
 		value.length <= MOST_WORDS &&
 		value.every(
 			(word) =>
-				typeof word === "string" && word !== "" && word.length <= MOST_WORD,
+				typeof word === "string" &&
+				word.length >= LEAST_WORD &&
+				word.length <= MOST_WORD,
 		)
 	);
 }
