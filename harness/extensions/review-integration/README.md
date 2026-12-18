@@ -1490,12 +1490,34 @@ is judged before the checkout is. The host is asked only once a
 council held on the change is on the ledgers, since nothing it
 lists could let the change through otherwise, and the refusal
 says how many commits it listed, never that the change holds no
-commit a council read. Nothing is fetched or written. Where the
+commit a council read. Asking the host fetches and writes
+nothing. Where the
 host has no such reading, can't be asked or lists none, the
-refusal is the checkout's own, push the branch or pass `repo`,
-and says the host was asked and what came of it. On 8 December a
+refusal is the checkout's own, which says the host was asked and
+what came of it, and ends on the way for the end the checkout
+lacks. On 8 December a
 move to ready the person had asked for was refused this way from
 a folder that held none of the change's commits.
+
+### A Base the Checkout Names Otherwise
+
+The gate reads a range's base by the first name the checkout has
+(`range-ends.ts`): origin's, the name as given, origin's as a
+prefetch keeps it, the one the remote the head was pushed to
+views, then the one other remote's whose history the head shares,
+as the work tool judges a tree's trunk. Two other remotes' name no
+one base. Where no name is there and the checkout holds the head,
+the base is fetched from the remote the head was pushed to and
+read at the commit the fetch brought: one branch, stopped at the
+trunk fetch's 60 seconds, with no depth asked, no setting written
+and no ref written past the tracking ref that remote's own
+refspec keeps. A range still unread is said by the end the
+checkout lacks, the base, the head or both, and ends on the way
+for that end: a fetch of the base, a fetch or push of the head,
+or `repo` naming a checkout that has them. On one cloud machine
+five sessions in a day were told "Push the branch" of a branch
+already pushed, in a tree that held main only as another remote
+views it.
 
 ### A Round's Tree Is Given Back
 
