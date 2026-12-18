@@ -534,11 +534,12 @@ his laptop's thirds that run is 6.3 s after 2.5 s of packing, so with
 her set off from the middle of her column, whole on her top at 6.1 s,
 it's by her 2.7 s after, where its spring took 4.6; with her sat by
 the corner, up at 4.2 s, 4.6 s after. A breath early for that, up to
-0.8 s, it stands at its row first, turned to look the way she went
+1.2 s, it stands at its row first, turned to look the way she went
 where its back was to her, and then goes it in one (`Leaps.LINGERS`):
 on his thirds it missed by four frames, sat on the floor and was by
 her three seconds after she sat (a real niri, 2026-12-18), and a bound
-nearer her common plan would flip it between the two on a hitch. Only
+nearer her common plan, 5.7 to 6.5 s after its pack, would flip it
+between the two on a hitch. Only
 where it would be by her sooner than that does it wait: on the floor, at its run-up
 short of the screen's edge, the last place in sight before its round
 (`Leaps.drops`), sat and looking up at her, its way found anew from
