@@ -471,3 +471,253 @@ fn title_of(records: &[Value], id: &str) -> Option<String> {
     let title = records.iter().find(its)?["title"].as_str()?;
     Some(words::on_one_line(title.chars().take(Row::TITLE)))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use super::super::front::kept_in;
+    use super::super::lines_taken;
+    use super::{Chemosense, Documents, OneSaid};
+    use crate::node::hyphae::Hyphae;
+
+    /// kestrel's quest.
+    const KESTRL: &str = "QEST-20261116-KESTRL";
+    /// osprey's quest.
+    const OSPREY: &str = "QEST-20261117-OSPREY";
+    /// skiff's quest.
+    const SKIFFS: &str = "QEST-20261118-SKIFFS";
+
+    /// A README that keeps nothing home.
+    const OPEN: &str = "---\nstatus: growing\n---\n# Hover\n\nThe night repack is stopped.\n";
+    /// One as long that keeps its quest's documents home.
+    const HOME: &str = "---\ndocuments: home\n---\n# Hover\n\nThe night repack is stopped.\n";
+
+    /// Words no README here says, so an ask for them opens no
+    /// document for a passage and judges no quest anew.
+    const UNSAID: [&str; 2] = ["unsaid", "anywhere"];
+
+    /// How long a test asks again for the READMEs to be at rest.
+    const WITHIN: Duration = Duration::from_secs(60);
+
+    /// Writes `readme` as the README of `quest` in `store`.
+    fn write(store: &Path, quest: &str, readme: &str) {
+        let folder = store.join(quest);
+        fs::create_dir_all(&folder).expect("the quest's folder");
+        fs::write(folder.join("README.md"), readme).expect("its README written");
+    }
+
+    /// A store holding each of `quests` by its id and its README,
+    /// and that store's documents, kept by a node of `realm` where
+    /// one is said.
+    fn sharing(
+        quests: &[(&str, &str)],
+        realm: Option<&str>,
+    ) -> (tempfile::TempDir, Arc<Documents>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (quest, readme) in quests {
+            write(dir.path(), quest, readme);
+        }
+        let store = Some(dir.path().to_owned());
+        let hyphae = Arc::new(Hyphae::at(store.clone()));
+        let documents = match realm {
+            Some(realm) => Documents::in_realm(store, &hyphae, realm),
+            None => Arc::new(Documents::of(store, hyphae)),
+        };
+        (dir, documents)
+    }
+
+    /// What `documents` answers an ask for `words`, of its realm's
+    /// hyphae alone where `of_realm`, and how many lines of READMEs
+    /// the ask took to judge them.
+    fn said(documents: &Documents, words: [&str; 2], of_realm: bool) -> (OneSaid, usize) {
+        let asked = Chemosense {
+            words: words.map(str::to_owned).to_vec(),
+            most: 5,
+            of_realm,
+        };
+        lines_taken();
+        let said = documents.matched(&asked).expect("the store is read");
+        (said, lines_taken())
+    }
+
+    /// What `documents` answers once an ask takes no line of any
+    /// README: asked again until one does, since a README written a
+    /// moment ago is read at each ask.
+    fn at_rest(documents: &Documents, of_realm: bool) -> OneSaid {
+        let began = Instant::now();
+        loop {
+            let (said, lines) = said(documents, UNSAID, of_realm);
+            if lines == 0 {
+                return said;
+            }
+            assert!(
+                began.elapsed() < WITHIN,
+                "an ask still took {lines} lines of READMEs that stood as they were, \
+                 {WITHIN:?} after they were written"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    // A node at rest is asked many times a minute, and the READMEs
+    // of its hyphae seldom move between two asks. So an ask reads
+    // one only where its stamp moved: at the very next ask, since
+    // the mark is the judge of what leaves the machine.
+    #[test]
+    fn a_readme_is_read_again_only_where_its_stamp_moved() {
+        let (dir, documents) = sharing(&[(KESTRL, OPEN), (OSPREY, HOME)], None);
+
+        let rested = at_rest(&documents, false);
+        let (found, _) = said(&documents, ["night", "repack"], false);
+        write(dir.path(), KESTRL, HOME);
+        let (moved, lines) = said(&documents, UNSAID, false);
+
+        assert_eq!(
+            (rested.quests, rested.kept_home),
+            (1, 1),
+            "an ask that opens no README counts the hyphae as one that reads them: {rested:?}"
+        );
+        assert_eq!(
+            found.rows.iter().map(|row| &*row.quest).collect::<Vec<_>>(),
+            [KESTRL],
+            "and names the hypha that says the words: {found:?}"
+        );
+        assert!(
+            lines > 0,
+            "a README whose mark moved is read again at the next ask"
+        );
+        assert_eq!(
+            (moved.quests, moved.kept_home),
+            (0, 2),
+            "and its hypha is kept home from that ask on: {moved:?}"
+        );
+    }
+
+    // An ask of the realm's hyphae alone is a link's, for a machine
+    // this one gave nothing. It is judged by the same readings as
+    // any ask, and reads no README again to learn its realm.
+    #[test]
+    fn an_ask_of_the_realms_hyphae_reads_no_readme_whose_stamp_stood() {
+        let ours = OPEN.replace("status: growing", "realm: work");
+        let quests = [(KESTRL, &*ours), (OSPREY, OPEN), (SKIFFS, HOME)];
+        let (dir, documents) = sharing(&quests, Some("work"));
+
+        let any = at_rest(&documents, false);
+        let (realms, lines) = said(&documents, UNSAID, true);
+        let (found, _) = said(&documents, ["night", "repack"], true);
+        write(dir.path(), KESTRL, &ours.replace("work", "play"));
+        let (moved, _) = said(&documents, UNSAID, true);
+
+        assert_eq!(
+            (any.quests, any.kept_home),
+            (2, 1),
+            "an ask of every hypha reads the two that keep nothing home: {any:?}"
+        );
+        assert_eq!(
+            lines, 0,
+            "an ask of the realm's hyphae reads no README that stood since the ask before"
+        );
+        assert_eq!(
+            (realms.quests, realms.kept_home),
+            (1, 2),
+            "and reads the one hypha that names this node's realm: {realms:?}"
+        );
+        assert_eq!(
+            found.rows.iter().map(|row| &*row.quest).collect::<Vec<_>>(),
+            [KESTRL],
+            "which it names where it says the words: {found:?}"
+        );
+        assert_eq!(
+            (moved.quests, moved.kept_home),
+            (0, 3),
+            "a hypha whose README names another realm since is read for nobody: {moved:?}"
+        );
+    }
+
+    // A session can set a file's time back as it likes, so a README
+    // rewritten as long as it was can look by its length and time
+    // as it did, and is read again whatever time it shows.
+    #[test]
+    fn a_readme_rewritten_as_long_with_its_time_set_back_is_read_again() {
+        let (dir, documents) = sharing(&[(KESTRL, OPEN)], None);
+        let readme = dir.path().join(KESTRL).join("README.md");
+        let stamp = || {
+            let stat = fs::metadata(&readme).expect("the README is there");
+            (stat.len(), stat.modified().expect("its time"))
+        };
+
+        let rested = at_rest(&documents, false);
+        let was = stamp();
+        write(dir.path(), KESTRL, HOME);
+        let rewritten = fs::File::options().write(true).open(&readme);
+        (rewritten.expect("the README opens"))
+            .set_modified(was.1)
+            .expect("its time set back");
+        let (moved, lines) = said(&documents, UNSAID, false);
+
+        assert_eq!(stamp(), was, "the README is as long and as old as it was");
+        assert_eq!(
+            (rested.quests, rested.kept_home),
+            (1, 0),
+            "the hypha kept nothing home as the README was first read: {rested:?}"
+        );
+        assert!(lines > 0, "the README rewritten is read again");
+        assert_eq!(
+            (moved.quests, moved.kept_home),
+            (0, 1),
+            "so the mark it bears since keeps its hypha home: {moved:?}"
+        );
+    }
+
+    // A person's machine holds more hyphae than four thousand, and
+    // a keep that lets go of all it holds once it is full reads
+    // every README again at each ask of such a store.
+    #[test]
+    fn a_store_of_more_hyphae_than_four_thousand_is_asked_and_no_readme_opened() {
+        let ids: Vec<String> = (10_000..14_400)
+            .map(|number| format!("QEST-20261116-K{number}"))
+            .collect();
+        let quests: Vec<(&str, &str)> = ids.iter().map(|id| (&**id, OPEN)).collect();
+        let (_dir, documents) = sharing(&quests, None);
+
+        let rested = at_rest(&documents, false);
+
+        assert_eq!(
+            (rested.quests, rested.kept_home),
+            (4_400, 0),
+            "each hypha is read by the ask that opened no README: {rested:?}"
+        );
+    }
+
+    // A README that names another realm than its store's node keeps
+    // its hypha's documents home, so what a README was read to say
+    // holds for the realm it was read against and no other.
+    #[test]
+    fn what_was_kept_of_a_readme_is_let_go_where_its_stores_node_is_of_another_realm() {
+        let ours = OPEN.replace("status: growing", "realm: work");
+        let (dir, documents) = sharing(&[(KESTRL, &ours)], Some("work"));
+
+        let rested = at_rest(&documents, false);
+        kept_in(dir.path(), "play");
+        let (moved, lines) = said(&documents, UNSAID, false);
+
+        assert_eq!(
+            (rested.quests, rested.kept_home),
+            (1, 0),
+            "a hypha of the node's realm keeps nothing home: {rested:?}"
+        );
+        assert!(
+            lines > 0,
+            "each README is read again for a node of another realm"
+        );
+        assert_eq!(
+            (moved.quests, moved.kept_home),
+            (0, 1),
+            "and one that names the realm the node was of is another's: {moved:?}"
+        );
+    }
+}
