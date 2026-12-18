@@ -182,7 +182,10 @@ fn earlier_is_taken_from_the_shell_and_asks_the_watch_the_page_before() {
         "place": PLACE}),
     );
     let _taken = watching(json!({"id": "in", "ask": "shown", "place": PLACE}));
-    assert!(stood.asked().is_some() && stood.made());
+    assert!(
+        stood.asked().is_some() && stood.made(),
+        "the place shown asks the watch its newest page, which is made"
+    );
     // Asked on a connection of its own, which is told no watch's rows
     // between its answers; as Earlier's row serves it and the shell
     // sends it whole.
@@ -217,7 +220,7 @@ fn earlier_is_taken_from_the_shell_and_asks_the_watch_the_page_before() {
         ),
         "and the watch is asked the turns before the page's last"
     );
-    assert!(stood.made());
+    assert!(stood.made(), "the page before owes the places a making");
     assert_eq!(
         stood.listed(),
         [

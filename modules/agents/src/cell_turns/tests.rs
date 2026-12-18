@@ -3,14 +3,8 @@
 
 use serde_json::{Value, json};
 
+use super::asked::tests::turn;
 use super::*;
-
-/// One turn as the watch answers it, at `at`.
-fn turn(at: i64) -> Value {
-    json!({"at": at, "model": "claude-opus-4-7", "kind": "agent", "budget": "proxy",
-        "dollars": 0.25, "estimated": true,
-        "tokens": {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4}})
-}
 
 /// The watch's answer of the turns at `ats`, with older ones or none.
 fn reply(ats: &[i64], more: bool) -> Value {
@@ -50,7 +44,10 @@ fn an_answer_reads_as_its_page_whole() {
         ),
         (300, "claude-opus-4-7", "agent", "proxy")
     );
-    assert!((first.dollars - 0.25).abs() < f64::EPSILON && first.estimated);
+    assert!(
+        (first.dollars - 0.25).abs() < f64::EPSILON && first.estimated,
+        "a turn keeps its amount and that it is an estimate: {first:?}"
+    );
     let tokens = Tokens {
         input: 1,
         output: 2,
@@ -194,7 +191,7 @@ fn opening_a_place_keeps_a_page_in_hand_until_the_newest_comes() {
         None,
         "nothing is held at first"
     );
-    assert!(!kept.moved());
+    assert!(!kept.moved(), "and nothing held owes no making");
     kept.opens("TIDE01", "s-tide01");
     assert_eq!(
         (kept.read("TIDE01", "s-tide01"), kept.moved(), kept.moved()),
