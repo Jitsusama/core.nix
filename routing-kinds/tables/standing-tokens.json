@@ -1,0 +1,416 @@
+{
+ "fable today": {
+  "standing_added": 0,
+  "tool_on_load": 1349,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "fable table": {
+  "standing_added": 370,
+  "tool_on_load": 1404,
+  "tool_added_on_load": 55,
+  "skill_on_load": 0
+ },
+ "fable kind:verbs": {
+  "standing_added": 96,
+  "tool_on_load": 1590,
+  "tool_added_on_load": 241,
+  "skill_on_load": 0
+ },
+ "fable kind:fine": {
+  "standing_added": 168,
+  "tool_on_load": 1712,
+  "tool_added_on_load": 363,
+  "skill_on_load": 0
+ },
+ "fable kind:result": {
+  "standing_added": 98,
+  "tool_on_load": 1631,
+  "tool_added_on_load": 282,
+  "skill_on_load": 0
+ },
+ "fable kind:roles": {
+  "standing_added": 90,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable kind:drawn": {
+  "standing_added": 99,
+  "tool_on_load": 1620,
+  "tool_added_on_load": 271,
+  "skill_on_load": 0
+ },
+ "fable kind0:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable lean:roles": {
+  "standing_added": 57,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable rule:roles": {
+  "standing_added": 110,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable firm:roles": {
+  "standing_added": 105,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable open:roles": {
+  "standing_added": 1548,
+  "tool_on_load": 0,
+  "tool_added_on_load": -1349,
+  "skill_on_load": 0
+ },
+ "fable nudge:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "fable skill:verbs": {
+  "standing_added": 208,
+  "tool_on_load": 1425,
+  "tool_added_on_load": 76,
+  "skill_on_load": 421
+ },
+ "fable skill:roles": {
+  "standing_added": 205,
+  "tool_on_load": 1422,
+  "tool_added_on_load": 73,
+  "skill_on_load": 372
+ },
+ "fable blind": {
+  "standing_added": 93,
+  "tool_on_load": 1349,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "opus today": {
+  "standing_added": 0,
+  "tool_on_load": 1349,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "opus table": {
+  "standing_added": 370,
+  "tool_on_load": 1404,
+  "tool_added_on_load": 55,
+  "skill_on_load": 0
+ },
+ "opus kind:verbs": {
+  "standing_added": 96,
+  "tool_on_load": 1590,
+  "tool_added_on_load": 241,
+  "skill_on_load": 0
+ },
+ "opus kind:fine": {
+  "standing_added": 166,
+  "tool_on_load": 1712,
+  "tool_added_on_load": 363,
+  "skill_on_load": 0
+ },
+ "opus kind:result": {
+  "standing_added": 98,
+  "tool_on_load": 1631,
+  "tool_added_on_load": 282,
+  "skill_on_load": 0
+ },
+ "opus kind:roles": {
+  "standing_added": 90,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus kind:drawn": {
+  "standing_added": 97,
+  "tool_on_load": 1620,
+  "tool_added_on_load": 271,
+  "skill_on_load": 0
+ },
+ "opus kind0:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus lean:roles": {
+  "standing_added": 57,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus rule:roles": {
+  "standing_added": 110,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus firm:roles": {
+  "standing_added": 105,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus open:roles": {
+  "standing_added": 1548,
+  "tool_on_load": 0,
+  "tool_added_on_load": -1349,
+  "skill_on_load": 0
+ },
+ "opus nudge:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1548,
+  "tool_added_on_load": 199,
+  "skill_on_load": 0
+ },
+ "opus skill:verbs": {
+  "standing_added": 208,
+  "tool_on_load": 1425,
+  "tool_added_on_load": 76,
+  "skill_on_load": 421
+ },
+ "opus skill:roles": {
+  "standing_added": 205,
+  "tool_on_load": 1422,
+  "tool_added_on_load": 73,
+  "skill_on_load": 372
+ },
+ "opus blind": {
+  "standing_added": 94,
+  "tool_on_load": 1349,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "astra today": {
+  "standing_added": 0,
+  "tool_on_load": 962,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "astra table": {
+  "standing_added": 280,
+  "tool_on_load": 999,
+  "tool_added_on_load": 37,
+  "skill_on_load": 0
+ },
+ "astra kind:verbs": {
+  "standing_added": 77,
+  "tool_on_load": 1139,
+  "tool_added_on_load": 177,
+  "skill_on_load": 0
+ },
+ "astra kind:fine": {
+  "standing_added": 146,
+  "tool_on_load": 1237,
+  "tool_added_on_load": 275,
+  "skill_on_load": 0
+ },
+ "astra kind:result": {
+  "standing_added": 78,
+  "tool_on_load": 1177,
+  "tool_added_on_load": 215,
+  "skill_on_load": 0
+ },
+ "astra kind:roles": {
+  "standing_added": 76,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra kind:drawn": {
+  "standing_added": 83,
+  "tool_on_load": 1163,
+  "tool_added_on_load": 201,
+  "skill_on_load": 0
+ },
+ "astra kind0:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra lean:roles": {
+  "standing_added": 48,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra rule:roles": {
+  "standing_added": 87,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra firm:roles": {
+  "standing_added": 83,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra open:roles": {
+  "standing_added": 1110,
+  "tool_on_load": 0,
+  "tool_added_on_load": -962,
+  "skill_on_load": 0
+ },
+ "astra nudge:roles": {
+  "standing_added": 0,
+  "tool_on_load": 1110,
+  "tool_added_on_load": 148,
+  "skill_on_load": 0
+ },
+ "astra skill:verbs": {
+  "standing_added": 156,
+  "tool_on_load": 1005,
+  "tool_added_on_load": 43,
+  "skill_on_load": 317
+ },
+ "astra skill:roles": {
+  "standing_added": 155,
+  "tool_on_load": 1004,
+  "tool_added_on_load": 42,
+  "skill_on_load": 275
+ },
+ "astra blind": {
+  "standing_added": 74,
+  "tool_on_load": 962,
+  "tool_added_on_load": 0,
+  "skill_on_load": 0
+ },
+ "fable kind0:drawn": {
+  "standing_added": 0,
+  "tool_on_load": 1620,
+  "tool_added_on_load": 271,
+  "skill_on_load": 0
+ },
+ "fable kind0:drawn2": {
+  "standing_added": 0,
+  "tool_on_load": 1642,
+  "tool_added_on_load": 293,
+  "skill_on_load": 0
+ },
+ "fable kind0:drawn3": {
+  "standing_added": 0,
+  "tool_on_load": 1688,
+  "tool_added_on_load": 339,
+  "skill_on_load": 0
+ },
+ "fable skill:drawn": {
+  "standing_added": 209,
+  "tool_on_load": 1426,
+  "tool_added_on_load": 77,
+  "skill_on_load": 458
+ },
+ "fable kind0:verbs": {
+  "standing_added": 0,
+  "tool_on_load": 1590,
+  "tool_added_on_load": 241,
+  "skill_on_load": 0
+ },
+ "fable kind0:fine": {
+  "standing_added": 0,
+  "tool_on_load": 1712,
+  "tool_added_on_load": 363,
+  "skill_on_load": 0
+ },
+ "fable kind0:result": {
+  "standing_added": 0,
+  "tool_on_load": 1631,
+  "tool_added_on_load": 282,
+  "skill_on_load": 0
+ },
+ "opus kind0:drawn": {
+  "standing_added": 0,
+  "tool_on_load": 1620,
+  "tool_added_on_load": 271,
+  "skill_on_load": 0
+ },
+ "opus kind0:drawn2": {
+  "standing_added": 0,
+  "tool_on_load": 1642,
+  "tool_added_on_load": 293,
+  "skill_on_load": 0
+ },
+ "opus kind0:drawn3": {
+  "standing_added": 0,
+  "tool_on_load": 1688,
+  "tool_added_on_load": 339,
+  "skill_on_load": 0
+ },
+ "opus skill:drawn": {
+  "standing_added": 209,
+  "tool_on_load": 1426,
+  "tool_added_on_load": 77,
+  "skill_on_load": 454
+ },
+ "opus kind0:verbs": {
+  "standing_added": 0,
+  "tool_on_load": 1590,
+  "tool_added_on_load": 241,
+  "skill_on_load": 0
+ },
+ "opus kind0:fine": {
+  "standing_added": 0,
+  "tool_on_load": 1712,
+  "tool_added_on_load": 363,
+  "skill_on_load": 0
+ },
+ "opus kind0:result": {
+  "standing_added": 0,
+  "tool_on_load": 1631,
+  "tool_added_on_load": 282,
+  "skill_on_load": 0
+ },
+ "astra kind0:drawn": {
+  "standing_added": 0,
+  "tool_on_load": 1163,
+  "tool_added_on_load": 201,
+  "skill_on_load": 0
+ },
+ "astra kind0:drawn2": {
+  "standing_added": 0,
+  "tool_on_load": 1183,
+  "tool_added_on_load": 221,
+  "skill_on_load": 0
+ },
+ "astra kind0:drawn3": {
+  "standing_added": 0,
+  "tool_on_load": 1221,
+  "tool_added_on_load": 259,
+  "skill_on_load": 0
+ },
+ "astra skill:drawn": {
+  "standing_added": 160,
+  "tool_on_load": 1009,
+  "tool_added_on_load": 47,
+  "skill_on_load": 338
+ },
+ "astra kind0:verbs": {
+  "standing_added": 0,
+  "tool_on_load": 1139,
+  "tool_added_on_load": 177,
+  "skill_on_load": 0
+ },
+ "astra kind0:fine": {
+  "standing_added": 0,
+  "tool_on_load": 1237,
+  "tool_added_on_load": 275,
+  "skill_on_load": 0
+ },
+ "astra kind0:result": {
+  "standing_added": 0,
+  "tool_on_load": 1177,
+  "tool_added_on_load": 215,
+  "skill_on_load": 0
+ }
+}

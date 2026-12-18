@@ -1,0 +1,23 @@
+Haiku, first wording, the lead's roles:
+fable {'to keep S': 18, 'handed, should keep S': 10, 'to hand': 16, 'handed, right kind': 7, 'handed, wrong kind': 5, 'kept, should hand': 4, 'to keep K': 74, 'handed, should keep K': 50}
+opus {'to hand': 32, 'kept, should hand': 7, 'handed, right kind': 18, 'to keep S': 2, 'handed, should keep S': 2, 'handed, wrong kind': 7, 'to keep K': 74, 'handed, should keep K': 48}
+astra {'to hand': 23, 'handed, right kind': 13, 'to keep S': 11, 'handed, should keep S': 8, 'kept, should hand': 7, 'handed, wrong kind': 3, 'to keep K': 74, 'handed, should keep K': 44}
+mean input 1472 usd a decision 0.000126
+
+Haiku, first wording, the first redraw:
+fable {'to keep S': 18, 'handed, should keep S': 12, 'to hand': 16, 'handed, right kind': 9, 'handed, wrong kind': 4, 'kept, should hand': 3, 'to keep K': 74, 'handed, should keep K': 38}
+opus {'to hand': 32, 'handed, right kind': 15, 'kept, should hand': 13, 'to keep S': 2, 'handed, should keep S': 2, 'handed, wrong kind': 4, 'to keep K': 74, 'handed, should keep K': 33}
+astra {'to hand': 23, 'kept, should hand': 13, 'handed, right kind': 6, 'to keep S': 11, 'handed, should keep S': 5, 'handed, wrong kind': 4, 'to keep K': 74, 'handed, should keep K': 31}
+mean input 1553 usd a decision 0.000132
+
+Haiku, the wording that leans to keeping, the first redraw:
+fable {'to keep S': 18, 'handed, should keep S': 7, 'to hand': 16, 'kept, should hand': 9, 'handed, wrong kind': 3, 'handed, right kind': 4, 'to keep K': 74, 'handed, should keep K': 27}
+opus {'to hand': 32, 'kept, should hand': 18, 'handed, right kind': 10, 'to keep S': 2, 'handed, should keep S': 1, 'handed, wrong kind': 4, 'to keep K': 74, 'handed, should keep K': 19}
+astra {'to hand': 23, 'handed, right kind': 7, 'kept, should hand': 13, 'to keep S': 11, 'handed, should keep S': 5, 'handed, wrong kind': 3, 'to keep K': 74, 'handed, should keep K': 19}
+mean input 1682 usd a decision 0.000143
+
+Opus at low effort, the wording that leans to keeping, the first redraw (the dollar figure below is at Haiku's prices; at Opus's it is about $0.006 a decision before its thinking):
+fable {'to keep S': 18, 'handed, should keep S': 0, 'to hand': 16, 'kept, should hand': 12, 'handed, right kind': 4, 'to keep K': 74, 'handed, should keep K': 1}
+opus {'to hand': 32, 'handed, right kind': 16, 'kept, should hand': 16, 'to keep S': 2, 'handed, should keep S': 0, 'to keep K': 74, 'handed, should keep K': 8}
+astra {'to hand': 23, 'handed, right kind': 10, 'kept, should hand': 13, 'to keep S': 11, 'handed, should keep S': 0, 'to keep K': 74, 'handed, should keep K': 7}
+mean input 1683 usd a decision 0.000163
