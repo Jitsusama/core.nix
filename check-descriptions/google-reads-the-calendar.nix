@@ -10,7 +10,9 @@
   never Joel, its text, never an attachment's, and each file it carries, by its name, kind and
   size, but what its HTML shows inline, fetching one only when asked, never to open one that runs,
   into a folder only Joel reads or into Downloads, never over a file there, marking it read or
-  archiving it when asked, marking it unread again, mail read here wanting Joel again at once, and
+  archiving it when asked, marking it unread again, mail read here wanting Joel again at once, the
+  rest of the unread inbox, which Gmail didn't mark important, asked for only while something
+  says it is wanted, each piece once, and let go after, and
   the documents of each kind he looked at lately, his last first, asking Drive again only every
   five minutes and keeping them while Drive fails, and Drive's own places, its Recent of every
   kind, Starred, Shared with Me and the shared drives he hasn't hidden, each by its own search
@@ -49,7 +51,10 @@
   want Joel, when the newest came and which conversation it is of, a conversation as how many
   pieces of it are held, when the newest came, whether Joel or another sent that one and
   whether a piece of it still wants him, one not held as none, a piece in two of the daemon's
-  lists counted once, Gmail's id of a conversation spelt as a unit's path or not at all, and
+  lists counted once, Gmail's id of a conversation spelt as a unit's path or not at all, one
+  sort of the mail as a part that counts the rest of the unread inbox with what wants him, the
+  daemon asked to hold that rest in each round a part is wanted and in no other, no part said
+  until it is held, and the whole inbox and a conversation telling none of it, and
   keeping nothing, with no word of a piece or of the account in what it says; and for either it
   never asks a socket named from the runtime folder where no runtime folder is said
 ''

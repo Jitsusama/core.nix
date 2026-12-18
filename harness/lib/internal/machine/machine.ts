@@ -30,6 +30,47 @@ export function thisMachine(
 }
 
 /**
+ * Where a machine made for the mycelium keeps the name its node is
+ * started with, for every account to read: its node runs as one
+ * account and its sessions as another, whose state holds no record.
+ */
+const NODE_NAME_KEPT = "/var/lib/mycelium-said/name";
+
+/** Each name this machine reads for itself, and where two of them lie. */
+export interface NamesHere {
+	/** What its node recorded in this account's state, at `recordAt`. */
+	readonly record?: string;
+	/** What the machine keeps for its node to start with, at `keptAt`. */
+	readonly kept?: string;
+	/** Its hostname's first label, which no node need go by. */
+	readonly hostname: string;
+	readonly recordAt: string;
+	readonly keptAt: string;
+}
+
+/**
+ * The names this machine reads for itself, for a reader that must
+ * tell the name its node goes by from a hostname that only may be
+ * it. One that isn't there, can't be read or names no machine is left
+ * out.
+ */
+export function namesHere(
+	env: NodeJS.ProcessEnv = process.env,
+	system: string = hostname(),
+	keptAt: string = NODE_NAME_KEPT,
+): NamesHere {
+	const record = recordedMachine(env);
+	const kept = namedAt(keptAt);
+	return {
+		...(record === undefined ? {} : { record }),
+		...(kept === undefined ? {} : { kept }),
+		hostname: system.split(".")[0] || system,
+		recordAt: machineRecordOf(env),
+		keptAt,
+	};
+}
+
+/**
  * This machine's name as `thisMachine` reads it, with its record read
  * by `readOff`, off the thread, for a reader a stalled disk must not
  * hold. Where the record is there but can't be read, or names no
@@ -113,10 +154,15 @@ function namedIn(kept: string): string | undefined {
 
 /** The name this machine's mycelium node recorded, if it can be one. */
 function recordedMachine(env: NodeJS.ProcessEnv): string | undefined {
+	return namedAt(machineRecordOf(env));
+}
+
+/** The machine the file at `path` names, if it is there and can name one. */
+function namedAt(path: string): string | undefined {
 	try {
-		return namedIn(readFileSync(machineRecordOf(env), "utf8"));
+		return namedIn(readFileSync(path, "utf8"));
 	} catch {
-		// No node has named this machine, so its hostname does.
+		// Nothing there names this machine, so its reader looks on.
 		return undefined;
 	}
 }

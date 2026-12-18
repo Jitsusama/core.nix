@@ -10,6 +10,7 @@
 //! row's act passes once the launcher has asked.
 
 use std::io::{self, BufRead, Write};
+use std::path::Path;
 
 use serde_json::{Value, json};
 use terminal_kit::layout::{self, ITEMS, Room};
@@ -170,10 +171,12 @@ pub fn command(
         [] => shown(context, &place, lock),
         ["read"] => acted(context, lock, None),
         ["lock"] => acted(context, lock, Some(Bolt::Locked)),
-        ["unlock"] => {
-            asked(context, lock).and_then(|()| acted(context, lock, Some(Bolt::Unlocked)))
+        ["unlock"] => asked(context, lock)
+            .and_then(|()| owned(lock))
+            .and_then(|()| acted(context, lock, Some(Bolt::Unlocked))),
+        ["unlock", "--yes"] => {
+            owned(lock).and_then(|()| acted(context, lock, Some(Bolt::Unlocked)))
         }
-        ["unlock", "--yes"] => acted(context, lock, Some(Bolt::Unlocked)),
         _ => Err(
             Failure::new(Exit::Usage, format!("{} is a lock", lock.name))
                 .because("a lock is read, locked or unlocked")
@@ -207,6 +210,23 @@ fn shown(context: &Context, place: &Place, lock: &Lock) -> Result<(), Failure> {
             &context.out,
             context.room,
         ))
+    })
+}
+
+/// Whether this process is the person's own, by the reading the ostioles
+/// hold a show to: neither it nor what started it is a pi session's
+/// command. Like that reading, it's a line of manners, not a boundary: it
+/// keeps a session from opening the door by habit or mistake, or led by a
+/// stranger's text; the daemon, which the launcher's row asks, passes.
+fn owned(lock: &Lock) -> Result<(), Failure> {
+    // SAFETY: getuid only reads this process's own account.
+    let account = unsafe { libc::getuid() };
+    who_asked::judged(Path::new(who_asked::PROCESSES), account, std::process::id()).map_err(|_| {
+        Failure::new(Exit::Refused, format!("{} wasn't unlocked", lock.name))
+            .because(
+                "unlocking opens the door, so only the person asks it, not a session's command",
+            )
+            .try_this("ask the person to unlock it from the launcher or their own terminal")
     })
 }
 

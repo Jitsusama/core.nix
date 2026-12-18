@@ -101,7 +101,9 @@ pub const CAUGHT_WITHIN: Duration = Duration::from_millis(250);
 
 /// How long a stop waits for the followers to end and `run` to return,
 /// so it writes the day, before it ends health all the same: the
-/// followers' kill and a write take milliseconds. A stop gives longer by
+/// followers' end and a write take milliseconds, a journal's followers
+/// asked to end saying first what they held (`source/beat.rs`), which the
+/// run waits a second for at most. A stop gives longer by
 /// default, systemd 90 seconds and launchd 20, but a reboot gives the
 /// account's services 5 in all (`modules/systemd/nixos.nix`), counted
 /// from before health hears of it, so this stays well under that, and a

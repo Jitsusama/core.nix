@@ -400,6 +400,18 @@ let
     inherit (readers) rounds;
     mycelium = nodeFrom;
   };
+  # The readers of the sources a module says for itself, each made as
+  # the changes reader's rounds are (readers/said.nix).
+  saidReaders = import ./readers/said.nix {
+    inherit
+      config
+      lib
+      pkgs
+      realms
+      ;
+    inherit (readers) roundsIn host;
+    inherit (refs) readsNames;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -1247,6 +1259,7 @@ in
     refs.options
     typed.options
     runs.options
+    saidReaders.options
   ]
   // eases.options
   // agentsSocket.options
@@ -1298,6 +1311,10 @@ in
     })
     (lib.mkIf (isLinux && serving && runs.sensed) {
       systemd.user = runs.units;
+    })
+    { inherit (saidReaders) assertions warnings; }
+    (lib.mkIf (isLinux && serving) {
+      systemd.user = saidReaders.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
