@@ -807,17 +807,20 @@ fn tried(record: &Value) -> Option<Value> {
 pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
     let (untold, lacking) = held_for_switch(records, carried);
     HeldOff::journal(kept_quiet(records), untold);
-    Returns::journal(lacking, records);
+    if let Some(lacking) = lacking {
+        Returns::journal(lacking, records);
+    }
 }
 
 /// Holds those landings back, and gives how many of them wait for what
 /// the daemon couldn't read rather than for a switch it can name, and
 /// what each lacks that is held though the system carries it, by its
-/// key.
+/// key: none where nothing is told of the system's core, so what was
+/// held before is held to have stayed so.
 fn held_for_switch(
     records: &mut Vec<Value>,
     carried: &Carried,
-) -> (usize, BTreeMap<String, Lacks>) {
+) -> (usize, Option<BTreeMap<String, Lacks>>) {
     let mut waiting = HashSet::new();
     let mut untold = 0;
     let mut lacking = BTreeMap::new();
@@ -836,7 +839,7 @@ fn held_for_switch(
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    (untold, lacking)
+    (untold, Some(lacking))
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
@@ -1410,9 +1413,17 @@ mod tests {
             .expect("the second landing listed");
         assert_eq!(
             lacking,
-            BTreeMap::from([(second, Lacks::Reading)]),
+            Some(BTreeMap::from([(second, Lacks::Reading)])),
             "what is held though the system carries it isn't given by its key with what \
              it lacks: #2 a reading, and #4, which only waits for its switch, not at all"
+        );
+        let (mut untold_core, _) = landed(landings.iter(), &[], &Reading::default(), now());
+        assert_eq!(
+            held_for_switch(&mut untold_core, &Carried::default()),
+            (0, None),
+            "with nothing told of the system's core nothing is held back, which was given \
+             as nothing being held: each one kept as held would be journalled as returned, \
+             though nothing came to hold it"
         );
         let mut tries: Vec<(String, bool)> = records
             .iter()
