@@ -68,13 +68,13 @@ afterEach(() => {
 describe("the review commands' slow-call log", () => {
 	it("writes a command that ran past the bound, with what ran and how long", async () => {
 		clockReads(1000, 1000 + SLOW_MS + 1);
-		await reviewExec("git", ["-C", "/src/world", "rev-list", "main..head"]);
+		await reviewExec("git", ["-C", "/src/wharf", "rev-list", "main..head"]);
 
 		expect(lines()).toEqual([
 			{
 				at: new Date(1000).toISOString(),
 				what: "git",
-				args: ["-C", "/src/world", "rev-list", "main..head"],
+				args: ["-C", "/src/wharf", "rev-list", "main..head"],
 				ms: SLOW_MS + 1,
 				code: 0,
 			},
@@ -145,7 +145,7 @@ describe("the review commands' slow-call log", () => {
 	it("times a ledger read, even one that throws", async () => {
 		clockReads(0, SLOW_MS * 2);
 		await expect(
-			timedRead("the ledgers asked of github:quay/world", () =>
+			timedRead("the ledgers asked of github:quay/wharf", () =>
 				Promise.reject(new Error("torn")),
 			),
 		).rejects.toThrow("torn");
@@ -153,7 +153,7 @@ describe("the review commands' slow-call log", () => {
 		expect(lines()).toEqual([
 			{
 				at: new Date(0).toISOString(),
-				what: "the ledgers asked of github:quay/world",
+				what: "the ledgers asked of github:quay/wharf",
 				ms: SLOW_MS * 2,
 			},
 		]);

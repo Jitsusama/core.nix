@@ -51,7 +51,11 @@ in
       here from away. The desktop's shell reads the same word of its
       own machine and rings no want bell while it says away
       (`jitsusama.quickshell.sounds.wants`, which says what else
-      holds that bell). The node reads it each time it says its machine,
+      holds that bell). While it says away, an act this machine holds
+      to the person's line (`jitsusama.mycelium.acts`, `typedWithin`)
+      runs for no session they wrote to before the word was written,
+      so nothing opens before an empty desk. The node reads it each
+      time it says its machine and each time such an act is asked,
       sixteen bytes at most; a file that isn't there, isn't a plain file
       or holds another word is said as nothing. By default the file the
       harness writes when the person leaves or is back, where the node

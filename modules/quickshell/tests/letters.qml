@@ -423,6 +423,16 @@ QtObject {
                 Letters.goesWith({ answers: worded, parts: { recommended: "x" } }, undefined),
                 Letters.goesWith(null, yes)],
             [null, null, null, null, null, null, null]);
+        // Words that agree go as his own, and no words of his reach a session this
+        // machine only hears of: its record takes none, served with its choices or
+        // with no answers at all (the agents daemon's wants/relayed.rs), so its
+        // letter offers no press that sends words.
+        const far = answers => Letters.goesWith({ answers, relayedFrom: "kestrel",
+            parts: { recommended: "the first trip" } }, yes);
+        check(failures, "nor is an ask of a session this machine only hears of, as the "
+            + "daemon serves one",
+            [far({ want: "question@1", own: false, choices: [{ value: "first" }] }), far(null)],
+            [null, null]);
     }
 
     // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's

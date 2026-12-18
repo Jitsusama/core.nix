@@ -3,7 +3,9 @@
 //! of a cell in an agent's fence or none is told where the table names it,
 //! and one of a strict cell, or with no fence said, only where the table
 //! opens it to every cell, as every unit was before a machine said any. One
-//! its source says stays on this machine is `fences/staying.rs`'s.
+//! of a source the node lists of itself, which no table names, is told
+//! whatever its cell's fence. One its source says stays on this machine is
+//! `fences/staying.rs`'s.
 
 use super::machines::{OSPREY, SKIFF, asked_by_its_link};
 use super::*;
@@ -164,4 +166,54 @@ async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() 
             "osprey, open to an agent's fence, is told for a cell said to run {fence}"
         );
     }
+}
+
+/// Every machine the node of these tests lists, as a unit.
+const LISTED: &str = "machines/skiff";
+
+// What a node lists of itself is open by whose the source is, which the
+// table's lists never name: so a machine's fenced or unfenced cell, judged
+// by those lists, is told of it as a strict one is, and never less.
+#[tokio::test]
+async fn what_home_lists_of_itself_is_told_to_a_machines_cell_whatever_fence_it_runs_in() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    for fence in ["fence", "none", "strict"] {
+        let answer = asks_of(&shared, "machines", &[LISTED], &json!({LISTED: fence}));
+
+        let Ok(Response::MachineSensed { shut, .. }) = answer else {
+            panic!("a machine's ask is answered what it senses: {answer:?}");
+        };
+        assert_eq!(
+            shut,
+            Vec::<String>::new(),
+            "the machines home lists, which no table names, are shut to no cell, and so to \
+             none said to run {fence}"
+        );
+    }
+    let wren = json!({"unit": format!("{LISTED}/wren"), "fields": {"reach": "ready"}});
+    let now = jiff::Timestamp::now().as_millisecond();
+    let said = (shared.sensing.tray).found("machines", std::slice::from_ref(&wren), now);
+    assert_eq!(
+        said.map(|found| found.moved),
+        Ok(1),
+        "a machine home lists is kept for the machine that asked of them"
+    );
+
+    let answer = asks_of(&shared, "machines", &[LISTED], &json!({LISTED: "fence"}));
+
+    let Ok(Response::MachineSensed { lines, shut, .. }) = answer else {
+        panic!("a machine's ask is answered what it senses: {answer:?}");
+    };
+    let told: Vec<(&Value, &Value)> = (lines.iter())
+        .map(|line| (&line["unit"], &line["fields"]["reach"]))
+        .collect();
+    assert_eq!(
+        (told, shut),
+        (
+            vec![(&json!(format!("{LISTED}/wren")), &json!("ready"))],
+            Vec::<String>::new()
+        ),
+        "and a fenced cell's machine is told how that machine stands"
+    );
 }

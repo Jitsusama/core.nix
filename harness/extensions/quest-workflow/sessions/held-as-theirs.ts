@@ -49,6 +49,22 @@ export function heldByLine(
 }
 
 /**
+ * Why a hypha a cell asked for is held as the person's by another of
+ * its sessions than the one that closes it, `session` by its address:
+ * the newest line they typed there has no finished reply. The refusal
+ * and the row open as for the closing session's own line, and name
+ * the session, so they know where the line is.
+ */
+export function unansweredIn(session: string): HeldAsTheirs {
+	const own = HELD_AS_THEIRS.unanswered;
+	return {
+		opens: (named) =>
+			`${own.opens(named)}; that session is ${session}, another than the one that closes it`,
+		since: `${own.since}: the session ${session}`,
+	};
+}
+
+/**
  * How nobody's hypha is named to the session that would close it:
  * `named` stays open, with no row. With `onIt` false no node was asked.
  */

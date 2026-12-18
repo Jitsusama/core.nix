@@ -251,6 +251,8 @@ pub enum Response {
     WasStarted(Option<marked::SteerMark>),
     /// The steer that crossed is marked.
     SteerCrossed,
+    /// That keys went to the cell is kept, and when to say it next.
+    Keyed(marked::KeysKept),
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
@@ -297,7 +299,8 @@ pub enum Response {
     Sensed(Vec<serde_json::Value>),
     /// What may be sensed here by who asked
     /// ([`Senseable`](super::Senseable)): the fence its units were
-    /// judged by, and each source by name.
+    /// judged by, each source by name and, as `unmet`, what the
+    /// sessions there want and are refused, where any is.
     #[serde(deserialize_with = "super::words::word")]
     Senseable(serde_json::Value),
     /// What a machine is told of the units it said its cells sense,

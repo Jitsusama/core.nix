@@ -31,10 +31,15 @@ shopt -s inherit_errexit
 # says of that machine, keeping beside it (`told`) what the node
 # asked says of that session's carry, which alone says why one was
 # refused. Where that machine no longer answers, nothing is read.
+# With a session id after `sessions`, only its hypha is wanted.
 listed() {
-	local list key=Sessions there=""
+	local list there
 	if [[ "$1" == machines ]]; then
-		key=Machines
+		if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
+			! jq -e '.Ok.Machines | type == "array"' >/dev/null 2>&1 <<<"$list"; then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
 	else
 		if ! there=$("${asks[@]}" sessions --on "$from" -o json </dev/null) ||
 			! jq -e '.Ok.SessionsOn | type == "array"' >/dev/null 2>&1 <<<"$there"; then
@@ -42,21 +47,29 @@ listed() {
 				"so nothing more is asked" >&2
 			return
 		fi
-	fi
-	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
-		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
-			>/dev/null 2>&1 <<<"$list"; then
-		say "the node's list of $1 can't be read, so nothing more is asked" >&2
-		return
-	fi
-	if [[ -n "$there" ]]; then
-		list=$(jq -cn --arg from "$from" '
-			input as $told | input.Ok.SessionsOn as $there
-			| ($told.Ok.Sessions | map(select(.machine? == $from))) as $cut
-			| $told | .Ok.Sessions = (.Ok.Sessions - $cut) + [$there[] | objects | . as $one
-				| .told = {carry: ([$cut[] | select(.id == $one.id)
-					| (try .presence.carry catch null)][0] // null)}]' \
-			<<<"$list"$'\n'"$there")
+		# Read both answers together to parse the realm's list once. Keep
+		# the session's current hypha on every machine and the id itself:
+		# a carry may have been heard of before its hypha was.
+		if ! list=$(
+			{
+				printf '%s\n' "$there"
+				"${asks[@]}" "$1" -o json </dev/null
+			} | jq -ces --arg from "$from" --arg id "${2-}" '
+				select(length == 2 and (.[1].Ok.Sessions | type == "array"))
+				| .[0].Ok.SessionsOn as $there | .[1]
+				| (.Ok.Sessions | map(select(.machine? == $from))) as $cut
+				| .Ok.Sessions = ((.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+					| .told = {carry: ([$cut[] | select(.id == $one.id)
+						| (try .presence.carry catch null)][0] // null)}])
+				| if $id == "" then .
+					else [$there[] | objects | select(.id == $id) | .quest] as $kin
+						| .Ok.Sessions |= map(select(.id == $id or
+							(.quest as $quest | any($kin[]; . == $quest))))
+					end'
+		); then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
 	fi
 	printf '%s\n' "$list"
 }
@@ -340,7 +353,7 @@ asked_lately() {
 # own what the session says of its carry in that same list.
 judged_now() {
 	local anew again
-	anew=$(listed sessions 2>/dev/null)
+	anew=$(listed sessions "$1" 2>/dev/null)
 	if [[ -z "$anew" ]]; then
 		return
 	fi

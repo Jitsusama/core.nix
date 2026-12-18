@@ -1,5 +1,8 @@
 //! A machine declares what its node proves a surface by: the one
 //! program whose word of a surface is taken, and the unit it runs in.
+//! And what it takes the person's keys as handed to a cell by: the
+//! one program whose word of that is taken, which runs in no unit
+//! of its own.
 
 use serde_json::{Value, json};
 
@@ -9,13 +12,67 @@ use super::super::Declared;
 /// declares anything of them, says of itself once it is read and
 /// written out again, as a node says it to its realm.
 fn said_with(proves: Option<Value>) -> Value {
+    said_declaring("proves_surfaces", proves)
+}
+
+/// What a machine that declares `proves` under `key`, where it
+/// declares anything there, says of itself once it is read and
+/// written out again, as a node says it to its realm.
+fn said_declaring(key: &str, proves: Option<Value>) -> Value {
     let mut said = json!({"reach": ["internet"], "outlives": [], "costs_money": true,
                           "taints": []});
     if let (Some(proves), Some(said)) = (proves, said.as_object_mut()) {
-        said.insert("proves_surfaces".to_owned(), proves);
+        said.insert(key.to_owned(), proves);
     }
     let read = serde_json::from_value::<Declared>(said).expect("what it declares reads");
     serde_json::to_value(read).expect("it says itself")
+}
+
+// The node takes one program's word that the person's keys went to a
+// cell, and only the machine's built configuration may say which: a
+// link the system alone writes. The program runs in whatever window
+// the person opened it in, so no unit is declared for it. Said in a
+// shape this build doesn't read, by no whole path, or by a name a log
+// line can't say whole, it declares none and all else stands.
+#[test]
+fn a_machine_declares_the_program_whose_word_of_the_persons_keys_is_taken() {
+    let program = "/etc/profiles/per-user/wren/bin/portal";
+    let proves = json!({"program": program});
+    assert_eq!(
+        said_declaring("proves_keys", Some(proves.clone())).get("proves_keys"),
+        Some(&proves),
+        "wanted the program read as declared and said again"
+    );
+    let longest = json!({"program": format!("/{}", "a".repeat(254))});
+    assert_eq!(
+        said_declaring("proves_keys", Some(longest.clone())).get("proves_keys"),
+        Some(&longest),
+        "wanted a program of 255 bytes read as declared"
+    );
+    for proves in [
+        Value::Null,
+        json!(7),
+        json!(program),
+        json!({"unit": "app.slice/portal.scope"}),
+        json!({"program": 7}),
+        json!({"program": ""}),
+        json!({"program": "bin/portal"}),
+        json!({"program": format!("/{}", "a".repeat(255))}),
+        json!({"program": format!("{program}\nmore")}),
+        json!({"program": format!("{program}\u{2028}")}),
+    ] {
+        let said = said_declaring("proves_keys", Some(proves.clone()));
+        assert_eq!(
+            said.get("proves_keys"),
+            None,
+            "wanted nothing declared as saying where keys go by {proves:?}"
+        );
+        assert_eq!(
+            said.get("reach"),
+            Some(&json!(["internet"])),
+            "wanted the rest to stand beside {proves:?}"
+        );
+    }
 }
 
 // The node takes one program's word of which surface asks, and only

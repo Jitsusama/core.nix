@@ -44,6 +44,8 @@ read a cell's records. Each module beside it keeps one part apart:
   session whose log rolled over from it.
 - `senseable.rs`: what may be sensed here, answered to whoever
   asks, with the rows of the table open to the fence it is judged by.
+- `unmet.rs`: what the sessions here want and are refused, read from
+  the refused records and each session's presence as that is asked.
 - `machines.rs`: what a room is told of the units its own cells sense.
 - `staying.rs`: a unit its source says stays here, as a worker
   machine asks of it: open by its fence, each line of it judged.

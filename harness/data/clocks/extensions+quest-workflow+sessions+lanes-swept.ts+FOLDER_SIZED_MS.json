@@ -1,0 +1,7 @@
+{
+	"name": "FOLDER_SIZED_MS",
+	"where": "extensions/quest-workflow/sessions/lanes-swept.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the sweep's pass counts one session folder's bytes for its list. A folder not counted whole by then is listed as holding over what was counted, so one deep folder can't hold the pass from the rest."
+}

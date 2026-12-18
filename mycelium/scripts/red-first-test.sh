@@ -29,6 +29,7 @@ set -euo pipefail
 usage="red-first-test.sh RED_FIRST"
 check=$(realpath "${1:?Name the check: ${usage}}")
 laid_cases=$(realpath "$(dirname "${BASH_SOURCE[0]}")")/red-first-laid-cases.sh
+hung_cases=${laid_cases%/*}/red-first-hung-cases.sh
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 # A crate under a folder of its repository is asked of where
@@ -3388,22 +3389,10 @@ kept 2 "name a build folder by CARGO_TARGET_DIR with none such above it" built-f
   "and the run says to name another build folder"
 rm -r "${shared}/red-first-kept/1/.cargo"
 
-# A test that dies by a signal is no compiler breaking on its
-# threads, though cargo says both in the same words: it is built
-# once, and nothing is said of the compiler.
-git checkout -q -b aborts main
-add_test holds '#[test]'
-touch aborts
-commit 'test(src): hold it where the test dies by a signal'
-echo 'plain weak holds' > src/lib.rs
-commit 'fix(src): make it hold'
-RED_FIRST_THREADS=4 kept_run "${work}/tree" main aborts
-kept 2 "said no test's result" built-for "--lib"$'\n'"every target" \
-  "a test that dies by a signal is built once for each run of it"
-if [[ ${said} == *"the compiler broke"* ]]; then
-  echo "FAIL and isn't laid to the compiler: ${said}" >&2
-  failed=1
-fi
+# A run of the tests that ends with no result of a test: one that
+# never ends, and one that dies by a signal.
+# shellcheck source=scripts/red-first-hung-cases.sh
+source "${hung_cases}"
 
 # A build folder named from where the run is asked, with no place
 # held, is the same folder to cargo, which runs in the clone: the

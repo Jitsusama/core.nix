@@ -28,7 +28,7 @@
  * another council. Only branches the checkout has as remote refs are
  * seen: a council records the head it read, not its range, so once
  * reviewed work's branch is pruned nothing tells its commits from the
- * change's. Past BRANCHES_ASKED remote branches, as in World's clone,
+ * change's. Past BRANCHES_ASKED remote branches, as in a heavy checkout's clone,
  * asking which hold a commit would walk every one, so only those whose
  * tips lie in the range count as holding it. In every clone, what a
  * merge brought in is another's, and so is every commit the branch's
@@ -79,7 +79,7 @@
  * EARLIER_HEADS of each reflog are asked about, and a checkout that
  * never held the branch before its rebase remembers none.
  *
- * A checkout that keeps no reflog, as World's, recalls no earlier head,
+ * A checkout that keeps no reflog, as a heavy checkout's, recalls no earlier head,
  * so there a clean rebase cost a fresh round of 20 to 45 minutes for a
  * change none of whose lines moved (IKQ63G, 1 December). So a hosted
  * change's own ledger names its earlier heads too: each council held
@@ -126,7 +126,7 @@ const COMMITS_ASKED = 500;
 
 /**
  * How many remote branches a range asks about, at most. Asking which
- * branches hold a commit walks each one's history, which over World's
+ * branches hold a commit walks each one's history, which over a heavy checkout's
  * tens of thousands of remote branches took minutes and loaded the
  * machine; past this many a range asks only which branches point into
  * it, which reads no history, and an earlier head's commits are judged

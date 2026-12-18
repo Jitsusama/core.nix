@@ -136,7 +136,7 @@ else.
 - A one-shot run of cargo here, a gate's, a council's build or a clippy or
   test sweep, sets `CARGO_INCREMENTAL=0`. Nothing sets it for the run, and
   incremental sessions filled the shared builds folder past its budget.
-- A carry's mark in a quest's handover folder is never removed by hand: the
+- A carry's mark in a hypha's handover folder is never removed by hand: the
   share carries the removal to the machine that may yet read it.
 - Of a store holder's owner, `ended` is a word to read and never leave to
   clear: an owner is told by a path any account may write.

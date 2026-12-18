@@ -14,7 +14,13 @@
 # systemd's own manager shows too, and a line a program writes to the
 # journal with a pain in it is said into that count by the unit that
 # follows the journal (modules/pi/journal-pain), which only a real
-# journal shows. The stand-in, pi-hosts-recover-host.sh,
+# journal shows. The reading a swap of the harness is given once it is
+# made (modules/pi/harness-swap/read.sh) is run against the same hosts,
+# since which starts systemd counts as its own restarts, and that a
+# start by hand puts that count back to nothing, is systemd's to show:
+# a swap whose hosts were restarted by hand is kept, and one whose host
+# systemd restarted since is turned back. The stand-in,
+# pi-hosts-recover-host.sh,
 # says ready and pings as the harness's host does, and records the entry it
 # was given. The tests are pi-hosts-recover-vm-test.py, which pytest runs
 # inside the driver.
@@ -53,6 +59,10 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # The test driver makes the kernel's OOM killer panic the machine, even
     # inside one unit's limit; here that kill is what the host must outlive.
     boot.kernel.sysctl."vm.panic_on_oom" = 0;
+    # The reading of a swap, where the tests look for it.
+    environment.etc."harness-swap-reading".source = import ../../../modules/pi/harness-swap/read.nix {
+      inherit lib pkgs;
+    };
     home-manager.users.alice = {
       imports = [
         self.homeModules.pi-packages
