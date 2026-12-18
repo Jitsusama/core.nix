@@ -465,7 +465,8 @@ in
                 description = ''
                   What that ssh is asked with beside, for this machine alone:
                   the account it copies, where that is named otherwise than
-                  this one, or the kind of address that reaches it.
+                  this one, or the kind of address that reaches it. It
+                  follows the machine's host key, so it says no other.
                 '';
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
@@ -479,18 +480,18 @@ in
               asks = lib.mkOption {
                 description = ''
                   Every word a run asks the machine with, but the key and the
-                  ask itself, which the run adds: `ssh`, `sshAlso` and the
-                  one host key the machine is taken by.
+                  ask itself, which the run adds: `ssh`, the one host key
+                  the machine is taken by, and `sshAlso`.
                 '';
                 type = lib.types.listOf lib.types.str;
                 readOnly = true;
               };
             };
             # The one host key the machine is taken by, so the keeper asks it
-            # or nothing.
+            # or nothing: ahead of what the account adds for the machine,
+            # since ssh keeps the first value it is given of each setting.
             config.asks =
               config.ssh
-              ++ config.sshAlso
               ++ [
                 "-o"
                 "UserKnownHostsFile=${pkgs.writeText "second-copy-${name}-host-key" "${config.from} ${config.hostKey}\n"}"
@@ -498,7 +499,8 @@ in
                 "GlobalKnownHostsFile=/dev/null"
                 "-o"
                 "StrictHostKeyChecking=yes"
-              ];
+              ]
+              ++ config.sshAlso;
           }
         )
       );

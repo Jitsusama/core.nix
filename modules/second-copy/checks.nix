@@ -30,27 +30,26 @@ let
     ];
   };
   keeperMac = account (bareDarwin [ (alone keeps) ]);
-  # What a keeper's ask ends on, whichever ssh it asks by: what the
-  # account adds for that machine, then the machine's one host key.
+  # What a keeper's ask ends on, whichever ssh it asks by: the machine's
+  # one host key, then what the account adds for that machine, which
+  # can say no other key after it, ssh keeping the first it is given.
   endsOnItsHostKey =
     asks:
     let
       last = lib.sublist (lib.length asks - 8) 8 asks;
-      known = lib.elemAt last 3;
+      known = lib.elemAt last 1;
     in
-    lib.take 3 last == [
-      "-l"
-      "someone-there"
-      "-o"
-    ]
+    lib.head last == "-o"
     && lib.hasPrefix "UserKnownHostsFile=/nix/store/" known
     && lib.hasSuffix "-second-copy-a-machine-host-key" known
     &&
-      lib.drop 4 last == [
+      lib.drop 2 last == [
         "-o"
         "GlobalKnownHostsFile=/dev/null"
         "-o"
         "StrictHostKeyChecking=yes"
+        "-l"
+        "someone-there"
       ];
 in
 {
@@ -68,7 +67,7 @@ in
       each = lib.filterAttrs (_: said: said != null) (lib.head agent.config.StartCalendarInterval);
     in
     holds "second-copy-is-fetched-by-a-mac"
-      "a Mac's account that keeps a machine's copies doesn't ask it each hour at the minute named, with second-copy-keep run and its settings, at the lowest priority and saying how each run went in ~/Library/Logs/second-copy-keeps-a-machine.log; or it asks by another ssh than Apple's /usr/bin/ssh with -F /dev/null, as the bare ssh nix builds, which reaches no machine of the home network from a Mac; or its ask doesn't go on with that ssh's words, then what the account adds for the machine, then the machine's one host key and no other."
+      "a Mac's account that keeps a machine's copies doesn't ask it each hour at the minute named, with second-copy-keep run and its settings, at the lowest priority and saying how each run went in ~/Library/Logs/second-copy-keeps-a-machine.log; or it asks by another ssh than Apple's /usr/bin/ssh with -F /dev/null, as the bare ssh nix builds, which reaches no machine of the home network from a Mac; or its ask doesn't go on with that ssh's words, then the machine's one host key and no other, then what the account adds for the machine."
       (
         lib.take 3 keep.ssh == [
           "/usr/bin/ssh"
@@ -153,7 +152,7 @@ in
       timer = keeper.systemd.user.timers.second-copy-keeps-a-machine.Timer;
     in
     holds "second-copy-stays-in-the-background"
-      "second-copy answers its keeper outside background.slice, on more than one core or with no bound on its memory, or by a line that isn't the keeper's key pinned to serve with no shell; or takes a folder past a root's bound apart other than two folders down; or its hourly look does more than check; or a Linux keeper asks outside background.slice, by another ssh than the one nix builds or with other than that ssh's words, what the account adds for the machine and the machine's one host key, counts a run that stood down as failed, misses an hour slept through or is restarted by a switch; or an account that names neither runs something or lets a key in."
+      "second-copy answers its keeper outside background.slice, on more than one core or with no bound on its memory, or by a line that isn't the keeper's key pinned to serve with no shell; or takes a folder past a root's bound apart other than two folders down; or its hourly look does more than check; or a Linux keeper asks outside background.slice, by another ssh than the one nix builds or with other than that ssh's words, the machine's one host key and what the account adds for the machine after it, counts a run that stood down as failed, misses an hour slept through or is restarted by a switch; or an account that names neither runs something or lets a key in."
       (
         copy.bounds.Slice == "background.slice"
         && copy.rootDepth == 2
