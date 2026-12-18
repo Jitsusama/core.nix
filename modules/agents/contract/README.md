@@ -417,7 +417,12 @@ and its folder's name), the door finds no row of Code's.
   it for, nor for what the talk line says, which is no press in the
   launcher. No served `ask` bears it. The daemon tells the node the
   launcher pressed a steer only where the ask says so and the shell's
-  main process sent it, and passes the word to no session. Go To
+  main process sent it, and passes the word to no session. A portal says
+  the word of one press alone, an answer a key of the person's made in
+  its window, on this same socket: the daemon tells the node a portal
+  pressed it only where the sender is shown to be a portal's program in
+  a terminal window of the person's own, and any other press a portal
+  says it of names no surface. Go To
   carries its ask too, which the shell reads the address from and never
   sends. Peek, a step and the ask it answers are the shell's to do and
   carry neither. Close says what stays as `leaves`, whom it names as

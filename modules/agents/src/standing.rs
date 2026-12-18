@@ -149,6 +149,27 @@ pub fn acts(stands: Stands, windowed: bool, here: bool, mapped: bool) -> Vec<&'s
     ids
 }
 
+/// The acts the row of a session this machine only hears of offers
+/// (wants/relayed.rs): Go To, where the node gives the words that open
+/// its window from here, and its place on the map where one is told.
+/// None that steers it. The node passes on to such a session only a
+/// pick of a choice an ask shows, so Talk was a field whose every word
+/// went nowhere, and Pause, Resume, Stop, Wake and Close each a press
+/// spent on a refusal (DM2UB0's ruling, 2026-12-18: the person's words
+/// are never lost, and a press that can only be refused is not
+/// offered). Its row says the machine it lives on, where each is done.
+pub fn acts_afar(windowed: bool, mapped: bool) -> Vec<&'static str> {
+    let go = windowed.then_some("switch");
+    go.into_iter().chain(mapped.then_some("map")).collect()
+}
+
+/// The act Return does on such a row, one of `acts` ([`acts_afar`]):
+/// its first, which is Go To where it has a window to go to, and none
+/// where it offers none, never an act it doesn't offer.
+pub fn returns_afar(acts: &[&'static str]) -> &'static str {
+    acts.first().copied().unwrap_or("")
+}
+
 /// `ids`, a session's acts, with the carry that brings its quest home
 /// among them: after what leaves it as it is or holds it, since a carry
 /// ends it there and starts it here, and before what ends its turn or

@@ -7,6 +7,14 @@
  * holds the restart and 0 when its reason does, as a-call-is-on and
  * a-meeting-is-near do. Any other exit, or a probe that won't run or
  * doesn't answer in time, means it can't tell, which holds it too.
+ *
+ * A probe that adds `"holds": "code"` holds only a restart onto other
+ * code, a moved install or a new unit, and is not asked of one the heap
+ * asks for too: someone at the machine, say. A call ends within the
+ * hour, but a person sits there all day, and a heap past three-fifths
+ * drains the host while its restart is held (restart.ts), so such a
+ * probe would park every conversation the host holds until they left.
+ * A host from before the field reads such a probe as holding both.
  * Probes run as their own processes, never on the host's thread, and
  * without systemd's hand-over to the host, which a probe would otherwise
  * answer for it.
@@ -36,22 +44,33 @@ const HOST_ONLY = [
 	"LISTEN_FDNAMES",
 ] as const;
 
+/** The word by which a probe says it holds only a restart onto other code. */
+const HOLDS_CODE = "code";
+
 /** One probe: what it holds the restart for, in words, and the command that asks. */
 interface Probe {
 	readonly while: string;
 	readonly run: readonly [string, ...string[]];
+	/** Whether it holds only a restart onto other code, never the heap's. */
+	readonly codeOnly: boolean;
+}
+
+/** What a restart is asked for, which decides the probes that may hold it. */
+export interface AskedRestart {
+	/** Whether the heap asks for it, alone or beside other code. */
+	readonly heap: boolean;
 }
 
 /**
  * The function that says why the person can't take a restart now, from
  * the probes `named` (the variable's JSON), or nothing when it names
- * none. Each answer runs every probe at once, naming every one that
- * holds it.
+ * none. Each answer runs every probe that may hold the restart asked
+ * of at once, naming every one that holds it.
  */
 export function quietFrom(
 	named: string | undefined,
 	options: { answerMs?: number; env?: NodeJS.ProcessEnv } = {},
-): (() => Promise<string | undefined>) | undefined {
+): ((restart?: AskedRestart) => Promise<string | undefined>) | undefined {
 	if (named === undefined || named.trim() === "") return undefined;
 	const answerMs = options.answerMs ?? PROBE_ANSWER_MS;
 	const env = probeEnv(options.env ?? process.env);
@@ -66,9 +85,12 @@ export function quietFrom(
 			throw unreadable;
 		};
 	}
-	return async () => {
+	return async (restart) => {
+		const asked = restart?.heap
+			? probes.filter((probe) => !probe.codeOnly)
+			: probes;
 		const held = await Promise.all(
-			probes.map(async (probe) => {
+			asked.map(async (probe) => {
 				const exit = await exitOf(probe.run, answerMs, env);
 				if (exit === CLEAR_EXIT) return undefined;
 				if (exit === HOLDS_EXIT) return probe.while;
@@ -102,9 +124,19 @@ function probesIn(value: unknown): readonly Probe[] {
 			!entry.run.every((word: unknown) => typeof word === "string")
 		)
 			throw new Error(`probe ${at + 1} needs a "while" and a "run"`);
+		// A word it doesn't know may narrow what the probe holds some other
+		// way, so it is refused rather than read as holding every restart.
+		if (entry.holds !== undefined && entry.holds !== HOLDS_CODE)
+			throw new Error(
+				`probe ${at + 1} holds ${JSON.stringify(entry.holds)}, not "${HOLDS_CODE}" or every restart`,
+			);
 		const [program, ...args]: string[] = entry.run;
 		if (program === undefined) throw new Error(`probe ${at + 1} runs nothing`);
-		return { while: entry.while, run: [program, ...args] };
+		return {
+			while: entry.while,
+			run: [program, ...args],
+			codeOnly: entry.holds === HOLDS_CODE,
+		};
 	});
 }
 

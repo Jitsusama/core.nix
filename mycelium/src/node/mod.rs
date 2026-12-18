@@ -105,6 +105,7 @@ mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod proved;
+mod rather_not_told;
 mod regrown;
 mod returning;
 mod tree_again;
@@ -224,6 +225,7 @@ mod spares;
 mod spawned;
 mod sprouted;
 mod taken_up;
+mod tells;
 mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
@@ -6658,6 +6660,8 @@ struct Shared<S> {
     refused: Arc<Mutex<signals::Refused>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
+    /// The taints its made machines' askers were told of (`rather_not_told`).
+    rather_not_told: Arc<rather_not_told::Kept>,
     /// The lanes whose starters and owners were told they were lost
     /// ([`ended::lost`]).
     lost: Arc<ended::lost::Telling>,
@@ -9535,6 +9539,7 @@ impl<S: Store> Shared<S> {
             starts::beside(&runs.journal).with_file_name("starts.stopped.rooms"),
         ));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
+        let rather_not_told = rather_not_told::Kept::beside(&runs.journal, &hello.realm).into();
         let lost_told = lost_told_beside(&runs.journal, &hello.realm);
         let ends = runs
             .journal
@@ -9720,6 +9725,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told,
+            rather_not_told,
             lost: Arc::new(lost_told),
             ends,
             in_holds,
@@ -10285,37 +10291,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Sends `asked` to the session at `address` as a question from
-    /// this node, which starts its turn where a finding starts none. An
-    /// answer to it goes to this node's name, which reads none.
-    fn tell_asked(&self, address: &str, asked: String) -> Result<(), String> {
-        let draft = Draft {
-            from: self.speaker(),
-            groups: vec![peer(address)?],
-            intent: Some(Intent::Question),
-            text: asked,
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        self.say(&draft).map(drop)
-    }
-
-    /// Sends `told` to the session at `address` as a finding from this
-    /// node.
-    fn tell_found(&self, address: &str, told: String) -> Result<(), String> {
-        let draft = Draft {
-            from: self.speaker(),
-            groups: vec![peer(address)?],
-            intent: Some(Intent::Finding),
-            text: told,
-            re: None,
-            realm: None,
-            proposes: false,
-        };
-        self.say(&draft).map(drop)
-    }
-
     /// Tells each cell running here of the lanes it started or owns that
     /// sat idle past the mark, once each stretch (`idle`); a notice that
     /// can't be sent is tried again the next minute.
@@ -10327,6 +10302,7 @@ impl<S: Store> Shared<S> {
         self.note_stuck(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
+        self.tell_rather_not();
         let waiting = self.waiting_here(now);
         // A lane here ends from here; one elsewhere only where this book
         // names a starter of it there and one session claims it, as an
@@ -24219,6 +24195,8 @@ mod tests {
     mod cordoned;
     // And what a machine's name may be.
     mod machine_named;
+    // And a made machine's other rather-not taints, told to its asker.
+    mod rather_not_told;
     // And a desk fed what no cell here claims.
     mod desked;
     // And a start another machine's node answered as started.
