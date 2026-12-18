@@ -6306,7 +6306,7 @@ ShellRoot {
             tookPlace !== heardAsking
                 && tookPlace.side === `${tookSaid} \u00b7 needs your answer`
                 && JSON.stringify(tookFacts.slice(-2)) === JSON.stringify([["Changed",
-                    `It took the place of another ask of its session, ${heardLostSaid}.`],
+                    `took the place of another ask of its session, ${heardLostSaid}`],
                     ["Session", "Session B"]])
                 && JSON.stringify(actsOf(tookPlace)) === JSON.stringify(actsOf(heardAsking))
                 && tookAfterWord.side.startsWith("changed since your word ")

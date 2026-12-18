@@ -513,7 +513,7 @@
         "changedAfterThere": "changed since your word {clock} \u00b7 answer in its window",
         "changedAfterWhole": "asks something else since your word in its session, {clock}",
         "tookPlace": "asks something else since {clock} \u00b7 needs your answer",
-        "tookPlaceWhole": "It took the place of another ask of its session, {clock}.",
+        "tookPlaceWhole": "took the place of another ask of its session, {clock}",
         "wordsLaid": "what you typed before is laid in",
         "wordsLaidEarlier": "what you typed for its earlier request is laid in",
         "wordsKeptOnRow": "your words are kept on its row in For You \u00b7 {why}",
