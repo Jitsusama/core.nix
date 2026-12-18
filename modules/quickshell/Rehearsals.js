@@ -21,6 +21,7 @@
 // his row shows. Kept apart from Quickshell's types, so a case holds it in
 // Qt's own engine (tests/rehearsals.qml).
 .pragma library
+.import "SessionLines.js" as SessionLines
 .import "Viewers.js" as Viewers
 
 // The kinds of want a rehearsal lays, as its harness marks them: what it
@@ -87,24 +88,17 @@ function said(record, shown) {
 }
 
 // The sessions left off what waits on the person as a rehearsal's want, and
-// those back in it with why, by address, twenty a line as the lines of
-// those out of reach are (SessionLines.js's leftOff), each still said.
-const ADDRESSES_SAID = 20;
-function addressLines(saying, addresses, shown) {
-    const lines = [];
-    for (let first = 0; first < addresses.length; first += ADDRESSES_SAID) {
-        lines.push(addresses.slice(first, first + ADDRESSES_SAID)
-            .map(address => Viewers.idSaid(address, shown)).join(" "));
-    }
-    return lines.map((line, at) => `${saying}${line}`
-        + (lines.length > 1 ? ` (${at + 1} of ${lines.length})` : ""));
-}
+// those back in it with why, by address, laid as the lines of those out of
+// reach are and by the same hand (SessionLines.js's addressLines), each
+// still said.
 function leftOff(addresses, shown) {
-    return addressLines("sessions: left off what waits on the person as a rehearsal's want, "
+    return SessionLines.addressLines(
+        "sessions: left off what waits on the person as a rehearsal's want, "
         + "its node and its own presence both saying so; back once the agents daemon serves "
         + "a want of it: ", addresses, shown);
 }
 function back(since, addresses, shown) {
-    return addressLines("sessions: back in what waits on the person, no longer left off as a "
+    return SessionLines.addressLines(
+        "sessions: back in what waits on the person, no longer left off as a "
         + `rehearsal's want, since ${since}: `, addresses, shown);
 }

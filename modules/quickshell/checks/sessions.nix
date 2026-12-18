@@ -49,6 +49,23 @@ let
       }
     '';
   };
+  # What a check whose For You's holding (ForYouHolds.qml) is the shell's own
+  # runs beside it, so a case reads the count it makes of the sessions: the
+  # notices kept and what he can do now, none of either. What he can do now is
+  # the case's to say anew, which makes again every list of the sessions that
+  # ask.
+  forYouStandIns = {
+    notices = singleton "Notices.qml" ''
+      property var live: ({})
+      property var resting: ({})
+      property var history: []
+      function mark(id, read) {}
+    '';
+    waiting = singleton "WaitingOnYou.qml" ''
+      property var standing: ({})
+      readonly property var now: []
+    '';
+  };
   # A case of a monitor coming and going, run under Quickshell as `name` with
   # niri stood in, beside Sessions.qml, the stand-ins above and the screens
   # and walks such cases share (modules/quickshell/tests/screens-cases.js).
@@ -403,21 +420,8 @@ in
           wants: "bell.oga", answered: "answer.oga", player: "ring", calls: "on-a-call"
         })
       '';
-      # For You's holding (ForYouHolds.qml) is the shell's own here, so a case reads the
-      # count it makes of the sessions (tests/sessions.qml's anAnsweredAskStaysGone):
-      # beside them it reads the notices kept and what he can do now, none of either.
-      # What he can do now is the case's to say anew, which makes again every list of
-      # the sessions that ask.
-      notices = singleton "Notices.qml" ''
-        property var live: ({})
-        property var resting: ({})
-        property var history: []
-        function mark(id, read) {}
-      '';
-      waiting = singleton "WaitingOnYou.qml" ''
-        property var standing: ({})
-        readonly property var now: []
-      '';
+      # For You's holding is the shell's own here (forYouStandIns), read by
+      # tests/sessions.qml's anAnsweredAskStaysGone.
       inherit (reopenStandIns)
         quiet
         report
@@ -433,7 +437,7 @@ in
         "PiSource.qml"
         "Sessions.qml"
       ]}
-      cp ${waiting} WaitingOnYou.qml
+      cp ${forYouStandIns.waiting} WaitingOnYou.qml
       cp ${report} Report.qml
       cp ${../tests/sessions.qml} shell.qml
       # Laid out beside the first shell, before the lint, which reads the
@@ -444,7 +448,7 @@ in
       cp ${options} Options.qml
       cp ${quiet} Quiet.qml
       cp ${away} Away.qml
-      cp ${notices} Notices.qml
+      cp ${forYouStandIns.notices} Notices.qml
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons \
         $XDG_RUNTIME_DIR/pi-sessions $XDG_RUNTIME_DIR/portal $XDG_RUNTIME_DIR/portal/shows
@@ -753,6 +757,7 @@ in
   inherit
     away
     copied
+    forYouStandIns
     holds
     lib
     noFonts
@@ -761,7 +766,6 @@ in
     ranJudged
     reopenStandIns
     shellFolderLint
-    singleton
     verdict
     wroteIn
     ;

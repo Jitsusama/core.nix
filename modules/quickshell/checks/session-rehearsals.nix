@@ -6,6 +6,7 @@
 {
   away,
   copied,
+  forYouStandIns,
   holds,
   lib,
   noFonts,
@@ -14,7 +15,6 @@
   ranJudged,
   reopenStandIns,
   shellFolderLint,
-  singleton,
   verdict,
   wroteIn,
 }:
@@ -67,16 +67,6 @@ in
   # says each in its journal, the marked want once however often it's said.
   a-rehearsals-want-reaches-no-list-bell-or-count =
     let
-      notices = singleton "Notices.qml" ''
-        property var live: ({})
-        property var resting: ({})
-        property var history: []
-        function mark(id, read) {}
-      '';
-      waiting = singleton "WaitingOnYou.qml" ''
-        property var standing: ({})
-        readonly property var now: []
-      '';
       # How the journal's line of the marked want kept off begins.
       kept = ''kept a want of FAULTY ("FAULTY question-1") off the person's lists'';
     in
@@ -89,7 +79,7 @@ in
         "PiSource.qml"
         "Sessions.qml"
       ]}
-      cp ${waiting} WaitingOnYou.qml
+      cp ${forYouStandIns.waiting} WaitingOnYou.qml
       cp ${reopenStandIns.report} Report.qml
       cp ${../tests/sessions-rehearsal-wants.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
@@ -99,7 +89,7 @@ in
       cp ${reopenStandIns.options} Options.qml
       cp ${reopenStandIns.quiet} Quiet.qml
       cp ${away} Away.qml
-      cp ${notices} Notices.qml
+      cp ${forYouStandIns.notices} Notices.qml
       export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/daemons
       export FONTCONFIG_FILE=${noFonts}

@@ -23,6 +23,8 @@ import QtQuick
 import "Expect.js" as Expect
 import "go-to-cases.js" as GoToCases
 
+// The shell's own sessions and For You's holding, beside the stand-ins at
+// this file's end.
 ShellRoot {
     id: root
 
@@ -192,32 +194,34 @@ ShellRoot {
         sessions: root.sessions
     }
 
-    // The agents daemon, stood in over the daemon interface: hello, the watch
-    // of wants kept until the first cases are weighed, and any other watch
-    // answered with nothing. A watch naming a rehearsal's kind fails the case:
-    // the shell asks for none.
+    // What the agents daemon, stood in below, answers a line asked of it on
+    // `socket`: hello, the watch of wants kept until the first cases are
+    // weighed, and any other watch answered with nothing. A watch naming a
+    // rehearsal's kind fails the case: the shell asks for none.
+    function answer(line, socket) {
+        const ask = JSON.parse(line);
+        const kinds = [].concat(ask.kind ?? []);
+        if (ask.ask === "watch" && kinds.includes("rehearsal-want"))
+            Expect.fail(`a watch of the agents daemon asks for a rehearsal's wants: ${line}`);
+        if (ask.ask === "watch" && kinds.includes("want")) {
+            root.wantWatch = { id: ask.id, socket: socket };
+            return;
+        }
+        socket.write(`${JSON.stringify(ask.ask === "hello"
+            ? { id: ask.id, version: 1, domain: "agents", state: "answering" }
+            : ask.ask === "watch" ? { id: ask.id, records: [] }
+            : { id: ask.id })}\n`);
+        socket.flush();
+    }
+
+    // The agents daemon, stood in over the daemon interface.
     SocketServer {
         active: true
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
         handler: Socket {
             id: agentsAsk
             parser: SplitParser {
-                onRead: line => {
-                    const ask = JSON.parse(line);
-                    const kinds = [].concat(ask.kind ?? []);
-                    if (ask.ask === "watch" && kinds.includes("rehearsal-want"))
-                        Expect.fail(`a watch of the agents daemon asks for a rehearsal's `
-                            + `wants: ${line}`);
-                    if (ask.ask === "watch" && kinds.includes("want")) {
-                        root.wantWatch = { id: ask.id, socket: agentsAsk };
-                        return;
-                    }
-                    agentsAsk.write(`${JSON.stringify(ask.ask === "hello"
-                        ? { id: ask.id, version: 1, domain: "agents", state: "answering" }
-                        : ask.ask === "watch" ? { id: ask.id, records: [] }
-                        : { id: ask.id })}\n`);
-                    agentsAsk.flush();
-                }
+                onRead: line => root.answer(line, agentsAsk)
             }
         }
     }
