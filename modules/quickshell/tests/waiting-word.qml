@@ -275,6 +275,19 @@ QtObject {
         expect("a far one raised anew is told by its session's address", farRings.lines,
             ["a to-do QEST-20261215-KTT752:sign of the session KTT752 waits again, raised anew"
                 + " since the person's done was given on it (a), a new ask, so it rings once"]);
+        // A far one's return is lettered as the folder's is, so its
+        // done is held to the same bell: asking otherwise, it rings
+        // once where its time has come, and is silent before.
+        const farTimed = Afar.served({ [record({}).key]:
+            record({ at: "2026-12-17T04:30:00Z" }) });
+        const farAsks = Afar.weighed({ now: [], later: [] }, [], farTimed, words);
+        const farDue = farAsks.now.concat(farAsks.later).map(row);
+        expect("a far one whose ask changed since his done rings once where its time has come",
+            [at + hour, at + 60 * 1000].map(when =>
+                tended(begun.memory, farDue, [], whole, when).lines),
+            ["(d), its time has come, so it rings once", "(b), silent"].map(rings =>
+                ["a to-do QEST-20261215-KTT752:sign of the session KTT752 waits again, asking"
+                    + ` otherwise than the person's done was given on: its time ${rings}`]));
         const farAgain = Afar.worded(words, raised[0], "done", at + 3 * hour);
         expect("his word on each far to-do is told as the folder's is",
             [Afar.wordNow([sign], words), Afar.wordNow(raised, words), Afar.wordNow([], words),
