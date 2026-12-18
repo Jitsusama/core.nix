@@ -72,10 +72,51 @@ async fn a_release_said_of_a_machine_beside_the_book_is_kept_once_its_provider_s
         maker_says(&shared, ("osprey-place", "released", BY), made::UNKNOWN).await,
         Ok((
             false,
-            "the make at \"osprey-place\" is released already, so nothing more is kept"
-                .to_owned()
+            "the make at \"osprey-place\" is released already, so nothing more is kept".to_owned()
         )),
         "said once more, it is answered as any release the book holds"
+    );
+    let book = fs::read_to_string(dir.path().join("made.jsonl")).expect("the book reads");
+    assert_eq!(
+        book.matches("\"released\"").count(),
+        1,
+        "the book says it once: {book}"
+    );
+}
+
+// One place is asked of at a time, so a word said twice at once
+// dials its provider once and writes the book once.
+#[tokio::test]
+async fn a_release_said_while_its_provider_is_asked_keeps_nothing_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let slow = "sleep 1\necho 'mycelium-gone: lend released osprey-place' >&2\nexit 1";
+    let shared = osprey_beside(dir.path(), slow);
+    let said = ("osprey-place", "released", BY);
+
+    let (first, second) = tokio::join!(
+        maker_says(&shared, said, made::UNKNOWN),
+        maker_says(&shared, said, made::UNKNOWN),
+    );
+
+    let mut answers = [first, second];
+    answers.sort();
+    assert_eq!(
+        answers,
+        [
+            Ok((
+                false,
+                "osprey's provider is already being asked whether it is gone, so nothing \
+                 more is kept"
+                    .to_owned()
+            )),
+            Ok((
+                true,
+                "osprey, no make of this node's book, is let go for good: its provider \
+                 says it is gone, and the book says so"
+                    .to_owned()
+            )),
+        ],
+        "one asks and keeps, and the other is told it is asked"
     );
     let book = fs::read_to_string(dir.path().join("made.jsonl")).expect("the book reads");
     assert_eq!(
@@ -93,11 +134,11 @@ async fn a_release_said_of_a_machine_its_provider_doesnt_say_gone_keeps_nothing(
     for (link, said) in [
         (
             "echo 'mycelium-stopped: osprey-place is TERMINATED' >&2\nexit 1",
-            "it says it is stopped",
+            "says it is stopped",
         ),
         (
             "echo \"lend: osprey-place isn't a place made here\" >&2\nexit 1",
-            "it says nothing of that",
+            "says nothing of that",
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -108,7 +149,8 @@ async fn a_release_said_of_a_machine_its_provider_doesnt_say_gone_keeps_nothing(
                 false,
                 format!(
                     "osprey, no make of this node's book, is let go only on its provider's \
-                     word that it is gone, and asked now {said}, so nothing is kept"
+                     word that it is gone, and its provider, asked now, {said}, so nothing is \
+                     kept"
                 )
             )),
             "even the person's word is no proof: {said}"

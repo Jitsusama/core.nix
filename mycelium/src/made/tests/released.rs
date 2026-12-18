@@ -705,8 +705,11 @@ fn a_machine_made_beside_the_book_and_released_is_let_go_for_good() {
     let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
     released_beside_by(&book, "work", "osprey", "osprey-place");
     released_beside_by(&book, "home", "wren", "wren-place");
-    book.released(&made_at("kestrel", "kestrel-place", later), "never made here")
-        .expect("a release is kept");
+    book.released(
+        &made_at("kestrel", "kestrel-place", later),
+        "never made here",
+    )
+    .expect("a release is kept");
 
     let let_go = || book.standing().expect("the book reads").let_go;
     assert_eq!(
