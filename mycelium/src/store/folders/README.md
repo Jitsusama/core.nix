@@ -97,6 +97,20 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   stands; a look by name looks too at the files a look under way
   beside it took. Its cases are in `tests/moved.rs` and the files
   of `tests/moved/`.
+- `once.rs`: a record of the presence or the leases folder told to
+  the store's readers once each time it changes. A watch tells of a
+  whole write's rename twice, so the store's watch keeps the stamp
+  it last told each record at and tells of one only at another; one
+  gone is told and let go, and a watch that may have missed a
+  change lets go of them all. Its cases are in
+  `tests/moved/whole.rs`.
+- `owners.rs`: whose process each of this machine's sessions is,
+  handed to the watch of processes' ends by the look that parses
+  its presence anew, while the store's watch stands. The watch
+  opens no folder and reads no file for an event; it reads every
+  presence for its process only as it begins and once it may have
+  missed a change. Its cases are in `tests/moved/owned.rs` and
+  `tests/moved/whole.rs`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its
@@ -131,10 +145,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   far word that goes unwritten gives its own, and not opened again
   for it. Where the file stands at the stamp the last look kept it
   at, what is kept moves to its new time, the watch's word of that
-  time moves no generation, and the keep and the watch ask what is
-  kept which machine carries the session and whose process it
-  names; any other file given a time is told as a write is and
-  read by the next look and by the watch. Its cases are in
+  time moves no generation, and the keep asks what is kept which
+  machine carries the session; any other file given a time is
+  told as a write is and read by the next look. Its cases are in
   `tests/moved/retimed.rs` and `tests/moved/opened.rs`.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.
