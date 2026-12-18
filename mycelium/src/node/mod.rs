@@ -24206,6 +24206,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    mod weave_stands;
     // And the day's talk by ten-minute spans, folded when asked.
     mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
