@@ -225,6 +225,9 @@ use attaching::Attaching;
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+use helped::HELP_WIDTH;
+#[path = "main/helped_json.rs"]
+mod helped_json;
 #[path = "main/opened_for.rs"]
 mod opened_for;
 use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
@@ -238,10 +241,6 @@ use reader::{left, reader_left};
 use unheld::not_held;
 #[path = "main/refused.rs"]
 mod refused;
-
-/// The widest a line of any command's help is drawn, so it reads in a
-/// narrow pane.
-const HELP_WIDTH: usize = 60;
 
 #[derive(Parser)]
 #[command(
