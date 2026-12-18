@@ -35,8 +35,7 @@ pkgs.pi-coding-agent.overrideAttrs (
     patches = [
       ./pi-windowed-forks-nothing-unattended.patch
       ./pi-windowed-reads-left-out-entries-light.patch
-      ./pi-windowed-lets-go-of-its-first-session.patch
-      ./pi-windowed-stale-context-holds-no-session.patch
+      ./pi-windowed-lets-go-of-sessions-it-left.patch
     ];
     patchFlags = [
       "-p1"

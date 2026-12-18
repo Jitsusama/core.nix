@@ -184,7 +184,7 @@ in
 }
 // onLinux {
   # The windowed patches as on-1-10 keeps them apply to pi 1.10.0
-  # exactly, and do there what they do on core's own pi: the five tests
+  # exactly, and do there what they do on core's own pi: the four tests
   # of them, the same files, run on that build. A repository built
   # on core whose pi is 1.10 takes the patches from that folder by name,
   # and no check of core's own pi would say they had stopped applying
@@ -196,8 +196,7 @@ in
         for test in ${starts}/pi-windowed-forks-nothing-unattended.mjs \
           ${starts}/pi-windowed-begins-only-where-named.mjs \
           ${./pi-windowed-reads-left-out-entries-light.mjs} \
-          ${./pi-windowed-lets-go-of-its-first-session.mjs} \
-          ${./pi-windowed-stale-context-holds-no-session.mjs}; do
+          ${./pi-windowed-lets-go-of-sessions-it-left.mjs}; do
           HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
             $test ${windowedPiOn110}/lib/node_modules/pi-monorepo
         done
@@ -206,33 +205,20 @@ in
 
   # A windowed pi switched to another session in its own process, as a
   # rollover with work still running switches it, lets go of the session
-  # it started on: a collection after the switch finds the first log's
-  # manager gone. The test starts pi interactively on a pty python makes,
+  # it left, though it is the one pi started on and though work still
+  # running keeps that session's extension context, API and bus, as a
+  # background command keeps its call's: a collection after the switch
+  # finds the left log's manager gone, and the kept context still throws
+  # when read. The test starts pi interactively on a pty python makes,
   # since only that mode keeps pi's main reachable while it waits. On
   # Linux alone, as a build sandbox there gives a pty and what the patch
   # changes is the same script on a Mac.
-  pi-windowed-lets-go-of-its-first-session =
-    pkgs.runCommandLocal "pi-windowed-lets-go-of-its-first-session"
+  pi-windowed-lets-go-of-sessions-it-left =
+    pkgs.runCommandLocal "pi-windowed-lets-go-of-sessions-it-left"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./pi-windowed-lets-go-of-its-first-session.mjs} \
-          ${windowedPi}/lib/node_modules/pi-monorepo
-        touch $out
-      '';
-
-  # A windowed pi lets go of a session it switched away from in its own
-  # process though work still running keeps that session's extension
-  # context, API and bus, as a background command keeps its call's: a
-  # collection after the switch finds the left log's manager gone, and the
-  # kept context still throws when read. On a pty and on Linux alone, as
-  # the test of the first session is.
-  pi-windowed-stale-context-holds-no-session =
-    pkgs.runCommandLocal "pi-windowed-stale-context-holds-no-session"
-      { nativeBuildInputs = [ pkgs.python3 ]; }
-      ''
-        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./pi-windowed-stale-context-holds-no-session.mjs} \
+          ${./pi-windowed-lets-go-of-sessions-it-left.mjs} \
           ${windowedPi}/lib/node_modules/pi-monorepo
         touch $out
       '';

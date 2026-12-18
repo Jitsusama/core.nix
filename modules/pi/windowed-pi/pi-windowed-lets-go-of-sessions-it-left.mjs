@@ -1,17 +1,19 @@
-// pi as a windowed session runs it lets go of the session it started on
-// once it has switched to another in its own process, as a rollover with
-// work still running switches it. Unpatched, pi's main keeps the first
-// log's manager and the session built over it for as long as pi runs, so
-// every entry read from that log stays in memory beside the session that
-// replaced it: on a log of 20 MB with the harness loaded, the first log
-// stayed held after four switches while the three between were let go.
+// pi as a windowed session runs it lets go of a session it switched away
+// from in its own process, though it is the session pi started on and
+// though work still running keeps what that session's extension was
+// given, as a background command keeps its call's context and its
+// extension's bus. Unpatched, main's waiting frame kept the first session
+// for pi's life, and the stale context, API and bus each threw on use yet
+// kept the session through what was bound for it: on a log of 20 MB with
+// the harness loaded, the first log stayed held after four switches.
 //
 // pi starts interactively on a terminal of its own, a pty python makes,
-// since only the interactive mode keeps main reachable while it waits. An
-// extension notes the first session's manager by a weak reference alone,
-// switches to a second log by a command pi is started with, and once the
-// second session has started collects the heap and says whether the
-// first manager is still held.
+// as a windowed session runs it. An extension keeps the first session's
+// context, API and bus on the process, as running work would, notes the
+// first session's manager by a weak reference, switches to a second log
+// by a command pi is started with, and once the second session has
+// started collects the heap and says whether the first manager is still
+// held and whether the context it kept still throws.
 // Run as: node THIS PI_ROOT
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -36,7 +38,7 @@ const WITHIN_MS = 60_000;
 const CURSOR_ASKED = "\x1b[6n";
 const CURSOR_AT = "\x1b[1;1R";
 
-const top = realpathSync(mkdtempSync(join(tmpdir(), "pi-first-session-")));
+const top = realpathSync(mkdtempSync(join(tmpdir(), "pi-sessions-it-left-")));
 const home = join(top, "home");
 const work = join(top, "work");
 const sessions = join(top, "sessions");
@@ -69,9 +71,10 @@ const second = logged("second", SECOND);
 /**
  * An extension that says, in the file its environment names, which
  * session started first and, once a second has started and the heap has
- * been collected, whether the first's manager is still held. It keeps the
- * first manager by a weak reference on the process, so its own module
- * holds nothing, however often pi loads it.
+ * been collected, whether the first's manager is still held and whether
+ * the first's context still throws when read. It keeps the first context,
+ * API and bus, and the first manager by a weak reference, on the process,
+ * as work still running keeps them whichever module started it.
  */
 const says = join(top, "says");
 const probe = join(top, "probe.mjs");
@@ -93,6 +96,7 @@ writeFileSync(
     "    const id = ctx.sessionManager.getSessionId();",
     "    if (globalThis.firstManager === undefined) {",
     "      globalThis.firstManager = new WeakRef(ctx.sessionManager);",
+    "      globalThis.keptByWork = { ctx, pi, bus: pi.events };",
     "      say({ started: id });",
     "      return;",
     "    }",
@@ -102,7 +106,17 @@ writeFileSync(
     "        gc();",
     "        await settle();",
     "      }",
-    "      say({ switched: id, firstHeld: globalThis.firstManager.deref() !== undefined });",
+    "      let staleThrows = false;",
+    "      try {",
+    "        globalThis.keptByWork.ctx.sessionManager;",
+    "      } catch {",
+    "        staleThrows = true;",
+    "      }",
+    "      say({",
+    "        switched: id,",
+    "        firstHeld: globalThis.firstManager.deref() !== undefined,",
+    "        staleThrows,",
+    "      });",
     "    }, 200);",
     "  });",
     "}",
@@ -185,10 +199,11 @@ try {
   const said = await until((lines) => lines.length >= 2, "pi never switched to the second log");
   assert.deepEqual(said[0], { started: FIRST }, "pi started on another session than the first");
   assert.equal(said[1].switched, SECOND, "pi switched to another session than the second");
+  assert.equal(said[1].staleThrows, true, "the context kept from the first session still worked");
   assert.equal(
     said[1].firstHeld,
     false,
-    "pi still holds the session it started on after switching away from it",
+    "pi holds the session it switched away from through the context work kept",
   );
 } finally {
   child.kill("SIGKILL");

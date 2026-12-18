@@ -1,25 +1,36 @@
 A pi switched to another session in its own process, as a rollover with work
-still running switches it, keeps the session it left for as long as that work
-runs, whenever the work holds what its extension was given: a background
-command keeps its call's context, and the extension's bus with it. Each use of
-a stale context or bus throws, yet both keep what was bound to the session
-they served: the context's runner its manager and the session's own
-functions, the context two of those it copied when it was made, the
-extension's runtime the session's actions, and its servers' registry the
-listener the runner gave it. On a log of 20 MB with the harness loaded, a
-command still running across a switch kept that log held after a full
-collection until the command ended.
+still running switches it, keeps sessions it left: the session it started on
+for as long as it runs, and any other for as long as work begun there runs.
+Each holds its log's manager and every entry read from it. On a log of 20 MB
+with the harness loaded, the first log stayed held after four switches and a
+full collection, and a command still running across a switch kept the log it
+began in held until it ended.
 
-So, as a session lets its extensions' context and runtime go stale, the runner
-drops its manager, puts back the do-nothing functions it starts with and takes
-its listener off the servers' registry; the context reads those two functions
-through the runner when used, as it reads every other; and the runtime's
-actions throw as its staleness check does, which every use of them already
-runs first. Nothing an extension can still do with a stale context or bus
-changes: each use threw before and throws the same now.
+main() waits on the interactive mode for pi's whole life, and a waiting async
+function keeps every local it has, so the manager main opened at the start and
+the session, services and settings it was given stay reachable. Work still
+running keeps what its extension was given: a background command keeps its
+call's context and the extension's bus. Each use of a stale context or bus
+throws, yet both keep what was bound to the session they served: the
+context's runner its manager and the session's own functions, the context two
+of those it copied when it was made, the extension's runtime the session's
+actions, and its servers' registry the listener the runner gave it.
+
+So, as the interactive mode begins to run, main lets go of what it holds of
+the first session; the runtime owns the session from there, and nothing main
+does after reads any of them. As a session lets its extensions' context and
+runtime go stale, the runner drops its manager, puts back the do-nothing
+functions it starts with and takes its listener off the servers' registry;
+the context reads those two functions through the runner when used, as it
+reads every other; and the runtime's actions throw as its staleness check
+does, which every use of them already runs first. Nothing an extension can
+still do with a stale context or bus changes: each use threw before and
+throws the same now. Print and RPC modes are left as they are: nothing
+reaches main while they wait.
 
 Apply only to the pi a windowed session runs, as its first sessions are
-switched in process; a host's pi takes its own patches.
+switched in process; a host builds each runtime apart and takes its own
+patches.
 
 --- a/packages/coding-agent/src/core/extensions/loader.ts
 +++ b/packages/coding-agent/src/core/extensions/loader.ts
@@ -93,3 +104,33 @@ switched in process; a host's pi takes its own patches.
  			},
  			get thinkingLevel() {
  				runner.assertActive();
+--- a/packages/coding-agent/src/main.ts
++++ b/packages/coding-agent/src/main.ts
+@@ -1089,8 +1089,8 @@ export async function main(cliArgs: string[], options?: MainOptions) {
+ 		sessionManager,
+ 	});
+ 	time("createAgentSessionRuntime");
+-	const { services, session, modelFallbackMessage } = runtime;
+-	const { settingsManager, modelRuntime, resourceLoader } = services;
++	let { services, session, modelFallbackMessage } = runtime;
++	let { settingsManager, modelRuntime, resourceLoader } = services;
+ 	setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides());
+ 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
+ 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
+@@ -1211,6 +1211,16 @@ export async function main(cliArgs: string[], options?: MainOptions) {
+ 		}
+ 
+ 		printTimings();
++		// main waits here for as long as pi runs, and a waiting async function
++		// keeps every local it has. The runtime owns the session from here and
++		// replaces it at a switch, so main lets go of the one pi started on,
++		// which it would otherwise keep, with every entry read from its log.
++		sessionManager = undefined as never;
++		session = undefined as never;
++		services = undefined as never;
++		settingsManager = undefined as never;
++		modelRuntime = undefined as never;
++		resourceLoader = undefined as never;
+ 		await interactiveMode.run();
+ 	} else {
+ 		printTimings();
