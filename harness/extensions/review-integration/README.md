@@ -594,7 +594,9 @@ and the road, and touches no act: one they left stays left. An
 act refused still after their yes is held no more anew: its
 refusal, said once, sends the session to the person's steward
 with the act, the change, its head and the time of their line,
-and asks them nothing again. Each typed yes that
+and asks them nothing again. One they left is sent nowhere: its
+refusal says it is left, theirs to ask for in a line of their
+own, as before any yes. Each typed yes that
 met an act held leaves one entry in the session's log,
 `held-act-typed-yes`, saying what it did.
 
