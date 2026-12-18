@@ -19,6 +19,16 @@ import { declareApproval } from "./declared-approval.ts";
 /** What the terminal sends a session's window. */
 export type HeardInWindow = (data: string) => unknown;
 
+/** What ends a session started here, called as it is. */
+export interface WatchedSession {
+	(): void;
+	/**
+	 * Stops the window's watch alone, as a session's end does ahead of
+	 * the start a reload follows it with.
+	 */
+	readonly unwatch: () => void;
+}
+
 /**
  * Start the session under `guard` with its clock at `at`, giving
  * `hears` what the terminal would send its window through, and answer
@@ -28,7 +38,7 @@ export function watchedSession(
 	guard: string,
 	at: number,
 	hears: (heard: HeardInWindow) => void = () => {},
-): () => void {
+): WatchedSession {
 	vi.useFakeTimers();
 	vi.setSystemTime(at);
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
@@ -49,7 +59,7 @@ export function watchedSession(
 		} as unknown as ExtensionContext,
 		settleUnanswered,
 	);
-	return () => {
+	const leave = () => {
 		unwatch();
 		vi.useRealTimers();
 		vi.unstubAllEnvs();
@@ -57,4 +67,5 @@ export function watchedSession(
 		resetUnanswered();
 		resetAway();
 	};
+	return Object.assign(leave, { unwatch });
 }

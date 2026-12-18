@@ -462,7 +462,7 @@ function place(): void {
  */
 function show(words = note): void {
   ({ now, web } = playing.drawn ?? { now: undefined, web: undefined });
-  placing.lend(playing.whole);
+  placing.lend(playing.whole?.web, playing.whole?.stood);
   if (playing.past) {
     // A cell open stays open as the day is played, saying how it stood then, until a moment
     // it wasn't there shuts it.

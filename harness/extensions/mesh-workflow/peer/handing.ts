@@ -10,7 +10,6 @@ import { sayHanded } from "../../../lib/mesh/handed.ts";
 import { asksEach, type Message } from "../../../lib/mesh/message.ts";
 import { owesAnswer } from "../../../lib/mesh/owed.ts";
 import { turnsOwnWindow } from "../../../lib/mesh/own-window.ts";
-import { isStopped } from "../../../lib/mesh/stop.ts";
 import { depthOf } from "../../../lib/mesh/thread.ts";
 import {
 	digest,
@@ -28,6 +27,7 @@ import {
 	delivered,
 	type Heeded,
 	handedMark,
+	hasStopped,
 	type MeshState,
 	STOPPED,
 } from "./mesh.ts";
@@ -163,14 +163,12 @@ export function createHanding(m: MeshState) {
 	 * What waited to act, less what came from a peer stopped since: a
 	 * stop reaches what is already waiting, which becomes a glance.
 	 */
-	const unstopped = (waiting: readonly Heeded[]): Heeded[] => {
-		const everyone = m.presences.all();
-		return waiting.filter(({ message }) => {
-			if (!isStopped(message, m.peer?.stops ?? [], everyone)) return true;
+	const unstopped = (waiting: readonly Heeded[]): Heeded[] =>
+		waiting.filter(({ message }) => {
+			if (!hasStopped(m, message)) return true;
 			glance(message, STOPPED);
 			return false;
 		});
-	};
 
 	/**
 	 * Messages in full, carrying whatever glances are waiting. A turn

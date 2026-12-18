@@ -90,3 +90,35 @@ fn a_nodes_folders_carry_the_name_of_a_machine_that_keeps_copies_and_dials_it() 
         "the name is read, and written again as it was said"
     );
 }
+
+// A link another machine dialled is a process of its own and never
+// hears its node's start line, so the node says with its folders
+// whether it relays: whether its machine's links tell of the
+// sessions its other links reach. A node that relays nothing leaves
+// the word out, as a node from before the word does, and each is
+// read as relaying nothing.
+#[test]
+fn a_nodes_folders_say_that_it_relays_only_where_it_does() {
+    let bare = serde_json::json!({"Ok": {"Keeps": {
+        "steers": "/s", "waiting": "/w", "parked": "/p",
+        "held": "/h", "mesh": "/m", "state": "/st",
+    }}});
+    let mut told = bare.clone();
+    told["Ok"]["Keeps"]["relays"] = serde_json::json!(true);
+    let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
+    assert_eq!(
+        serde_json::to_value(&read).expect("it writes"),
+        told,
+        "that it relays is read, and written again as it was said"
+    );
+    let mut untold = bare.clone();
+    untold["Ok"]["Keeps"]["relays"] = serde_json::json!(false);
+    for said in [untold, bare.clone()] {
+        let read: Answer = serde_json::from_value(said).expect("its answer reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("it writes"),
+            bare,
+            "one that relays nothing, or says no such word, writes none"
+        );
+    }
+}

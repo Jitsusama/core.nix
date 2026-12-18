@@ -12,6 +12,20 @@ in its own `tests`, under `tests/`, and:
   README; and those of them shared for that README alone. That a
   README said it is the realm's is kept by its stamp between looks,
   and it is read again where it or its folder is another.
+- `asked_apart.rs`: the order one link asks a quest's files in, one
+  of its own: by a hash of the other end's name, the quest's id and
+  the file's key, least first, so that several ends naming one
+  quest to a machine that lacks it are each asked for other files
+  and a body crosses about once, where asked by name every end
+  sent nearly every file. A file takes its place as the other
+  end names it; one that waits again unnamed, as a lapsed ask
+  does, is asked behind those, by name. The README stays first
+  and the handover's files ahead of the rest, up to half the asks
+  out at once, and the asks one call gives out are said by name,
+  the handover's and the rest each in the turns their kind took.
+  What a link keeps of the files that wait, a place and a hash
+  for each, is held to twice those that wait or twice those asked
+  at once, and to nothing once none waits.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
@@ -99,10 +113,10 @@ in its own `tests`, under `tests/`, and:
   where it is named again while its ask still waited, so that
   machine, which keeps a worker as holding only what the worker
   says, reads the file held. One held by its turn to be asked,
-  under the hash that machine named as it was queued, takes no
-  turn and is said held in place of the ask, so no body of it is
-  sent: a link keeps that hash for each file it waits to ask that
-  machine for.
+  under the hash the other end named as it was queued, takes no
+  turn on any link, so no body of it is sent, and is said held in
+  place of the ask to that machine alone: a link keeps that hash
+  for each file it waits to ask its other end for.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
@@ -192,3 +206,7 @@ in its own `tests`, under `tests/`, and:
   taken, and those taken before the minute has passed as how many
   they were, with the first named, at the next file taken or the
   next look.
+
+Many entries because `../exchange.rs` gives up one concern of a
+link to a file at a time: each file here is one concern, read by
+itself, and a file a concern reads better than fewer, longer ones.

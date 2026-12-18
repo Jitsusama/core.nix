@@ -204,8 +204,8 @@ fn a_node_from_before_the_word_is_asked_once_and_the_command_says_what_would_men
         let (ran, answer) = answered_as_json(home.path(), &rows, worker, &named);
 
         assert!(
-            ran,
-            "with -o json the answer is printed, at {at:?}: {answer}"
+            !ran,
+            "with -o json it fails too, its answer printed, at {at:?}: {answer}"
         );
         assert_eq!(
             answer,
@@ -391,7 +391,10 @@ fn a_sprout_naming_more_taints_or_a_longer_one_than_it_may_is_refused_before_a_s
 
             let (ran, answer) = answered_as_json(home.path(), &rows, worker, &named);
 
-            assert!(ran, "with -o json it ends well, {name} at {at:?}: {answer}");
+            assert!(
+                !ran,
+                "with -o json it fails too, {name} at {at:?}: {answer}"
+            );
             assert_eq!(
                 answer,
                 json!({"Err": refusal}),

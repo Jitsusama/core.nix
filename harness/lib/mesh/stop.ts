@@ -80,22 +80,21 @@ export function stopsFrom(value: unknown): Stop[] {
 /**
  * Whether one of these stops is on whoever sent this message: by the
  * address it signed with, or by any address the stopped session now
- * answers to.
+ * answers to, as `of` says that session's presence. Only a stop that
+ * names a session, and another address than the sender's, asks for
+ * one: every message heard is asked of, most peers have set no stop,
+ * and a listing of everyone stats each presence on the machine.
  */
 export function isStopped(
 	message: Pick<Message, "from">,
 	stops: readonly Stop[],
-	everyone: readonly Presence[],
+	of: (session: string) => Pick<Presence, "addresses"> | undefined,
 ): boolean {
 	return stops.some(
 		(stop) =>
 			stop.address === message.from ||
 			(stop.session !== undefined &&
-				everyone.some(
-					(one) =>
-						one.session === stop.session &&
-						one.addresses.includes(message.from),
-				)),
+				(of(stop.session)?.addresses.includes(message.from) ?? false)),
 	);
 }
 
