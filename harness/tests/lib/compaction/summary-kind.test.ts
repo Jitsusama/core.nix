@@ -109,11 +109,73 @@ describe("the kind line read off a summary", () => {
 		);
 	});
 
-	it("leaves a summary with no such last line whole, saying no word", () => {
+	it("reads a line however the model dressed it", () => {
+		const dressed = [
+			"S\n**Kind of work**: find",
+			"S\n- Kind of work: find",
+			"S\n> Kind of work: find",
+			"S\n## Kind of work: find",
+			"S\nKind of Work: find",
+			"S\nkind of work : **find**",
+			"S\n\n```\nKind of work: find\n```",
+			"S\n\n```text\nKind of work: find\n```\n",
+		];
+
+		expect(dressed.map(takeKindLine), "each reading").toEqual(
+			dressed.map(() => ({ summary: "S", word: "find" })),
+		);
+	});
+
+	it("takes off a line the reply went on after, or opened with", () => {
+		const said = [
+			"S\nKind of work: find\n\nThe work was mostly reading.",
+			"Kind of work: find\nS\n\nThe work was mostly reading.",
+		].map(takeKindLine);
+
+		expect(said, "each reading").toEqual(
+			Array.from({ length: 2 }, () => ({
+				summary: "S\n\nThe work was mostly reading.",
+				word: "find",
+			})),
+		);
+	});
+
+	it("takes off every such line, and reads the last", () => {
+		const twice = "Kind of work: build\nS\nKind of work: find";
+
+		expect(takeKindLine(twice), "the reading").toEqual({
+			summary: "S",
+			word: "find",
+		});
+	});
+
+	it("takes off a line far above the reply's end, and trusts it for no word", () => {
+		const rest = `${"a line\n".repeat(8)}the end`;
+
+		expect(
+			takeKindLine(`S\nKind of work: find\n${rest}`),
+			"the reading",
+		).toEqual({ summary: `S\n${rest}` });
+	});
+
+	it("reads a line as long as a reply may be in no more than a moment", () => {
+		const long = `S\nKind of work: a${"*".repeat(50_000)}x`;
+		const before = performance.now();
+
+		const read = takeKindLine(long);
+
+		expect(read, "the reading").toEqual({ summary: "S" });
+		expect(
+			performance.now() - before,
+			"milliseconds it took, where a run of marks read twice over takes seconds",
+		).toBeLessThan(1_000);
+	});
+
+	it("leaves a summary with no such line whole, saying no word", () => {
 		const whole = [
 			"## Goal\nMend the gate.",
-			"Kind of work: build\n## Goal\nMend the gate.",
 			"## Goal\nThe kind of work: build",
+			"## Goal\nIts kind of work was building: a gate.",
 			"",
 		];
 

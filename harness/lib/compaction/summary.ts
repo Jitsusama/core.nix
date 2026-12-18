@@ -267,40 +267,80 @@ function kindAsked(folding: boolean, kinds: string): string {
 }
 
 /**
- * A reply's last line where it is the kind line: the label, and what
- * follows it on that line. Code marks and bold around either are the
- * model's dressing, and so is a stop after the word.
+ * A line that opens with the kind line's label, and what follows the
+ * label on it. The model's dressing is let by: a list, quote or
+ * heading mark, code marks or bold before the label, bold closed
+ * between it and its colon, and the label in any case. Each run is
+ * bounded, so a line of any length is read once over.
  */
-const KIND_LINE = /(?:^|\n)[`*_ \t]*Kind of work:([^\n]*)$/u;
+const KIND_LABEL =
+	/^[^\p{L}\p{N}]{0,16}kind of work[^\p{L}\p{N}:]{0,8}:(.*)$/iu;
 
-/** What dresses a kind's word on its line. */
-const DRESSING = /^[`*_ \t]+|[`*_. \t]+$/gu;
+/**
+ * A kind's word as it was measured, one word in small letters, within
+ * what dresses it on its line: code marks or bold, and a stop after.
+ */
+const KIND_WORD = /^[`*_ \t]{0,16}([a-z]+)[`*_. \t]{0,16}$/u;
 
-/** A kind's word as it was measured: one word in small letters. */
-const KIND_WORD = /^[a-z]+$/u;
+/** A line that opens or closes a fenced block and holds nothing else. */
+const FENCE = /^\s{0,8}`{3,8}[\w-]{0,16}\s{0,8}$/u;
+
+/**
+ * How many of a reply's last lines its kind line is read from. The
+ * line is asked for last, and a model may close a fence or add a
+ * sentence after it; one further up is no answer to trust a model
+ * change to.
+ */
+const KIND_TAIL_LINES = 6;
 
 /** A summary less its kind line, and the word the line named. */
 export interface KindLineTaken {
-	/** The summary, whole where it ends on no kind line. */
+	/** The summary, whole where it holds no kind line. */
 	readonly summary: string;
 	/** The one word the line named; nothing where it named none. */
 	readonly word?: string;
 }
 
 /**
- * Take the kind line off the end of a summary's text, where it ends
- * on one, and say the word it named. The line goes whatever it names,
- * since it is an answer to the harness and no part of the checkpoint;
- * whether the word is a kind is its caller's to say. A text that
- * ends on no such line is given back as it came.
+ * Take the kind line off a summary's text and say the word it named.
+ * Every line that opens with the label goes, wherever it stands and
+ * whatever it names, with a fence that holds it alone: the line is an
+ * answer to the harness and no part of the checkpoint, and one left
+ * in would be in the summary the next is folded from. The word is
+ * read from the last such line, where that is among the reply's last
+ * few; whether it is a kind is its caller's to say. A text that holds
+ * no such line is given back as it came.
  */
 export function takeKindLine(text: string): KindLineTaken {
-	const ended = text.trimEnd();
-	const line = KIND_LINE.exec(ended);
-	if (line === null) return { summary: text };
-	const summary = ended.slice(0, line.index).trimEnd();
-	const word = (line[1] ?? "").replace(DRESSING, "");
-	return KIND_WORD.test(word) ? { summary, word } : { summary };
+	const lines = text.trimEnd().split("\n");
+	const gone = new Set<number>();
+	let last = -1;
+	let said = "";
+	for (const [at, line] of lines.entries()) {
+		const labelled = KIND_LABEL.exec(line);
+		if (labelled === null) continue;
+		gone.add(at);
+		last = at;
+		said = labelled[1] ?? "";
+		const after = lines[at + 1];
+		if (
+			after !== undefined &&
+			FENCE.test(lines[at - 1] ?? "") &&
+			FENCE.test(after)
+		) {
+			gone.add(at - 1).add(at + 1);
+		}
+	}
+	if (last < 0) return { summary: text };
+	const summary = lines
+		.filter((_line, at) => !gone.has(at))
+		.join("\n")
+		.trimEnd();
+	const word =
+		last >= lines.length - KIND_TAIL_LINES
+			? KIND_WORD.exec(said)?.[1]
+			: undefined;
+	return word === undefined ? { summary } : { summary, word };
 }
 
 /** How a fold carries the summary before it: pi's way unsized, held under a ceiling that binds, else in full. */

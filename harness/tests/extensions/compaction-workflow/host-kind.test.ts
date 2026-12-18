@@ -223,7 +223,7 @@ describe("a compaction that has landed", () => {
 		["pi's own summariser wrote", { summariser: "pi" }],
 		[
 			"another provider wrote",
-			{ summariser: "pi", provider: { kind: "build" } },
+			{ summariser: "excerpts", provider: { kind: "build" } },
 		],
 		["named no kind", { summariser: "conversation" }],
 		[

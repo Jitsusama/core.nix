@@ -710,10 +710,18 @@ other summary is asked for in the same bytes as before, and its reply
 is kept whole.
 
 The line is taken off the reply before the summary is kept, whatever
-it names, so it never becomes the session's context. A line that
-names one of the kinds is kept as `details.provider.kind` of the
-compaction entry; a reply with no such last line, or one that names
-no kind, keeps none and the summary is applied all the same. Once pi
+it names, so it never becomes the session's context. Every line that
+opens with the label goes, wherever in the reply it stands and
+however the model dressed it (a list, quote or heading mark, code
+marks, bold, a fence around it, the label in another case), since
+one left in would be in the summary the next is folded from. Only a
+line that does not open with the label, as one that says it mid
+sentence, stays. The kind is read from the last such line where it
+is among the reply's last six, and kept as
+`details.provider.kind` of the compaction entry where it names one
+of the kinds; a reply with no such line, one further from its end,
+or one that names no kind, keeps none and the summary is applied all
+the same. Once pi
 has applied the compaction the kind is said on the session's bus
 (`KIND_NAMED`), and this extension's `session_compact` handler waits,
 for fifteen seconds at most, for what its listeners do of it:
