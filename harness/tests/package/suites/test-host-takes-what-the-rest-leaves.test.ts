@@ -12,9 +12,12 @@
  * These cases read the two as vitest does. test:host takes a file of
  * the process lane where its path holds one of the script's words, and
  * a run leaves a file out where a glob matches its path. So they hold
- * that the script still asks for the process lane and leaves nothing
- * out itself, and that no file of that lane is matched by a glob
- * without holding the word the glob was made from.
+ * that no file of that lane is matched by a glob without holding the
+ * word the glob was made from, and that the script asks vitest for
+ * the process lane, its reporters and those folders and nothing more:
+ * any other word, a name pattern, a shard or a folder to look in,
+ * could narrow what test:host takes under a folder the rest has left
+ * whole.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -32,6 +35,18 @@ function hostScript(packageJson: string): string[] {
 	const scripts = isRecord(read) ? read.scripts : undefined;
 	const script = isRecord(scripts) ? scripts["test:host"] : undefined;
 	return typeof script === "string" ? script.split(/\s+/) : [];
+}
+
+/**
+ * What a test:host of `words` asks of vitest beside its reporters and
+ * its folders of tests: every other word past `vitest`, in order.
+ */
+function asks(words: readonly string[]): string[] {
+	return words
+		.slice(words.indexOf("vitest") + 1)
+		.filter(
+			(word) => !(word.startsWith("--reporter=") || word.startsWith("tests/")),
+		);
 }
 
 /**
@@ -73,28 +88,33 @@ describe("what the rest of a gate's check leaves to test:host", () => {
 		).toEqual([]);
 	});
 
-	it("is taken by a test:host that runs the process lane and leaves nothing out", () => {
-		const words = hostScript(packageJson);
+	it("is taken by a test:host that asks vitest for the process lane whole and nothing more", () => {
+		expect(
+			asks(hostScript(packageJson)),
+			"test:host asks vitest for more than the process lane, its reporters and folders of tests",
+		).toEqual(["run", "--project", "process"]);
+	});
 
-		expect(
-			words.join(" "),
-			"test:host no longer runs the process lane whole",
-		).toContain("vitest run --project process ");
-		expect(
-			words.filter((word) => /^--(exclude|changed|project=)/.test(word)),
-			"test:host narrows what it runs under the folders it names",
-		).toEqual([]);
-		expect(
-			words.filter((word) => word === "--project"),
-			"test:host names more than the process lane",
-		).toHaveLength(1);
+	it("tells each word of a test:host that could narrow what it takes", () => {
+		const narrowed =
+			"A=1 vitest run --project process --reporter=default --shard=1/2 tests/host/soak -t woken --dir tests/host";
+
+		expect(asks(narrowed.split(" "))).toEqual([
+			"run",
+			"--project",
+			"process",
+			"--shard=1/2",
+			"-t",
+			"woken",
+			"--dir",
+		]);
 	});
 
 	it("holds no file of the package's tests that test:host wouldn't take", () => {
-		const globs = hostTestFolders(packageJson).map(leftGlob);
+		const folders = hostTestFolders(packageJson);
 
 		expect(
-			runByNeither(globs, hostScript(packageJson), testFiles("tests")),
+			runByNeither(folders.map(leftGlob), folders, testFiles("tests")),
 		).toEqual([]);
 	});
 

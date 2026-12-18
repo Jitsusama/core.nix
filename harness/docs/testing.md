@@ -397,30 +397,45 @@ tests the change reaches, the rules and the load check), and
 turn, and one head's gate took 2416 s on sixteen cores (1334 s, 80 s
 and 869 s, with about 133 s for Biome, the counts and the rules)
 while main took a merge a minute. Each lane has a checkout, a home, a
-temporary folder and a runtime folder of its own, and the lanes'
-workers together are held to the room's cores: `test:host` runs
-as many files at once as it did in turn (one for each two cores, at
-most eight, or sixteen on a machine of 64 cores or more, whatever
-share of it the run was given), the rest four, and the unit tests
-four. The unit tests are the longest lane, and ran
-four files at once on every machine while the rest of a room's
-cores stood idle, so the gate names that lane a count of its own
-(`PI_UNIT_WORKERS`) once the head's `vitest.config.ts` reads one:
-what the other two lanes leave, a file for each two cores at most
-and never past 32, which is 12 for a run given 32 of a machine's 96
-cores. Only a gate's
-unit lane is named one, and only its first run; every other run of
-the unit tests, a session's own among them, keeps four.
-`GATE_UNIT_WORKERS` in that script is the one word that puts the
-lane back to four, and it stands at `four` since 18 December 2026:
-within the hour that twelve at once reached main, one host case
-timed out in `test:host` on four heads' gates, on rooms whose load
-ran past what one gate makes, and each paid a whole gate again. It
-goes back to `wider` once a gate takes its width from the room as it
-starts. A gate that came through a room's door is held
-to the cores the door was asked for (`GATE_CORES` in
-`gate-there-run.sh`, sixteen), whatever the room has, since the
-door lets other runs in by that count; its unit lane keeps four.
+temporary folder and a runtime folder of its own, and what the
+lanes ask together is held to the cores the gate has
+(`gate_lanes_allot`): a file of the unit tests or of the rest is
+weighed at one core and a file of `test:host`, which starts hosts of
+its own, at two. The unit tests and the rest run four files at once
+each, and `test:host` what that leaves (at most eight, or sixteen on
+a machine of 64 cores or more, whatever share of it the run was
+given): four on sixteen cores, twelve on 32, sixteen from forty.
+Those cores are a hold. A room gives a run a share of its machine,
+and the kernel stalls every process of the run for the rest of each
+tenth of a second in which they took more than the share. On 18
+December 2026 the files were summed as one core each, so a gate
+given 32 cores ran twelve, four and sixteen where sixteen of
+`test:host` ask 32 alone: it was stalled in 7,270 of its 10,522
+tenths of a second, a host that opens in 35 s took past the 90 s its
+test gives it, and that one case failed gate after gate. The unit
+tests are the longest lane, and ran four files at once on every
+machine while the rest of a room's cores stood idle, so the gate
+names that lane a count of its own (`PI_UNIT_WORKERS`) once the
+head's `vitest.config.ts` reads one: what the other two lanes leave,
+a file for each two cores at most and never past 32, which is 12 for
+a gate given 48 of a machine's 96 cores and four for one given
+fewer than 41. Only a gate's unit lane is named one, and only its
+first run; every other run of the unit tests, a session's own among
+them, keeps four. `GATE_UNIT_WORKERS` in that script is the one word
+that puts the lane back to four, and it stands at `four` since that
+day, when twelve at once had reached main an hour before the stalls
+were read; it goes back to `wider` when the lanes' owner says so. A
+gate is given fewer cores than its room has in two ways, and is held
+to what it is told either way (`HARNESS_GATE_CORES`). One that came
+through a room's door is told the cores the door was asked for
+(`GATE_CORES` in `gate-there-run.sh`, sixteen), since the door lets
+other runs in by that count. One that a writer's run starts
+(`scripts/head-lands/laid-run.sh`) is told three quarters of the
+run's cores while the checks the change moved evaluate beside it in
+the same hold, which are told the other quarter
+(`CHANGED_CHECKS_CORES`): told the whole, they evaluated sixteen
+chunks at once in a hold of 32 and kept about thirty threads ready
+to run beside the lanes' forty.
 `lent-check-gate.sh` tells the head's own
 `scripts/lent-check-run.sh` which lane to run (`LENT_CHECK_LANE`,
 `unit` or `rest`), starts `host-gate.sh` as the third, and says each
@@ -516,8 +531,17 @@ asked alone writes none, since it judged less than the whole; a main
 that moved only outside the folder is the same main to every gate,
 and the pass names the newest. A run during which main moved the
 package writes its pass all the same, where the gates ended clean,
-on four conditions more. Main moved nothing the gate judges by
-main's own copy, and no path the head moved. Main doesn't hold the
+on four conditions more. Main moved nothing that decides what a
+lane runs, and no path the head moved. Which files decide that main
+names once, in `scripts/lanes-decided-by-main.txt`: what picks the
+tests a change reaches, the lane a test runs in, whether `test:host`
+is owed, what a merged run runs, and which lanes there are. Only a
+move of one of those voids a pass begun before it. Any other judge
+`scripts/judged-by-main.txt` names may move under a pass, since a
+merged run judges again what it judges and runs no lane, and the
+gate then says `judge moved since:` and the main the pass names, on
+a line of its own and in the pass before its last
+(`scripts/gate-lists.sh`). Main doesn't hold the
 head, and the head still moves a path of the package past where it
 now leaves main. Where main now holds the package as the head left
 it, the whole gate began on a main that held it so too. And the
@@ -537,7 +561,9 @@ own merge, and the gate says so: that is a merged run's to weigh,
 below, at each landing after that moves the package. The
 repository's own gate reads the pass as it reads any made early,
 so it stands only while main goes on moving nothing the gate judges
-by. A run that misses one of the four ends 1 and writes none, since
+by, the whole of `scripts/judged-by-main.txt` until that gate asks
+the shorter list. A run that misses one of the four ends 1 and
+writes none, since
 no one main is what the head passed against; for a path both moved,
 and for a whole gate begun on a main that had moved the package
 past the head where main has since put it back, the repository's
@@ -648,9 +674,12 @@ main has moved past goes back to its writer only where git can't
 join the two. The main is one of origin's main's first parents that
 doesn't hold the head; the run ends 96 at any other. It ends 96 too
 where the head holds a main past the one named, and where origin's
-main has moved a path its gate judges by since the main named, by
-main's own `scripts/judged-by-main.txt`, so whoever lays the run
-picks no older judge than main's. For a join alone, a head no branch
+main has moved a file that decides what a lane runs since the main
+named, by main's own `scripts/lanes-decided-by-main.txt`, so whoever
+lays the run picks no main whose gate runs less than main's. Where
+main moved another of its judges since, the run goes on and its
+result says `judge moved since:` and the main named. For a join
+alone, a head no branch
 holds any more is asked of origin by its id, and the result says it
 came so. Git joins the two in the run's clone, made from no
 template, with no `GIT_` variable of whoever started the run, no

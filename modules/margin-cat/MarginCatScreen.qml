@@ -171,9 +171,10 @@ PanelWindow {
     // The walk or move that step was taken of (Shown.borne).
     property var steppedOf: null
     // Its pose and the way it faces, set only as they change, so
-    // its cells are laid again a few times a walk rather than on
-    // every frame, which dropped five of a walk's frames on a
-    // builder.
+    // its drawing changes a few times a stride rather than on every
+    // frame, which dropped five of a walk's frames on a builder; and
+    // a drawing it has shown is shown again from the cells first laid
+    // for it (Changing), never laid again at each change.
     property string pose: ""
     // What that pose is drawn as: itself, or, for a stride of its walk,
     // the drawing a step on from it or its stand (Ways.frame's drawing).
@@ -2735,13 +2736,25 @@ PanelWindow {
             }
         }
 
-        Shades {
-            model: Pixels.toned(window.drawn)
+        Changing {
+            rows: window.drawn
         }
     }
 
+    // A drawing that changes, the cat's and each thing's that plays beside
+    // it, in the cat's shades and at its cells' size: the last dozen it
+    // showed kept laid, so a walk's drawings come round at no cost
+    // (PixelCells.qml; Joel's laptop, 2026-12-18: a walk took half the
+    // shell's own thread making its cells again at each drawing).
+    component Changing: PixelCells {
+        tones: Theme.tone
+        other: Theme.voice
+        cell: window.pixel
+    }
+
     // A drawing's runs of one shade, each a rectangle in the shade its
-    // letter names, for the cat and for what plays beside it.
+    // letter names, for a drawing that never changes: a square of the
+    // yarn's thread.
     component Shades: Repeater {
         Rectangle {
             required property var modelData
@@ -2889,8 +2902,8 @@ PanelWindow {
             width: window.size
             height: window.size
 
-            Shades {
-                model: Pixels.toned(companion.drawn)
+            Changing {
+                rows: companion.drawn
             }
         }
     }

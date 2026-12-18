@@ -468,6 +468,8 @@ pub enum Request {
     /// [`Response::Noted`]. A node takes it only from the end of its
     /// link with that machine, and refuses one past its bounds whole.
     EndedFrom(relayed_ended::Told),
+    /// The moves this node holds, said to a machine it made ([`crate::moves::asked`]).
+    MovesFor(crate::moves::asked::Asked),
     /// A secret's value the person released at the machine that
     /// made this one, with the one command he approved for it
     /// ([`Secret`]). A node takes it only from the end of its link

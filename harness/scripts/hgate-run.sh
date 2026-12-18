@@ -94,9 +94,12 @@
 # origin's main's first parents that doesn't hold the head, or the
 # run ends 96. It ends 96 too where the head holds a main past the
 # one named, whose gate would judge main's own landings as the
-# head's, and where origin's main has since moved a path its gate
-# judges by (its scripts/judged-by-main.txt, which it must keep), so
-# whoever lays a run picks no older judge than main's own. The head
+# head's, and where origin's main has since moved a file that decides
+# what a lane runs (its scripts/lanes-decided-by-main.txt, which it
+# must keep), so whoever lays a run picks no main whose gate runs
+# less than main's own; where it has moved another of its judges
+# (its scripts/judged-by-main.txt) the run goes on, and its result
+# says `judge moved since:` and the main named. The head
 # is asked of origin by its id where no branch the clone brought
 # holds it, as after a push that made its branch again, which the
 # result says: whoever names a head answers for it being a writer's.
@@ -535,36 +538,61 @@ if [[ -n $MAIN_SHA ]]; then
     ended 96
   }
   # The gate that judges a join is the main named's, so that main is
-  # held to judge as origin's main does: between the two main moved
-  # nothing its own list of what its gate judges by names, nor the
-  # list, each line asked of git as the gates ask it (judges_unmoved
-  # in gate-objects.sh). Whoever lays a run then picks no older judge.
+  # held to run the lanes origin's main does: between the two main
+  # moved nothing its own list of the files that decide what a lane
+  # runs names, nor the list, each line asked of git as the gates ask
+  # it (lanes_unmoved in gate-lists.sh). Whoever lays a run then
+  # picks no main whose gate runs less than main's. Another of main's
+  # judges may have moved since, one its list of what its gate judges
+  # by names and the first leaves off: what such a judge judges, a
+  # merged run judges again by the newer main's copy, so the join is
+  # judged by the main named's all the same, and the result says
+  # since which main a judge moved. A main that keeps no list of its
+  # judges, or whose judges couldn't be read, has none said of it.
   # A merged run's rules are origin's main's own.
   if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
-    list=$PACKAGE/scripts/judged-by-main.txt
-    named=()
-    if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then
+    # What origin's main moved since the main named of the paths its
+    # list `$1` names, and of the list, into `moved`, with `such` the
+    # first on one line. It ends 1 where main keeps no such list or
+    # one that names no path, and 2 where git couldn't say.
+    moved_of() {
+      local text line named=()
+      moved=()
+      such=
+      text=$(git cat-file blob "$main:$1" 2>> ../out/clone.log) || return 1
       while IFS= read -r line; do
         line=${line#"${line%%[![:space:]]*}"}
         line=${line%"${line##*[![:space:]]}"}
         [[ -z $line || $line == \#* ]] || named+=(":(top,glob)$line")
       done <<< "$text"
-    fi
-    [[ ${#named[@]} -gt 0 ]] || {
-      say "stopped: origin's main $main keeps no list of what its gate judges by, $list, or one that names no path, so nothing says the main named, $MAIN_SHA, judges as main does: the join is laid with origin's main itself"
-      ended 96
-    }
-    bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$list" "${named[@]}" \
-      > "$T/judges" 2>> ../out/clone.log || {
-      say "stopped: what origin's main $main moved of its judges since the main named, $MAIN_SHA, couldn't be read, out/clone.log may say why: the join is laid with origin's main itself"
-      ended 96
-    }
-    mapfile -d '' -t moved < "$T/judges"
-    if [[ ${#moved[@]} -gt 0 ]]; then
-      such=${moved[0]//[$'\n\t']/ }
+      [[ ${#named[@]} -gt 0 ]] || return 1
+      bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$1" "${named[@]}" \
+        > "$T/moved" 2>> ../out/clone.log || return 2
+      mapfile -d '' -t moved < "$T/moved"
+      such=${moved[0]-}
+      such=${such//[$'\n\t']/ }
       such=${such//[[:cntrl:]]/}
-      say "stopped: since the main named, $MAIN_SHA, origin's main $main moved ${#moved[@]} path(s) its gate judges by, such as ${such:0:160} ($list names them), so the main named judges as main no longer does: the join is laid again with origin's main"
+    }
+    list=$PACKAGE/scripts/lanes-decided-by-main.txt
+    moved_of "$list"
+    case $? in
+      0) ;;
+      1)
+        say "stopped: origin's main $main keeps no list of what decides a lane's run, $list, or one that names no path, so nothing says the main named, $MAIN_SHA, runs the lanes main does: the join is laid with origin's main itself"
+        ended 96
+        ;;
+      *)
+        say "stopped: what origin's main $main moved of what decides a lane's run since the main named, $MAIN_SHA, couldn't be read, out/clone.log may say why: the join is laid with origin's main itself"
+        ended 96
+        ;;
+    esac
+    if [[ ${#moved[@]} -gt 0 ]]; then
+      say "stopped: since the main named, $MAIN_SHA, origin's main $main moved ${#moved[@]} path(s) that decide what a lane runs, such as ${such:0:160} ($list names them), so the main named's gate runs what main's no longer does: the join is laid again with origin's main"
       ended 96
+    fi
+    judges=$PACKAGE/scripts/judged-by-main.txt
+    if moved_of "$judges" && [[ ${#moved[@]} -gt 0 ]]; then
+      say "note: judge moved since: $MAIN_SHA: origin's main $main moved ${#moved[@]} path(s) its gate judges by, such as ${such:0:160} ($judges names them), and none that decides what a lane runs ($list names those), so the join is judged by the main named's gate all the same"
     fi
   fi
   [[ -n $MERGED ]] || before=$MAIN_SHA

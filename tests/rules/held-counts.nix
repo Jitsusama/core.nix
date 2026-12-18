@@ -700,6 +700,17 @@
 # below a VM; and 19 for mends. Two changes wanted the one line at
 # once, and a third edit of it would have clashed with both. The figure
 # comes back down toward what main counts once those two have landed.
+# niri lets no program wake an idle seat and names what did
+# (programs-wake-no-idle-seat.patch, says-what-woke-a-seat.patch). Its
+# own tests hold the idle notifier's side as it builds, but their build
+# has no client half of the virtual keyboard's protocol, only a machine
+# has a keyboard with a name and a place under /sys, and only the tty
+# backend has a session to come back to. So that wtype's key wakes no
+# watcher and is named, that a real key wakes it and is named, and that
+# a console switch back wakes none show only on a running machine. VM
+# tests' lines are held 48 higher, at 52668: those cases in
+# tests/vm/screens and no more, so the room the rise before this left
+# for the two changes it names and for mends stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -716,7 +727,7 @@
   held = {
     duplicated-lines = 36500;
     suppressions = 715;
-    vm-test-lines = 52620;
+    vm-test-lines = 52668;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

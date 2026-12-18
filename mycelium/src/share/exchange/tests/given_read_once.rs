@@ -64,7 +64,7 @@ fn the_one() -> BTreeSet<String> {
 
 /// Skiff's end of its link with `tern`, a worker given the one
 /// quest to write, at rest under a table that is told by hand.
-fn rests_given(skiff: &Machine, tern: &Machine) -> Exchange {
+pub(super) fn rests_given(skiff: &Machine, tern: &Machine) -> Exchange {
     let given = skiff.places.give_to_write("tern", QUEST);
     given.expect("tern is given the one quest");
     let mut near = linked_to(skiff, tern).for_worker();

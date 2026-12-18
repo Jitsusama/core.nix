@@ -3621,17 +3621,27 @@ a sprout's is. The node answers
 `{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address", "end_asked"}]}}}`:
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
-one it was sprouted from, with the machine the book says it landed
-on, this one or a machine beside it. Those are lanes an
+one it was sprouted from. `held` is that hold, the id the lane's
+sprout was answered, which an `EndStarted` and a `CarryStarted` name
+the lane by wherever it stands. `machine` is the machine the lane
+stands on: the one the book says it landed on, this one or a machine
+beside it, or, where a carry moved the lane's session, the one the
+node hears that session on, as an `EndStarted` hears it (above). So
+where a carry moved the lane the two are no pair: `held` is a hold of
+the machine the lane landed on, which the line doesn't say, and the
+hold the lane stands in on `machine` is said nowhere in it.
+Those are lanes an
 `EndStarted` of that asker would end or ask ended, in the order of
 their machines and then of their holds, and not every one: a lane
 the cell sprouted from a hold its session stood in before, and one
 the node began again since, which `EndStarted` ends for it too,
 are not told here. `address` is
-that of the one session this node lists in the lane's hold on the
-lane's machine, not ended and bearing an address, read as the
-asker's own is; it is left out where none is listed so or more than
-one is, and where more than one session claims the hold, listed or
+that of the one session this node lists in the hold the lane stands
+in on `machine`, the hold it landed as or the one it is heard in
+where a carry moved it, not ended and bearing an address, read as
+the asker's own is; it is left out where none is listed so or more
+than one is, and where more than one session claims that hold or the
+one the lane landed as, listed or
 not, since an `EndStarted` of it is refused then. A reader given a
 lane with no address can't tell whose the lane is, so it ends
 nothing by it. `end_asked`: when this node asked the lane's machine
@@ -3639,7 +3649,10 @@ to end it, said while no answer to that has come. The lane may have
 ended since: it is told so until the answer comes, this node sees a
 session run in the lane's hold at ten looks a minute apart, ten
 minutes or more after it asked, or two days pass. Left out of a lane
-no end was asked of. A lane that ended is left out, by
+no end was asked of. Of a lane heard where a carry moved it, it is
+when the end was asked of the hold it is heard in; a lane not heard
+there is told by the machine it landed on, and keeps when that end
+was asked. A lane that ended is left out, by
 what this node keeps of an end: one that landed here, once how it
 ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
@@ -4167,6 +4180,39 @@ that hold's, `HERE can't prove the session listed in HOLD is that
 hold's own, so it asks no machine to let its trees go; ask from
 the session's own hold`. One on a connection holding a presence is
 refused, `an ask to settle a carry opens a connection of its own`.
+
+A connection may open with `{"Moves": {"hours"}}`, the hour's moves
+a worker machine's session asks for ([A Worker Machine Asks for the
+Hour's Moves](../carrying-a-quest.md#a-worker-machine-asks-for-the-hours-moves)),
+answered `{"Ok": {"Moves": {"by", "line"?, "moves", "left_out"?,
+"alone"?, "why"?}}}` or `{"Err": "why"}`, one line. `mycelium
+timings --moves` asks it where it names no folder with `--state` and
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked. It is a read
+of the realm, so the hold the asking process runs in is judged first,
+as for each read above, before anything is asked or read: a strict
+hold and a process in no hold are refused it in the lines those reads
+are refused by, with no machine asked. One that says `from` is
+refused, ``HERE's worker socket takes an ask of the hour's moves from
+a session, and this one says the machine it comes from, which only a
+link's end says; ask again leaving `from` out``; so is one whose
+`hours` are none from 1 to 336, and one that says any other word.
+The node asks the machine that made it, and answers what that
+machine said, with `by` as that machine's name, only where it holds
+no more than 256 moves, no line past 8,192 bytes and no control
+character; anything else it answered reaches no session, `MAKER,
+which made HERE, answered an ask of the moves it holds with
+something else, or with more than an answer holds, so none of it is
+printed; ask again`. A refusal of that machine's is passed on as it
+said it, but for one that says only that its node or the link to it
+is from before the ask: for that, and where no link reaches that
+machine, the link dropped, thirty seconds passed with no answer or
+the node reads no machine as the one that made it, the node answers
+the moves it holds itself, with `"alone": true` and `why`. The
+node's log says `HOLD asks MAKER, which made HERE, of the moves it
+holds over N hours`, and what came of it. It asks only as a session
+asks, and keeps nothing between asks. One on a connection holding a
+presence is refused, `the hour's moves are asked on a connection of
+their own`.
 
 A connection may open with `{"ShareOwn": {"quest"}}`, the share of a
 quest made on a worker machine that a session there asks of its own

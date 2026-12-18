@@ -26,7 +26,9 @@
 #           while the checks still build: those are stopped, since
 #           the head that mends it is judged whole again, and its
 #           writer hears in a minute what the checks took thirteen
-#           to say
+#           to say. The two share the run's cores, a quarter told
+#           to the checks and the rest to the gate, as said where
+#           they are counted, below
 #   needs   `merge-net needs`; each VM test it names to run whole is
 #           run whole, one after another
 #   merged  only where origin's main has moved harness/ since the
@@ -270,11 +272,35 @@ kept_run() {
   cp -r "$into/out" "$out/$log" 2> /dev/null
   return "$rc"
 }
+# The run's cores, shared between the two that run beside each other
+# in them. A door holds a run to the cores it asked, which nproc
+# says, and the kernel stalls every process of the run for the rest
+# of each tenth of a second in which they took more. The gate's
+# lanes and the checks' evaluations each sized themselves to the
+# whole: on 18 December 2026, in runs held to 32 cores, the lanes
+# kept about forty threads ready to run and sixteen evaluations
+# thirty more, each run was stalled in every tenth of a second read,
+# and a host that opens in 35 s took past the 90 s its test gives
+# it, so one host case failed gate after gate. So the checks are
+# told a quarter of the cores (CHANGED_CHECKS_CORES, of which
+# changed-checks evaluates a chunk for each two) and the gate the
+# rest (HARNESS_GATE_CORES, which its lanes are held to). A hold
+# nproc can't say, or one of fewer than four cores, whose quarter is
+# none, is shared by nobody: each is told nothing, as before.
+hold=$(nproc 2> /dev/null) || hold=
+checks_cores='' beside_checks=''
+if [[ $hold =~ ^[1-9][0-9]*$ ]] && ((hold >= 4)); then
+  checks_cores=$((hold / 4))
+  beside_checks=$((hold - checks_cores))
+fi
 # The gate, as its run `$1`, at what git makes of the main `$2` and
-# the head. Its end is the gate's own.
+# the head. Its end is the gate's own. It is told its share of the
+# run's cores while the checks run beside it, and nothing once they
+# have ended, when the cores are all its own.
 gate() {
   local rc
-  kept_run "$here/g$1" "gate$1" MAIN_SHA="$2"
+  kept_run "$here/g$1" "gate$1" MAIN_SHA="$2" \
+    ${beside_checks:+"HARNESS_GATE_CORES=$beside_checks"}
   rc=$?
   said "gate$1 rc=$rc at what git makes of main $2 and the head"
   return "$rc"
@@ -307,7 +333,8 @@ gates=1
 gate_main=$main
 gate 1 "$gate_main" &
 gating=$!
-step two nix-offload there --changed --here &
+step two env ${checks_cores:+"CHANGED_CHECKS_CORES=$checks_cores"} \
+  nix-offload there --changed --here &
 checking=$!
 wait "$gating"
 gated=$?
@@ -321,6 +348,7 @@ if [[ $gated != 0 && $gated != 96 ]] && kill -0 "$checking" 2> /dev/null; then
 fi
 wait "$checking"
 two=$?
+beside_checks=''
 # A gate that judged nothing of the head, since main moved a judge as
 # it began or the machine failed it, runs again on main as it now is.
 while [[ $gated == 96 && $gates -lt $GATES ]]; do

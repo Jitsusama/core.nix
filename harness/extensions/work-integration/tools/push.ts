@@ -23,6 +23,7 @@ import {
 	createPushRoad,
 } from "../../../lib/core/work/push-road.ts";
 import { createTrunkBringer } from "../../../lib/core/work/trunk-held.ts";
+import { reachedLate } from "../../../lib/core/work/unreached.ts";
 import {
 	gitRules,
 	SANDBOX_VARIABLE,
@@ -228,6 +229,9 @@ export async function publish(
 		outcome.trunkBrought !== undefined
 			? `at a second try: the first was stopped on this machine, so ${outcome.remote}'s ${outcome.trunkBrought}, whose tip this tree lacked, was fetched`
 			: undefined,
+		outcome.turnedAway !== undefined
+			? reachedLate(outcome.turnedAway)
+			: undefined,
 	].filter((note) => note !== undefined);
 	return say(
 		[
@@ -252,6 +256,9 @@ export async function publish(
 			...(outcome.byHome !== undefined ? { byHome: outcome.byHome } : {}),
 			...(outcome.trunkBrought !== undefined
 				? { trunkBrought: outcome.trunkBrought }
+				: {}),
+			...(outcome.turnedAway !== undefined
+				? { turnedAway: outcome.turnedAway }
 				: {}),
 			...(outcome.roadFailed !== undefined
 				? { roadFailed: outcome.roadFailed }

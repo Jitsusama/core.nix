@@ -17,6 +17,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use super::stood::{self, Asked};
 use super::{Missing, README_READ, opened};
 use crate::forage;
 
@@ -32,6 +33,8 @@ static REALMS: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
 pub(super) fn kept_in(store: &Path, realm: &str) {
     let mut realms = REALMS.lock().unwrap_or_else(PoisonError::into_inner);
     realms.insert(store.to_owned(), realm.to_owned());
+    drop(realms);
+    stood::forget(store);
 }
 
 /// The realm of the node that keeps `store`, or none where no node
@@ -173,10 +176,21 @@ pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<OnD
 /// own answer takes ([`marked_home`]), so one that names another
 /// realm than its node's keeps them too. What can't be read keeps
 /// them: an id that is no quest's, a quest or a store that isn't
-/// there, a README that is a link or won't open.
+/// there, a README that is a link or won't open. A README that
+/// stands as it stood when it was last read is read no more to say
+/// it ([`stood::asked`]).
 pub(crate) fn kept_home(store: &Path, quest: &str) -> bool {
-    let marked = || marked_home(store, opened(store, quest)?.1);
-    !forage::is_quest_id(quest) || marked().unwrap_or(true)
+    home_asked(store, quest).home()
+}
+
+/// As [`kept_home`], saying too whether the quest's README was read
+/// for it: for a reader that counts what it reads.
+pub(crate) fn home_asked(store: &Path, quest: &str) -> Asked {
+    let unread = Asked::Unread(true);
+    if !forage::is_quest_id(quest) {
+        return unread;
+    }
+    stood::asked(store, quest).ok().flatten().unwrap_or(unread)
 }
 
 /// Whether a quest's README, of which `readme` is the beginning, marks

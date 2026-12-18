@@ -101,6 +101,7 @@ mod made_once;
 mod made_said;
 use made_said::unlinked;
 mod marks;
+mod message_kind;
 mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
@@ -6950,6 +6951,14 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
         }
     }
 
+    // A session's get of a few messages builds no record of the rest.
+    fn records_of(&self, kind: &str, keys: &[&str]) -> Option<BTreeMap<String, daemon::Record>> {
+        if kind == "message" {
+            return Some(self.messages_got(keys));
+        }
+        daemon::Holds::read_records(self, kind)
+    }
+
     // A page reads the latest murmurs and landings first, most only those.
     fn newest_first(&self, kind: &str) -> bool {
         kind == murmur::KIND || kind == "landing"
@@ -12283,19 +12292,6 @@ impl<S: Store> Shared<S> {
         receptor::records(&held, &self.machine, |of| self.sensing.counted_of(of, now))
     }
 
-    /// Each of the latest messages of every group as a record: the one
-    /// first made of it while the node holds that very message, which
-    /// never changes, so one heard is written as JSON once however
-    /// often the kind is built. The messages are the node's own,
-    /// shared and not copied, and no record is made under its lock.
-    fn message_records(&self) -> BTreeMap<String, daemon::Record> {
-        let latest = self.lock().state.latest_by_group(MESSAGES_EACH);
-        let latest = latest
-            .into_iter()
-            .map(|message| (message.id.clone(), message));
-        self.messages_made.records(latest, message_record)
-    }
-
     /// Each event the realm's sessions say, keyed by its session and its
     /// time, with the session's address as its cell.
     /// The forage of each of this machine's cells that works on a quest,
@@ -13604,7 +13600,7 @@ impl<S: Store> Shared<S> {
     /// no link rests by it. Read one after another, as
     /// [`Self::business`] reads its own.
     fn rests(&self) -> crate::wire::Rests {
-        self.rests_at(jiff::Timestamp::now())
+        rests::looked(self.rests_at(jiff::Timestamp::now()), self.shares.as_ref())
     }
 
     /// The machines the carries this node asks of other nodes, and
@@ -22711,7 +22707,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of) if joins::back::is_one(&of) => shared.joined_or_used(of).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(of) if asked_carry::is_one(&of) => shared.carry_said(of).await.into(),
-        Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
+        Ok(of) if elsewhere::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
@@ -24476,6 +24472,8 @@ mod tests {
     mod vouched;
     // And a take whose word names its machines, every machine, or none.
     mod worded;
+    // And a message got by its key, of those asked for alone.
+    mod message_got;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
     // And that its node sends a scratch's parts there.
@@ -67552,9 +67550,9 @@ esac
         );
     }
 
-    /// Waits, no longer than ten seconds, until `done`.
+    /// Waits, no longer than [`PATIENCE`], until `done`.
     async fn eventually(what: &str, done: impl Fn() -> bool) {
-        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        let waited = tokio::time::timeout(PATIENCE, async {
             while !done() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }

@@ -248,6 +248,21 @@ QtObject {
         expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",
             [long.steps.map(frames), long.steps.map(shape)],
             [[24, 8, 8, 36], ["B", "Wag", "B", "B"]]);
+        // She strolls: 544 pixels in 27 seconds, a sixth of the pace he's told is hers.
+        const strolls = { tick: Trots.TICK, out: 544, pace: Trots.STEP, sits: 27000 / Trots.TICK };
+        const stood = Mail.script(packed(1, false).packs.done, Ledge.pace);
+        const gait = Object.assign(Rounds.gaited(false, stood), Rounds.stands(false),
+            { starts: true, stops: true, slowdown: 1, turned: false });
+        let tried = 0;
+        const held = Follows.paces(760, strolls, (out, back) => {
+            tried += 1;
+            return Trots.way(760, Mail.OVER, Object.assign({ hurries: { out, back,
+                pace: strolls.pace } }, gait));
+        });
+        expect("a long walk of hers costs his set-off a few dozen ways tried, not one search "
+            + "for every four frames he holds back: it held the thread that hears Joel's "
+            + "keys nine seconds; and he holds back as long as he did",
+            [tried <= 48, Math.round(held.wait)], [true, 1404]);
         const turned = ran(packed(-1, false), 544, 4533);
         expect("turned from her seat to be, he turns about first, drawn past her top's end",
             [Ledge.beats(turned), turned.steps.slice(0, 3).every(step =>

@@ -108,7 +108,8 @@ describe("pi-carry's word to a session of its arrival", () => {
 	it("starts a turn of its own where no run is under way", async () => {
 		const { sent, handed } = await arriving([PI_CARRY], { idle: true });
 
-		expect(sent, "as a turn").toEqual([undefined]);
+		// pi reads followUp only into a run, and begins a turn with words that meet none.
+		expect(sent, "as a turn").toEqual([{ deliverAs: "followUp" }]);
 		expect(handed, "with no turn").toEqual([]);
 	});
 

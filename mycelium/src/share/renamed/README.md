@@ -11,7 +11,8 @@ What `../renamed.rs` keeps in files of their own:
   made.
 - `mentions.rs`: what a hypha's own record says of its id,
   rewritten under the hypha's lock on the machine the rename was
-  asked on and no other.
+  asked on and no other, but for the files a machine keeps under
+  its own name, which are left as that machine wrote them.
 - `named.rs`: the hyphae this account's configuration names by
   their ids, as its built configuration lists them, and which of
   them it names by the older id alone.

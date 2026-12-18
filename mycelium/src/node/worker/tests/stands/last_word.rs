@@ -55,7 +55,7 @@ fn maker(dir: &Path) -> Shared<Memory> {
 
 /// One end of a link over `pipe`, the other end a worker machine
 /// where `worker` says so.
-fn piped(pipe: tokio::io::DuplexStream, worker: bool) -> Connection {
+pub(super) fn piped(pipe: tokio::io::DuplexStream, worker: bool) -> Connection {
     let (reading, writing) = tokio::io::split(pipe);
     Connection {
         reading: Box::new(reading),

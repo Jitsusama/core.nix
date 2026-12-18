@@ -112,9 +112,10 @@ fn files(paths: &Paths) -> (PathBuf, PathBuf) {
 /// The one case that fails if anything of a rehearsal reaches what the
 /// person reads: served beside the same session asking nothing, a
 /// rehearsal's ask adds one record of its own kind, bearing the word,
-/// and moves nothing but its session's own drawer, which says what
-/// it asks as any want not his is said: its row stands as one asking
-/// nothing does, letter for letter. No
+/// and moves nothing else: its row and its drawer stand as those of
+/// one asking nothing do, letter for letter, where its drawer said
+/// what it asked under the words that say what a session needs him
+/// for. No
 /// record of kind `want` is served, so For You lists none and the
 /// bell rings for none; no row or count of his reads otherwise; and
 /// the file that keeps his asks holds none. The same ask with no word
@@ -159,8 +160,8 @@ fn a_rehearsals_ask_reaches_no_list_count_or_ring_of_the_persons() {
         .collect();
     assert_eq!(
         moved,
-        ["drawer:agents:SKIFF", REHEARSED],
-        "a rehearsal's ask moved more than its own record and its session's own drawer"
+        [REHEARSED],
+        "a rehearsal's ask moved more than its own record"
     );
     assert_eq!(
         kept,
@@ -193,6 +194,35 @@ fn a_rehearsals_ask_reaches_no_list_count_or_ring_of_the_persons() {
         "as (whether the whole says anything waits on him: a rehearsal asking, he asked)"
     );
     let _ = fs::remove_dir_all(&folder);
+}
+
+/// Home and Cells count, sort and head a rehearsal as the same
+/// session asking nothing: every record of each place is the same,
+/// letter for letter, where the same ask with no word said moves the
+/// place, so the case would see a count of his that read one.
+#[test]
+fn the_myceliums_places_read_a_rehearsal_as_a_session_asking_nothing() {
+    let (folder, paths) = scratch("places");
+    let (other, others) = scratch("places-his");
+    let made = |paths: &Paths, row: Value, place: &str| {
+        crate::contract::made_at(&hearing(paths, &[row]), place, &[], NOON)
+    };
+    for place in [crate::mycelium::PLACE, crate::cells_place::PLACE] {
+        let quiet = made(&paths, skiff(false, false, true), place);
+        assert_ne!(quiet.len(), 0, "nothing is made of {place}");
+        assert_eq!(
+            made(&paths, rehearsing(), place),
+            quiet,
+            "a rehearsal's ask moved {place}"
+        );
+        assert_ne!(
+            made(&others, skiff(true, false, false), place),
+            made(&others, skiff(false, false, false), place),
+            "the same ask of his moved nothing of {place}, so this case holds nothing"
+        );
+    }
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&other);
 }
 
 /// Where only one of the two words says it, the ask is his whole: a

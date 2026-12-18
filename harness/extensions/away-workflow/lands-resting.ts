@@ -19,6 +19,12 @@
  * and so does any line that is no arrival's: a person's, a peer's, a
  * job's result.
  *
+ * An ask a line of its person's was written to, with no reply since,
+ * is no ask to rest on: they answered it, the run their line began
+ * was cut, and only a reply settles it. The arrival line begins that
+ * run. Held, it left the ask reading as answered with nothing said
+ * back, once the mark stood through a start and crossed a carry.
+ *
  * One line a program wrote is held the same way: the job workflow's
  * notice of what ended with the session, where it names a job that
  * died or an approval a call stood waiting on. It was said as a
@@ -159,11 +165,22 @@ function sessionOf(ctx: ExtensionContext): string | undefined {
 /** What the landing reads of the session's kept wants. */
 type Kept = Pick<KeptWants, "standing" | "asksOn" | "another" | "says">;
 
-/** The ask to the person that stands unanswered, a question before a block. */
+/**
+ * The ask to the person that stands unanswered, a question before a
+ * block. One a line of theirs was written to is none: only a reply
+ * settles it, so its session is not held from making one.
+ */
 function standingAsk(wanting: Kept): KeptWant | undefined {
 	const question = wanting.standing("question");
-	if (question !== undefined && question.answered !== true) return question;
-	return wanting.standing("blocked");
+	if (
+		question !== undefined &&
+		question.answered !== true &&
+		question.writtenTo === undefined
+	) {
+		return question;
+	}
+	const blocked = wanting.standing("blocked");
+	return blocked?.writtenTo === undefined ? blocked : undefined;
 }
 
 /** The ask `stood` as the reply `text` ends on it again, or nothing where it doesn't. */

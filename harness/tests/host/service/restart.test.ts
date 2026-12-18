@@ -1736,7 +1736,7 @@ describe("followWhatStarts", () => {
 		// new file. A definition is what its files resolve to, as a switch
 		// relinks a unit to a new store path, so the file systemd no longer
 		// reads is what the path resolved to before: the path itself.
-		expect(String(report.mock.calls.at(-1)?.[0]), "which file moved").toBe(
+		expect(String(report.mock.calls.at(-3)?.[0]), "which file moved").toBe(
 			`Restarting once every conversation settled, as systemd has a new ${unit}: it now reads ${await realpath(next)}; it no longer reads ${was}`,
 		);
 	});
@@ -1896,7 +1896,7 @@ describe("followWhatStarts", () => {
 		expect(exits).toHaveBeenCalledOnce();
 		expect(serving.restartComing).toHaveBeenCalledExactlyOnceWith(true);
 		expect(calls, "no systemctl on a Mac").toEqual([]);
-		expect(String(report.mock.calls.at(-1)?.[0])).toContain(
+		expect(String(report.mock.calls.at(-2)?.[0])).toContain(
 			"the install's two changes the host's own code",
 		);
 		expect(

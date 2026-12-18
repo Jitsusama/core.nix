@@ -463,6 +463,54 @@ fn a_rename_asked_moves_the_record_scratch_and_ledger_and_rewrites_what_the_file
 }
 
 #[test]
+fn a_file_a_machine_keeps_under_its_own_name_is_left_as_that_machine_wrote_it() {
+    let dir = tempfile::tempdir().expect("a machine");
+    let places = places(dir.path());
+    kept(&places);
+    let said = format!("of {WAS}\n");
+    // A day's journal, a machine's changes and its sessions: each
+    // is written by the one machine it names, this one among them.
+    // The last is one under an ending no machine's name takes.
+    let own = [
+        "attachments/journey/2026-12-18-from-tern.md",
+        "attachments/journey/2026-12-18-from-kestrel.md",
+        "attachments/changes-from-tern.json",
+        "attachments/sessions-from-osprey.json",
+        "attachments/sessions-from-osprey.json~",
+    ];
+    // Named nearly so, and no machine's own: nothing stands before
+    // the word in one, and no machine's name after it in the other.
+    let others = ["attachments/-from-tern.md", "attachments/day-from-.md"];
+    for path in own.iter().chain(&others) {
+        put(&places.quests, &format!("{WAS}/{path}"), &said);
+    }
+
+    let renamed = asked_of(&places, None, Ok(Node::default()));
+
+    assert_eq!(
+        (renamed.mentions, renamed.files),
+        (5, 4),
+        "wanted the README, the note and the two files named nearly so counted, and no \
+         file a machine keeps under its own name"
+    );
+    let read = |path: &str| fs::read_to_string(places.quests.join(QUEST).join(path)).ok();
+    for path in own {
+        assert_eq!(
+            read(path),
+            Some(said.clone()),
+            "wanted {path} left as its machine wrote it, since that machine alone writes it"
+        );
+    }
+    for path in others {
+        assert_eq!(
+            read(path),
+            Some(format!("of {QUEST}\n")),
+            "wanted {path} rewritten, which no machine keeps under its own name"
+        );
+    }
+}
+
+#[test]
 fn a_rename_is_refused_with_nothing_moved_where_the_hypha_is_not_this_machines_to_rename() {
     let dir = tempfile::tempdir().expect("a machine");
     let places = places(dir.path());

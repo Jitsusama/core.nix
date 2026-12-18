@@ -184,7 +184,9 @@ export interface SessionOptions {
 	/**
 	 * Carry the user's own Chrome cookies into this session, so
 	 * internal apps that expect a signed-in browser are drivable.
-	 * Off by default: a session is a clean user unless asked.
+	 * Off by default: a session is a clean user unless asked. None is
+	 * carried for a page this machine itself serves, which opens
+	 * signed out (`../cookies/this-machine.ts`).
 	 */
 	readonly cookies?: boolean;
 	/**

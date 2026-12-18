@@ -433,6 +433,55 @@ in
       touch $out
     '';
 
+  # The journal names the rows For You's head counts, whole once a shell
+  # and then at each change of them, by what each row is and where it came
+  # from and never by its words, as modules/quickshell/tests/rows-counted.qml
+  # holds launcher/RowsCounted.js to it in Qt's own engine.
+  the-journal-names-the-rows-for-you-counts =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-journal-names-the-rows-for-you-counts" { } ''
+      cp ${../tests/rows-counted.qml} rows-counted.qml
+      cp ${../launcher/RowsCounted.js} RowsCounted.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rows-counted.qml
+      touch $out
+    '';
+
+  # Now hands the journal the rows its head's counts read, as they move: a
+  # to-do come is named whole under the figure that counts it and said let
+  # go once it is gone, and no line of the shell's says the to-do's title,
+  # with the agents' waiting list stood in
+  # (modules/quickshell/tests/now-head-rows.qml). Every case of the lines'
+  # words is the-journal-names-the-rows-for-you-counts'.
+  now-tells-the-journal-the-rows-it-counts = nowShown {
+    name = "now-tells-the-journal-the-rows-it-counts";
+    test = ../tests/now-head-rows.qml;
+    after = ''
+      head="Now: For You's head counts"
+      rest="0 to look at, 0 to try"
+      unheard="its rows with the to-dos and the looks not yet heard"
+      for wanted in \
+        "$head 1 to do, $rest, $unheard: to do =to-do:QEST-1:t3" \
+        "$head 0 to do, $rest, moved by these rows: to do 1>0 -to-do:QEST-1:t3"; do
+        if ! grep -a -F -- "$wanted" said.log; then
+          echo "the journal didn't say: $wanted"
+          echo "what it said of the head:"
+          grep -a -F -- "$head" said.log || true
+          exit 1
+        fi
+      done
+      if grep -a -F 'Call the bank' said.log; then
+        echo "the shell's log said the title of a to-do its head counts"
+        exit 1
+      fi
+    '';
+  };
+
   # Explain It asks the realm's node only what one session is, by its address
   # alone, and tells the quick model only what Joel knows the work by, as
   # modules/quickshell/tests/explain-it.qml holds launcher/Explaining.js to it

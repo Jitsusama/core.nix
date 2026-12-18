@@ -1,8 +1,8 @@
 //! How a whole survey that walked long spaces the next, and when a pass
 //! it held off could first go.
 
-use super::Guard;
 use super::passes::pressed;
+use super::{Guard, Watched};
 use crate::band::Thresholds;
 use crate::clock::Tick;
 use crate::decide::Decision;
@@ -83,13 +83,42 @@ pub(super) fn in_a_row(rested: f64, held: Option<Spaced>, now: f64, longest: f64
     now - could_go <= longest
 }
 
+impl Watched {
+    /// Whether its young generations are judged in a worse band than
+    /// this guard's last whole survey offered them by, so no pass has
+    /// been offered what the disk now lets go. A forecast's pass is
+    /// offered none of them where no rate has held, and its survey
+    /// spaces the next up to three hours off: a disk written at
+    /// 100 MB/s would pass its filling line and reach its next band
+    /// with every one of them kept. So the pass due on such a disk
+    /// waits out neither that spacing nor a rest, once: the survey
+    /// it walks offers them by the band they are judged in now.
+    pub(super) fn young_unoffered(&self) -> bool {
+        self.offered.is_some_and(|offered| offered < self.judged)
+    }
+}
+
 impl Guard {
+    /// Notes, as a whole survey gathers a profile's generations, the band
+    /// the young among them are judged in on the store's disk, which is
+    /// the band it offers them by. A guard with no profile of its own
+    /// notes it too: its pass asks the machine's guard for the store's
+    /// share, whose generations go by the same disk.
+    pub(super) fn offers_young(&mut self) {
+        let device = self.lies(&self.config.nix.store).ok();
+        if let Some(watched) = device.and_then(|device| self.watched.get_mut(&device)) {
+            watched.offered = Some(watched.judged);
+        }
+    }
+
     /// Puts off, at `now`, every pass `due` that walks every source while
     /// the last whole survey's spacing lasts, unless a disk is worse than
     /// filling, or forecast to be within a pass, whose pass walks for them
     /// all: a forecast's pass starts early so it's done before the band
     /// arrives, which a wait would undo. Nor does any wait while one due
-    /// holds spent builds no pass has judged. Each is due again at the next
+    /// holds spent builds no pass has judged, or reaches for a disk whose
+    /// young generations no survey has offered by the band they are judged
+    /// in now (`Watched::young_unoffered`). Each is due again at the next
     /// step. The spacing is kept across restarts, as a switch restarts the
     /// guard, and a wall clock set back ends it.
     pub(super) fn space_surveys(&self, now: f64, due: &mut Vec<(u64, Decision, Thresholds)>) {
@@ -110,9 +139,10 @@ impl Guard {
             return;
         }
         let pressing = due.iter().any(|&(device, decision, _)| {
-            self.watched
-                .get(&device)
-                .is_some_and(|watched| pressed(decision, watched.band))
+            self.watched.get(&device).is_some_and(|watched| {
+                pressed(decision, watched.band)
+                    || (matches!(decision, Decision::Reach(_)) && watched.young_unoffered())
+            })
         });
         if !pressing {
             due.retain(|&(_, decision, _)| decision == Decision::Collect);
@@ -123,6 +153,53 @@ impl Guard {
 #[cfg(test)]
 mod tests {
     use super::{Spaced, in_a_row, spacing_ended, survey_spacing};
+    use crate::band::{Band, Thresholds};
+    use crate::daemon::tests::{watched_at, watching};
+    use crate::decide::Decision;
+
+    // A forecast's pass is offered no young generation where no rate
+    // has held, and the survey it walked spaces the next: five minutes
+    // of walk, an hour. A disk written at 100 MB/s passed its filling
+    // line 55 seconds after that pass ended, and would have kept every
+    // one of them until it was forecast nearly full.
+    #[test]
+    fn a_reach_for_young_generations_no_survey_offered_waits_out_no_spacing() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = watching(home.path());
+        guard.memory.surveyed = Some((1000.0, 300.0));
+        let thresholds = Thresholds {
+            filling: 30,
+            nearly_full: 16,
+            critically_full: 4,
+            target: 40,
+            margin: 1,
+        };
+        let filling = Decision::Reach(Band::Filling);
+        let cases = [
+            (Some(Band::Healthy), filling, true, "offered while healthy"),
+            (Some(Band::Filling), filling, false, "offered as filling's"),
+            (
+                None,
+                filling,
+                false,
+                "that this guard has offered by no survey",
+            ),
+            (Some(Band::Healthy), Decision::Upkeep, false, "and upkeep"),
+        ];
+        for (offered, decision, goes, said) in cases {
+            let mut disk = watched_at("/", Band::Filling, None);
+            disk.offered = offered;
+            guard.watched.insert(1, disk);
+            let mut due = vec![(1, decision, thresholds)];
+            guard.space_surveys(1055.0, &mut due);
+            assert_eq!(
+                !due.is_empty(),
+                goes,
+                "a pass 55 s after a survey that walked 300 s, on a disk judged filling, its \
+                 young generations {said}"
+            );
+        }
+    }
 
     #[test]
     fn a_survey_shorter_than_five_seconds_spaces_nothing() {

@@ -8,12 +8,14 @@ render deadline by turns. `home.nix` gives the account its config:
 stand-ins in `tests/`. xwayland-satellite's package and script sit beside
 it, the program niri starts for X11 programs.
 
-Each `.patch` but four is one change to niri, said in its own header, and
+Each `.patch` but five is one change to niri, said in its own header, and
 `nixos.nix` lists them in the order they apply, with a paragraph for each
-saying why it's there. The four, `untitled-instance.patch`,
+saying why it's there. Four, `untitled-instance.patch`,
 `newer-backend.patch`, `flush-when-full.patch` and
 `drain-buffered-events.patch`, change xwayland-satellite, and
-`xwayland-satellite.nix` applies them. Many entries
+`xwayland-satellite.nix` applies them. The fifth,
+`smithay-keeps-awake.patch`, changes smithay, the crate niri is built on,
+and `nixos.nix` applies it to the copy niri's build makes. Many entries
 because each patch keeps its own file beside the list that applies it: a
 patch is read, rebased and dropped on its own, and the lists name every
 one, so a folder of them would only add a level each is found through.
