@@ -15,8 +15,9 @@ pub(super) struct SaidRefused {
     /// How many arrivals weighed before their carries it has said
     /// it refused ([`super::End::weigh`]).
     pub(super) weigh: u8,
-    /// The reasons it has said it refused an ask how sessions
-    /// stand or what they use, each a bit ([`super::End::stands`]).
+    /// The reasons it has said it refused an ask, each a bit: how
+    /// sessions stand, what they use ([`super::End::stands`]), and
+    /// to join a window back.
     pub(super) stands: u8,
     /// The reasons it has said it refused a secret's value, each a
     /// bit ([`super::End::secret`]).

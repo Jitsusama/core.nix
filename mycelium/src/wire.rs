@@ -153,6 +153,8 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+pub mod join_back;
+pub use join_back::JoinBack;
 pub mod uses;
 pub use uses::UsesOn;
 mod watch;
@@ -223,6 +225,9 @@ pub enum Request {
     /// What each session named uses on the machine named, asked of
     /// it as [`Request::StandsOn`] is, at a node's own socket alone.
     UsesOn(UsesOn),
+    /// Have a window that waits here joined back to a session on
+    /// another machine ([`JoinBack`]), at a node's own socket alone.
+    JoinBack(JoinBack),
     /// The sessions of the machine named, as its own node says them
     /// to another machine's, asked of it by this node over the link
     /// that reaches it now, once ([`SessionsOn`]). A node takes it

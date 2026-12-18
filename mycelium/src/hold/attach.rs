@@ -62,6 +62,48 @@ pub fn viewer_here(own: bool) -> Option<OsString> {
 pub async fn join_here(socket: &Path, named: Option<&OsStr>) -> io::Result<()> {
     let viewers = said_to(socket, viewer::named(named)?);
     let window = window_of(|name| std::env::var(name).ok());
+    let joined = |sizes| {
+        let size = size_here().unwrap_or(SIZE_UNSAID);
+        let opening = Opening {
+            viewers,
+            size,
+            window,
+        };
+        join_as(
+            socket,
+            opening,
+            tokio::io::stdin(),
+            tokio::io::stdout(),
+            sizes,
+        )
+    };
+    at_this_terminal(joined).await
+}
+
+/// Joins a holder elsewhere through `stream` from this terminal until
+/// the holder lets go, as [`join_here`] joins one here: the terminal
+/// raw, its size said first and again as it changes, and the window
+/// it runs in ([`join_through`]). It says no viewer's names, which
+/// name files of this machine.
+///
+/// # Errors
+///
+/// As [`join_here`] fails once its viewer's list is read.
+pub async fn join_through_here(stream: UnixStream) -> io::Result<()> {
+    let window = window_of(|name| std::env::var(name).ok());
+    let joined = |sizes| {
+        let size = size_here().unwrap_or(SIZE_UNSAID);
+        let (input, output) = (tokio::io::stdin(), tokio::io::stdout());
+        join_through(stream.into_split(), size, window, input, output, sizes)
+    };
+    at_this_terminal(joined).await
+}
+
+/// Runs `joined`, a join given the sizes this terminal comes to have,
+/// with the terminal raw from before it starts until it ends.
+async fn at_this_terminal<Joined: Future<Output = io::Result<()>>>(
+    joined: impl FnOnce(mpsc::UnboundedReceiver<Size>) -> Joined,
+) -> io::Result<()> {
     let _raw = Raw::enter()?;
     let (tell, sizes) = mpsc::unbounded_channel();
     let mut changes = signal(SignalKind::window_change())?;
@@ -74,13 +116,8 @@ pub async fn join_here(socket: &Path, named: Option<&OsStr>) -> io::Result<()> {
             }
         }
     };
-    let opening = Opening {
-        viewers,
-        size: size_here().unwrap_or(SIZE_UNSAID),
-        window,
-    };
     tokio::select! {
-        joined = join_as(socket, opening, tokio::io::stdin(), tokio::io::stdout(), sizes) => joined,
+        joined = joined(sizes) => joined,
         () = watching => Ok(()),
     }
 }
