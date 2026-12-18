@@ -31,7 +31,7 @@ fn written(dir: &Path, said: &str) {
 fn followed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
     Filed {
         listed: Vec::new(),
-        file: Some(dir.join("vias")),
+        file: vec![dir.join("vias")],
         ssh_file: None,
         every: AN_HOUR,
     }
