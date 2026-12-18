@@ -30,6 +30,14 @@
  * scratch and didn't finish: what is left of that entry goes on the
  * parts.
  *
+ * What it doesn't close: a file renamed onto a part's name, inside
+ * the folder held, between the last look at the part and its
+ * removal goes in the part's place; it is a file of the scratch's
+ * own parts folder and no other's. Where a system names no open
+ * file, as a Mac does, the folder is held by its name and looked at
+ * again before a part goes, and a link put there after that look
+ * isn't seen.
+ *
  * What it doesn't do: let go of the entries that stay for another
  * reason once the parts are gone, as one a process held open at the
  * asking. Nothing here holds them against a copy then, so they stay
@@ -46,10 +54,9 @@ import type { Handover } from "./handover.ts";
 import { heldFolder, NOT_HELD } from "./held-folder.ts";
 import { messageOf } from "./message.ts";
 import { BULK } from "./scratch-goes.ts";
-import { sameFile } from "./scratch-held.ts";
 import { type Counted, countedIn, sameCount } from "./scratch-part-counted.ts";
 import { partsFolderOf } from "./scratch-parts.ts";
-import type { OwnPart } from "./settle-scratch-parts.ts";
+import { type OwnPart, standsAsRead } from "./settle-scratch-parts.ts";
 
 /** Why the first asking on a machine takes none. */
 const FIRST =
@@ -145,10 +152,14 @@ function shedOne(spent: Spent, own: OwnPart): PartLine["did"] {
 	try {
 		const at = join(folder.at, file);
 		const stands = lstatSync(at);
-		if (!stands.isFile() || !sameFile(own.stood, stands)) {
+		if (!stands.isFile() || !standsAsRead(own.stood, stands)) {
 			return stays(
 				"It is no longer the file that was summed, so what it holds now isn't known.",
 			);
+		}
+		// Held by its name alone, the folder may have come to lead elsewhere.
+		if (folder.byName && folder.lies() !== dir) {
+			return stays(`${dir} ${NOT_HELD}.`);
 		}
 		const rests = { on, counted: own.counted };
 		if (!said({ path, did: "going", bytes, rests })) {

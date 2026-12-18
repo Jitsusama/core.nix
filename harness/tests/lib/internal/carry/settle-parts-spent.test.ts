@@ -289,6 +289,21 @@ describe("one part, at the moment it would go", () => {
 		expect(disk.readdirSync(into)).toHaveLength(2);
 	});
 
+	it("stays where something of it changed since it was summed, though its bytes and their time are as they were", async () => {
+		const { asking, into } = await spent();
+		const [own] = asking.own;
+		if (own === undefined) throw new Error("no part");
+		// As a writing in place that set its time back leaves it.
+		const stood = Object.assign(Object.create(own.stood), {
+			ctimeMs: own.stood.ctimeMs - 1,
+		});
+
+		expect(shedSpent({ ...asking, own: [{ ...own, stood }] })).toEqual([
+			"stays",
+		]);
+		expect(disk.readdirSync(into), "both parts still").toHaveLength(2);
+	});
+
 	it("stays where a link stands at its name", async () => {
 		const { asking, into } = await spent();
 		disk.renameSync(join(into, partOf(1)), join(into, "aside"));
