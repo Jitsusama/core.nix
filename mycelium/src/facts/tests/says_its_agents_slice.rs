@@ -164,9 +164,25 @@ fn a_machine_that_keeps_no_agents_slice_or_counts_half_of_it_says_nothing_of_it(
 fn an_agents_slice_heard_is_said_again_and_one_in_no_shape_known_is_noted_as_none_said() {
     let key = "agents_slice";
     let whole = json!({"at": "2026-12-18T04:30:00Z", "cpu_usec": 7, "memory_bytes": 9});
+    kept_as_it_was_said(key, &whole);
+    let unknown = [
+        json!(7).to_string(),
+        json!(["2026-12-18T04:30:00Z", 7, 9]).to_string(),
+        json!({"cpu_usec": 7, "memory_bytes": 9}).to_string(),
+        json!({"at": "2026-12-18T04:30:00Z", "cpu_usec": "many", "memory_bytes": 9}).to_string(),
+        json!({"at": "2026-12-18T04:30:00Z", "cpu_usec": 7, "memory_bytes": -9}).to_string(),
+        "1e999".to_owned(),
+    ];
+    read_as_none_said(key, &unknown);
+}
+
+/// Holds `whole`, a word under `key` in the shape known here, to
+/// being kept as it was said, and it and null to being noted under
+/// no key.
+pub(super) fn kept_as_it_was_said(key: &str, whole: &Value) {
     assert_eq!(
         heard_from_text(key, &whole.to_string()),
-        whole,
+        *whole,
         "a word in the shape known here is kept as it was said"
     );
     for known in [whole.to_string(), "null".to_owned()] {
@@ -176,21 +192,20 @@ fn an_agents_slice_heard_is_said_again_and_one_in_no_shape_known_is_noted_as_non
             "{known} is read whole, and was noted: {read:?}"
         );
     }
-    for unknown in [
-        json!(7).to_string(),
-        json!(["2026-12-18T04:30:00Z", 7, 9]).to_string(),
-        json!({"cpu_usec": 7, "memory_bytes": 9}).to_string(),
-        json!({"at": "2026-12-18T04:30:00Z", "cpu_usec": "many", "memory_bytes": 9}).to_string(),
-        json!({"at": "2026-12-18T04:30:00Z", "cpu_usec": 7, "memory_bytes": -9}).to_string(),
-        "1e999".to_owned(),
-    ] {
+}
+
+/// Holds each of `words`, a word under `key` in no shape known
+/// here or past reading, to being read as none said, costing the
+/// record nothing else, and to being noted under `key` alone.
+pub(super) fn read_as_none_said(key: &str, words: &[String]) {
+    for unknown in words {
         assert_eq!(
-            heard_from_text(key, &unknown),
+            heard_from_text(key, unknown),
             Value::Null,
             "{unknown} is no word known here, and the machine is read all the same"
         );
         assert_eq!(
-            noted(key, &unknown),
+            noted(key, unknown),
             [key],
             "{unknown} is noted as none said"
         );

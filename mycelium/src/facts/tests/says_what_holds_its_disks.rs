@@ -6,8 +6,7 @@
 use serde_json::{Value, json};
 
 use super::super::{Sources, measure};
-use super::notes_what_it_reads_as_none::noted;
-use super::says_what_it_was_built_from::heard_from_text;
+use super::says_its_agents_slice::{kept_as_it_was_said, read_as_none_said};
 
 /// What a machine whose disk guard keeps `kept`, the text of its
 /// counts, says holds its disks; null where it says nothing.
@@ -165,23 +164,12 @@ fn what_holds_a_disk_heard_is_said_again_and_one_in_no_shape_known_is_noted_as_n
     let key = "disk_uses";
     let at = "2026-12-16T05:46:40Z";
     let whole = json!({"at": at, "whole": false, "parts": [part("trees", 42), part("rest", 15)]});
-    assert_eq!(
-        heard_from_text(key, &whole.to_string()),
-        whole,
-        "a word in the shape known here is kept as it was said"
-    );
-    for known in [whole.to_string(), "null".to_owned()] {
-        let read = noted(key, &known);
-        assert!(
-            read.is_empty(),
-            "{known} is read whole, and was noted: {read:?}"
-        );
-    }
+    kept_as_it_was_said(key, &whole);
     let many: Vec<Value> = "abcdefghijklmnopq"
         .chars()
         .map(|name| part(&name.to_string(), 1))
         .collect();
-    for unknown in [
+    let unknown = [
         json!(7).to_string(),
         json!([at, true, []]).to_string(),
         json!({"at": at, "parts": [part("trees", 42)]}).to_string(),
@@ -191,16 +179,6 @@ fn what_holds_a_disk_heard_is_said_again_and_one_in_no_shape_known_is_noted_as_n
         json!({"at": at, "whole": true, "parts": [part("", 1)]}).to_string(),
         json!({"at": at, "whole": true, "parts": [{"name": "trees", "bytes": -1}]}).to_string(),
         "1e999".to_owned(),
-    ] {
-        assert_eq!(
-            heard_from_text(key, &unknown),
-            Value::Null,
-            "{unknown} is no word known here, and the machine is read all the same"
-        );
-        assert_eq!(
-            noted(key, &unknown),
-            [key],
-            "{unknown} is noted as none said"
-        );
-    }
+    ];
+    read_as_none_said(key, &unknown);
 }
