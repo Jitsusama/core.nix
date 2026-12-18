@@ -1,21 +1,27 @@
 # shellcheck shell=bash
 # Root's reader of the store keys a machine trusts
 # (store-keys-trusted.sh, $1), against stand-ins for systemctl and
-# sync, with the signer of a list's lines (store-key-line-signs.sh,
-# $2) and the real openssl ($3) both run by: it writes one line of
+# sync, with the signer of a list's lines as a repository is given
+# it (line-signer.nix, $2) and the real openssl ($3) both run by: it
+# writes one line of
 # the keys the list's folder holds, each a file named for its key and
 # holding that key's one public line, with a newline after it or
 # none, and signed beside it by a key it is given the public half of;
 # takes no line that is unsigned, signed by a key it isn't given, by
 # another key under a given key's name, over another line or over the
-# line alone, or whose signature is misshapen, and trusts such a key
-# no longer where it did; starts the Nix daemon again only when
+# line alone, or whose signature is misshapen or a link, and trusts
+# such a key no longer where it did, whatever it weighed before or
+# after it; takes no misshapen line though the signer's key signed
+# what it holds; keeps a key trusted before only where the signers
+# it is given now weighed it; leaves its work nowhere; starts the
+# Nix daemon again only when
 # the line changed, and at the run after one that couldn't; leaves
 # out a key a file in the dropped folder names, for good, and every
 # file that isn't such a line; and adds no key where the list isn't
 # there or holds no file, can't be listed, holds a file that can't be
-# read or more files than it may, or a signature that can't be read,
-# or stands beside no folder of
+# read or more files than it may, or a signature that can't be read
+# or weighed, or on a machine that trusts a key no folder of
+# signatures, or stands beside no folder of
 # drops, or that folder can't be listed or holds too many, while a
 # key dropped then still leaves what it trusted, found by its own
 # name and written before the list is read; and trusts no key of the
@@ -84,20 +90,41 @@ carried="$(<keys/list-signer-1.public) $(<keys/list-signer-2.public)"
 # signature KEY LINE: the signature of LINE by keys/KEY, as the
 # signer prints it.
 signature() {
-  PATH="${openssl%/*}:${PATH}" "${BASH}" "${signs}" "keys/$1" "$2" ||
+  "${signs}" "keys/$1" "$2" ||
     fail "is tested with a signer that signed nothing for $2"
 }
+# oversigns FILE AS: lays as the signature AS the signer's own, made
+# by openssl, over the said word and whatever the reader would weigh
+# of FILE, so a file that is no key's line is kept out by its shape
+# alone.
+oversigns() {
+  local held
+  held=$(head -c 201 -- "$1" && printf .)
+  held=${held%.}
+  printf 'store-key-line-1;%s' "${held%$'\n'}" >weighed
+  {
+    printf '%s:' list-signer-1
+    "${openssl}" pkeyutl -sign -keyform DER -inkey keys/list-signer-1.der -rawin -in weighed | base64 -w 0
+    printf '\n'
+  } >"$2"
+}
 
-# The reader as root's unit runs it, given what own-key.nix gives it.
+# The reader as root's unit runs it, given what own-key.nix gives it,
+# its work laid under ./work, where a run leaves nothing.
+weigher=${openssl}
+mkdir -p work
+works=${here}/work
 reads() {
   : >calls
   set +o errexit
-  PATH="${here}/bin:${PATH}" systemctl="${here}/bin/systemctl" openssl="${openssl}" \
+  PATH="${here}/bin:${PATH}" TMPDIR="${works}" systemctl="${here}/bin/systemctl" openssl="${weigher}" \
     from="${here}/list/run-keys" dropped="${here}/list/run-keys-dropped" \
     signed="${here}/list/run-keys-signed" signers="${carried}" folder="${here}/state" most=4 \
     only="${mark}" "${BASH}" "${source}" >out 2>&1
   rc=$?
   set -o errexit
+  left=$(ls -A -- work)
+  [[ -z "${left}" ]] || fail "left its work behind it" "${left}"
 }
 # The mark the list is believed by; none, as on a machine that names
 # none, until a case below names one.
@@ -295,13 +322,19 @@ fresh
 reads
 printf '%s\n' "first-run-store-1:${half}" >list/run-keys/first-run
 printf '%s\n' "first-run-store-1:${half}" >list/run-keys/third-run-store-1
+oversigns list/run-keys/first-run list/run-keys-signed/first-run
+oversigns list/run-keys/third-run-store-1 list/run-keys-signed/third-run-store-1
 reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at a list with two files that are no key's" "$(<out)"
 stands "by a file not named as a key and one holding another key's line"
 grep -q 'first-run isn.t named as' out || fail "didn't say the file not named as a key" "$(<out)"
 grep -q 'third-run-store-1 isn.t the one public line' out || fail "didn't say the file of another key's line" "$(<out)"
 rm list/run-keys/first-run list/run-keys/third-run-store-1
-wrong() { # wrong WHAT: the file third-run-store-1, as laid, adds nothing
+# wrong WHAT: the file third-run-store-1, as laid, adds nothing,
+# though the signer's key signed what it holds.
+wrong() {
+  [[ ! -f list/run-keys/third-run-store-1 ]] ||
+    oversigns list/run-keys/third-run-store-1 list/run-keys-signed/third-run-store-1
   reads
   [[ ${rc} == 0 ]] || fail "ended ${rc} at ${1}" "$(<out)"
   stands "by ${1}"
@@ -328,6 +361,7 @@ wrong "a line longer than a key's"
 # A key's line with no newline after it, as a guest attribute gives
 # it, is a key's line.
 printf '%s' "third-run-store-1:${half}" >list/run-keys/third-run-store-1
+cp proofs/third-run-store-1 list/run-keys-signed/third-run-store-1
 reads
 [[ ${rc} == 0 ]] || fail "ended ${rc} at a key's line with no newline after it" "$(<out)"
 trusts "${both} third-run-store-1:${half}" "left out a key's line with no newline after it"
@@ -356,12 +390,41 @@ trusts "${second}" "still trusts a key whose signature is gone"
 cp proofs/first-run-store-1 "${proof}"
 reads
 trusts "${both}" "didn't take a key again once its signature was back"
-# No folder of signatures at all: no key, and no fault.
+# No folder of signatures at all: no key, and no fault on a machine
+# that trusts none. On one that trusts a key by a signature it is
+# the list out of sight: a fault, and the keys trusted stay.
 fresh
 rm -r list/run-keys-signed
 reads
 [[ ${rc} == 0 && "$(<state/trusted.conf)" == "extra-trusted-public-keys =" ]] ||
   fail "ended ${rc} or trusts a key of a list with no signatures" "$(<out)"
+fresh
+reads
+mv list/run-keys-signed aside-signed
+reads
+[[ ${rc} == 1 ]] || fail "ended ${rc} with its folder of signatures gone, not 1" "$(<out)"
+grep -q "run-keys-signed isn't there beside the list" out ||
+  fail "didn't say its folder of signatures was gone" "$(<out)"
+stands "with its folder of signatures gone"
+mv aside-signed list/run-keys-signed
+# A signature that is a link, to the very signature, is no file of
+# the list; nor is a key's file that is a link to the key's line.
+fresh
+rm "${proof}"
+ln -s "${here}/proofs/first-run-store-1" "${proof}"
+unsigned "a link for a signature"
+fresh
+printf '%s\n' "first-run-store-1:${half}" >aside-line
+rm list/run-keys/first-run-store-1
+ln -s "${here}/aside-line" list/run-keys/first-run-store-1
+unsigned "a link for a key's line"
+# A signature that doesn't verify takes its own key away and no
+# other's, weighed after a good one as before one.
+fresh
+cp proofs/first-run-store-1 list/run-keys-signed/second-run-store-12
+reads
+[[ ${rc} == 0 && "$(<state/trusted.conf)" == "${first}" ]] ||
+  fail "ended ${rc} or took a key by another line's signature, weighed after a good one" "$(<state/trusted.conf)"
 # Another line's signature, by the same signer.
 fresh
 cp proofs/second-run-store-12 "${proof}"
@@ -434,12 +497,92 @@ carried=
 reads
 [[ ${rc} == 0 && "$(<state/trusted.conf)" == "extra-trusted-public-keys =" ]] ||
   fail "ended ${rc} or trusts a key with no signer's key given" "$(<out)"
-# Nor by a word that is no key's public line.
+# Said once, and of no line by itself.
+grep -q "is given no signer's key, so it takes none of the 2 files" out ||
+  fail "didn't say it is given no signer's key" "$(<out)"
+! grep -q 'left out' out || fail "said each line it left out with no signer's key given" "$(<out)"
+# Nor by a word that is no key's public line, on a machine that
+# trusts none.
+fresh
 carried="list-signer-1:short= $(cut -d: -f2 keys/list-signer-1.public)"
 reads
 [[ ${rc} == 0 && "$(<state/trusted.conf)" == "extra-trusted-public-keys =" ]] ||
   fail "ended ${rc} or trusts a key by a signer's line that is no key's" "$(<out)"
 carried=${keep}
+
+# A key trusted before is kept through a list that can't be taken
+# only where the signers given now weighed it. unweighed WHAT: the
+# list is too long to take, and the machine trusts no key by WHAT.
+unweighed() {
+  for n in 3 4 5; do
+    printf '%s\n' "more-${n}-store-1:${half}" >"list/run-keys/more-${n}-store-1"
+  done
+  reads
+  [[ ${rc} == 1 ]] || fail "ended ${rc} at a list too long to take, not 1" "$(<out)"
+  trusts "extra-trusted-public-keys =" "kept, at a list it couldn't take, a key trusted by ${1}"
+  grep -q "weren't weighed by the signers this machine carries now" out ||
+    fail "didn't say it trusts no longer the keys of ${1}" "$(<out)"
+  rm list/run-keys/more-*
+  reads
+  [[ ${rc} == 0 ]] || fail "ended ${rc} at the list once it could be taken" "$(<out)"
+  trusts "${both}" "didn't take the list's keys again by their signatures, after ${1}"
+}
+# As a reader that weighed nothing left its line: no word of who
+# weighed it.
+fresh
+mkdir state
+printf '%s\n' "${both}" >state/trusted.conf
+unweighed "a reader that weighed nothing"
+# With the signers changed since: one fewer, and one more.
+fresh
+reads
+carried=$(<keys/list-signer-1.public)
+unweighed "a signer it carries no longer"
+carried="${keep} $(<keys/stranger-1.public)"
+unweighed "fewer signers than it carries now"
+carried=${keep}
+# A word of who weighed it that is a link says nothing.
+fresh
+reads
+mv state/trusted.signers aside-signers
+ln -s "${here}/aside-signers" state/trusted.signers
+unweighed "a link's word of who weighed it"
+# With the same signers the keys stay, as every fault above showed,
+# and a run cut short after the line and before that word leaves a
+# line taken again.
+fresh
+reads
+rm state/trusted.signers
+reads
+[[ ${rc} == 0 ]] || fail "ended ${rc} at a line with no word of who weighed it" "$(<out)"
+started
+[[ "$(<state/trusted.conf)" == "${both}" && ${starts} == 2 ]] ||
+  fail "didn't empty and take again a line with no word of who weighed it" "$(<calls)"
+
+# A signature it couldn't weigh is no word on the line: a fault, and
+# the keys trusted stay. An openssl that says neither yes nor no,
+# and nowhere to lay what it weighs.
+fresh
+reads
+printf '%s\n' "third-run-store-1:${half}" >list/run-keys/third-run-store-1
+cat >bin/openssl-mute <<EOF
+#!${BASH}
+echo 'Could not read public key' >&2
+exit 1
+EOF
+chmod +x bin/openssl-mute
+weigher=${here}/bin/openssl-mute
+reads
+weigher=${openssl}
+[[ ${rc} == 1 ]] || fail "ended ${rc} at an openssl that said neither yes nor no, not 1" "$(<out)"
+grep -q "run-keys-signed/first-run-store-1 couldn't be weighed" out ||
+  fail "didn't say the signature it couldn't weigh" "$(<out)"
+stands "at a signature it couldn't weigh"
+works=${here}/no-such-folder
+reads
+works=${here}/work
+[[ ${rc} == 1 ]] || fail "ended ${rc} with nowhere to lay what it weighs, not 1" "$(<out)"
+stands "with nowhere to lay what it weighs"
 # A signature that is there and can't be read adds no key, and the
 # keys trusted stay.
 if [[ ${EUID} != 0 ]]; then
@@ -520,7 +663,7 @@ started
 # one, asked wrongly or with what is no key in a plain file.
 signer() { # signer ARGUMENT...: as signature runs it, its end in rc
   set +o errexit
-  PATH="${openssl%/*}:${PATH}" "${BASH}" "${signs}" "$@" >out 2>err
+  "${signs}" "$@" >out 2>err
   rc=$?
   set -o errexit
 }

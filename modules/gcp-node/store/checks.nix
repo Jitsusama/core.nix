@@ -49,17 +49,40 @@ let
       dropped = "/run/made-list/dropped";
       signed = "/run/made-list/signed";
     }).config;
+  # The units as a repository's own machines take them, given a list
+  # and its drops and these words more. Its reader, as text, is what
+  # a word the reader would misread must fail to make.
+  taken =
+    words:
+    (import ./own-key.nix (
+      {
+        inherit pkgs;
+        nix = "nix";
+        systemctl = "systemctl";
+        trusted = "/run/made-list/keys";
+        dropped = "/run/made-list/dropped";
+      }
+      // words
+    )).trusts.service.serviceConfig.ExecStart.text;
+  refused = words: !(builtins.tryEval (taken words)).success;
+  one = "made-signer-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG=";
   # A signer's line that is no key's, which the reader would pass
-  # over, given to the units as a repository's own machines take them.
-  misnamed = import ./own-key.nix {
-    inherit pkgs;
-    nix = "nix";
-    systemctl = "systemctl";
-    trusted = "/run/made-list/keys";
-    dropped = "/run/made-list/dropped";
+  # over; two signers of one name, of which it would weigh by the
+  # last alone; and no folder of signatures.
+  misnamed = {
     signed = "/run/made-list/signed";
     signers = [ "made-signer-1:short=" ];
   };
+  twice = {
+    signed = "/run/made-list/signed";
+    signers = [
+      one
+      "made-signer-1:ABCDEFG0123456789abcdefghijklmnopqrstuvwxyz="
+    ];
+  };
+  # The signer of a list's lines as a repository is given it, which
+  # the tests below sign with.
+  lineSigner = lib.getExe (self.lib.storeKeyLineSigner pkgs);
   marked = (keyed { mark = "/run/made-mark/signs"; }).config;
   daemons = [
     "nix-daemon.socket"
@@ -127,7 +150,7 @@ onLinux {
     pkgs.runCommandLocal "a-machine-trusts-the-store-keys-its-list-names" { }
       ''
         ${lib.getExe pkgs.bash} ${./a-machine-trusts-the-store-keys-its-list-names.sh} \
-          ${./store-keys-trusted.sh} ${./store-key-line-signs.sh} ${lib.getExe pkgs.openssl}
+          ${./store-keys-trusted.sh} ${lineSigner} ${lib.getExe pkgs.openssl}
         touch $out
       '';
 
@@ -142,7 +165,7 @@ onLinux {
       ''
         ${lib.getExe pkgs.bash} ${./nix-reads-a-machines-own-key-and-list.sh} \
           ${./own-store-key.sh} ${./store-keys-trusted.sh} ${lib.getExe config.nix.package} \
-          ${./store-key-line-signs.sh} ${lib.getExe pkgs.openssl}
+          ${lineSigner} ${lib.getExe pkgs.openssl}
         touch $out
       '';
 
@@ -195,6 +218,7 @@ onLinux {
         && lib.hasInfix "\n${builtins.readFile ./store-keys-trusted.sh}" read
         && shared.watched "own-store-key" "/run/made-mark/signs"
         && trusts.serviceConfig.Type == "oneshot"
+        && trusts.serviceConfig.TimeoutStartSec == 240
         && lib.hasInfix "\nfrom=/run/made-list/keys\n" read
         && lib.hasInfix "\ndropped=/run/made-list/dropped\n" read
         && lib.hasInfix "\nsigned=/run/made-list/signed\n" read
@@ -227,7 +251,15 @@ onLinux {
         && lib.hasInfix "\nsigners=''\n" (
           plain listed.systemd.services.store-keys-trusted.serviceConfig.ExecStart.text
         )
-        && !(builtins.tryEval misnamed.trusts.service.serviceConfig.ExecStart.text).success
+        && lib.hasInfix "\nsigners='${one}'\n" (
+          plain (taken {
+            signed = "/run/made-list/signed";
+            signers = [ one ];
+          })
+        )
+        && refused misnamed
+        && refused twice
+        && refused { }
         && lib.hasInfix "\n${builtins.readFile ./store-key-line-signs.sh}" (
           plain (self.lib.storeKeyLineSigner pkgs).text
         )

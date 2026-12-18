@@ -14,7 +14,14 @@
 #
 # It signs whatever line of that shape it is handed: whether the key
 # is the machine's it is named for is its caller's to hold, before
-# it asks. The key is never written anywhere: openssl reads it from a
+# it asks. So its caller takes LINE from the machine's own word, by
+# a road the list's writers don't hold (the guest attribute the
+# maker says it as, read as the machine's keeper), and never from
+# the list: a line read back from the list and signed is the
+# list's writer's word under the signer's name. A secret signs for
+# one list, since the signature names none and every reader that
+# carries its public half takes the line. The key is never written
+# anywhere: openssl reads it from a
 # pipe, and only what is signed, which is no secret, from a file,
 # since it signs nothing whose length it can't ask. Who may read
 # SECRET is its keeper's to say; a link is refused, so the file named

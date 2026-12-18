@@ -144,7 +144,15 @@ in
         the one line SIGNER:SIGNATURE that
         `core.lib.storeKeyLineSigner` prints for the key's line. A
         key with no file here, or one that doesn't verify, is
-        trusted no longer.
+        trusted no longer. So the order is the repository's to
+        keep: each line of the list is signed, from the machine's
+        own word of its key and never from the list, before the
+        machines that trust it take an image that reads this
+        folder. A machine that reads first trusts none of the
+        list's keys, saying so and ending 0, until the signatures
+        lie; and a machine that trusted keys by an image from
+        before the lines were signed trusts none at its first read,
+        until each is taken again by its signature.
       '';
     };
     signers = lib.mkOption {
@@ -154,9 +162,13 @@ in
       description = ''
         The public lines of the keys a line of the list may be
         signed by, each as `nix key convert-secret-to-public` writes
-        one. With none, the machine takes no line of the list. The
-        repository keeps a signer's secret half where nothing that
-        can write the list's folders reads it.
+        one, and no two of one name. With none, the machine takes
+        no line of the list. The repository keeps a signer's secret
+        half where nothing that can write the list's folders reads
+        it, and gives one signer one list: a line it signed is taken
+        from every list whose readers carry it. A machine whose
+        signers change trusts the list's keys again only as each is
+        taken by a signature of those it carries now.
       '';
     };
     dropped = lib.mkOption {

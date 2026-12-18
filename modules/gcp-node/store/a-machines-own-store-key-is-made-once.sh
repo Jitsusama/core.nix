@@ -8,7 +8,8 @@
 # the machine's maker; a later run makes nothing and starts nothing
 # again. Without the mark, with a mark that is a link, another's or in
 # a folder others write, it makes no key, nor keeps one whose mark
-# went or turned into a link while it was made, and none while the metadata
+# went or turned into a link while it was made or whose run was
+# stopped as it was, and none while the metadata
 # server gives no name or the dropped keys aren't there to read; its
 # number is the lowest the list hasn't dropped. A key that isn't
 # root's own file, is named for another machine, as a copied disk's
@@ -52,8 +53,9 @@ EOF
 # nix key generate-secret and convert-secret-to-public, each call
 # written down; a generate fails when ./generate-fails is there,
 # takes the mark away as it makes the key when ./mark-goes is and
-# leaves a link in its place when ./mark-turns is, and a convert
-# gives a half too short when ./half-short is.
+# leaves a link in its place when ./mark-turns is, stops the maker
+# that called it when ./run-stops is, and a convert gives a half too
+# short when ./half-short is.
 cat >bin/nix <<EOF
 #!${BASH}
 printf 'nix %s\n' "\$*" >>"${here}/calls"
@@ -62,7 +64,8 @@ case " \$* " in
     [[ ! -e "${here}/generate-fails" ]] || exit 1
     [[ ! -e "${here}/mark-goes" && ! -e "${here}/mark-turns" ]] || rm -f "${here}/marks/mark"
     [[ ! -e "${here}/mark-turns" ]] || ln -s "${here}/name" "${here}/marks/mark"
-    printf '%s:secret' "\${!#}" ;;
+    printf '%s:secret' "\${!#}"
+    [[ ! -e "${here}/run-stops" ]] || kill -TERM "\${PPID}" ;;
   *" key convert-secret-to-public "*)
     IFS=: read -r name _ || true
     half=0123456789abcdefghijklmnopqrstuvwxyzABCDEFG
@@ -118,7 +121,7 @@ make() {
 }
 fresh() {
   rm -rf key calls owner folder-owner marks name generate-fails restart-fails tell-fails tell-refused \
-    half-short elsewhere list mark-goes mark-turns
+    half-short elsewhere list mark-goes mark-turns run-stops
   : >calls
   mkdir marks
   chmod 0755 marks
@@ -298,6 +301,15 @@ fresh
 make
 [[ ${rc} == 78 ]] || fail "ended ${rc} for a mark that was a link once its key was made, not 78" "$(<out)"
 unkept "whose mark was a link once it was made"
+# A run stopped as the key is made, as its unit's bound stops one,
+# leaves none either.
+fresh
+: >run-stops
+# This shell's own word that the maker was stopped is no part of what
+# the test says.
+make 2>/dev/null
+[[ ${rc} == 143 ]] || fail "ended ${rc} when stopped as its key was made, not as one stopped" "$(<out)"
+unkept "when it was stopped as the key was made"
 
 # What it waits out: no name from the metadata server, or one no
 # instance has; no key made; the dropped keys not there to read.

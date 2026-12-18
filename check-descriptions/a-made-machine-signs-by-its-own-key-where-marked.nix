@@ -6,5 +6,6 @@
   or goes, each by the script its own test runs, as the signer of a list's lines is, and told
   to Nix by a file nix.conf includes; a machine naming one of the two holds that one's unit
   and line alone, one naming neither keeps its nix.conf as it was, and a signer's line that
-  is no key's fails the build
+  is no key's, two signers of one name and a list named with no folder of signatures each
+  fail the build
 ''

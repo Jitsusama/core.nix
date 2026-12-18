@@ -30,12 +30,33 @@
 # reaches. A line with no signature beside it, one misshapen, by a
 # key the image doesn't carry or that doesn't verify, is said and
 # left out, and leaves trust where it was trusted: a signature out of
-# sight for a while costs builds made again and nothing else. A drop
-# is believed unsigned, since a drop nobody meant costs only that
-# too. The signed bytes say the key and nothing of when, so a
-# writer of the list who takes a drop away brings its key back on a
-# machine that never saw the drop, and one who puts back a line the
-# signer once signed is believed.
+# sight for a while costs builds made again and nothing else. A
+# signature this machine couldn't weigh at all (no room for its work,
+# an openssl that said neither yes nor no) is no word on the line:
+# it is a fault, as a file that can't be read is. A key's file or a
+# signature's that is a link is no file of the list and is left out,
+# so nothing a writer of the list points at is read.
+#
+# What a signature doesn't say. A drop is believed unsigned: one
+# nobody meant takes a machine's key out of every store for good,
+# and that machine signs for none until its boot disk is made anew
+# and it makes its next key, which whoever writes the list can
+# bring about and no signature here stops. The signed bytes say the
+# key and nothing of when or of which list, so a writer of the list
+# who takes a drop away brings its key back on a machine that never
+# saw the drop, one who puts back a line the signer once signed is
+# believed, and a line a signer signed for one list is taken from
+# every list whose readers carry that signer: a signer's key is one
+# list's.
+#
+# A key trusted before is kept through a list that can't be taken
+# only where it was weighed by the signers carried now: beside what
+# it trusts the reader keeps those signers' lines, and a line of
+# trust it finds beside others, or beside none, as an older reader
+# that weighed nothing left it, is emptied before anything else, to
+# be taken again by its signatures. A list its writer keeps from
+# being taken whole would else keep such a key trusted for as long
+# as that writer chose.
 #
 # The drops come first and hold whatever becomes of the list. The
 # drop of a key trusted now is looked for by that key's own name, so
@@ -51,7 +72,10 @@
 # none it is no fault. The folder of drops stands from the list's
 # first day, so a machine that has seen no drop yet can tell none
 # dropped from drops out of sight. A signature that is there and
-# can't be read adds no key either, and ends the run 1.
+# can't be read or weighed adds no key either, and ends the run 1,
+# and so does the folder of signatures gone from a machine that
+# trusts a key by one; on a machine that trusts none, a list with no
+# such folder yet is a list of lines nobody signed, and no fault.
 #
 # Where a mark is named (only), the list is believed only while that
 # mark lies: a machine that signs with a key trusted further than the
@@ -79,6 +103,8 @@ export LC_ALL=C
 
 trusted=${folder:?}/trusted.conf
 seen=${folder}/dropped
+# The signers' lines every key in the trusted line was weighed by.
+weighed=${folder}/trusted.signers
 # Lies from before the trusted line changes until the daemon has been
 # started again, so a run cut short between the two starts it at the
 # next.
@@ -107,19 +133,26 @@ drops() {
 }
 # lays KEY...: the keys as the one line nix.conf includes, where it
 # holds another.
+# Whose word that line is, is written after it: a run cut short
+# between the two leaves a line weighed by nobody it can name, which
+# the next run empties and takes again.
 lays() {
   local want="extra-trusted-public-keys ="
   (($# == 0)) || want="${want} $*"
-  if [[ -f "${trusted}" && ! -L "${trusted}" && "$(<"${trusted}")" == "${want}" ]]; then
-    return 0
+  if [[ ! -f "${trusted}" || -L "${trusted}" || "$(<"${trusted}")" != "${want}" ]]; then
+    mkdir -p -- "${folder}"
+    : >"${unread}"
+    printf '%s\n' "${want}" >"${trusted}.writing"
+    chmod 0644 -- "${trusted}.writing"
+    sync -- "${trusted}.writing"
+    mv -f -- "${trusted}.writing" "${trusted}"
+    sync -- "${folder}"
   fi
-  mkdir -p -- "${folder}"
-  : >"${unread}"
-  printf '%s\n' "${want}" >"${trusted}.writing"
-  chmod 0644 -- "${trusted}.writing"
-  sync -- "${trusted}.writing"
-  mv -f -- "${trusted}.writing" "${trusted}"
-  sync -- "${folder}"
+  if [[ ! -f "${weighed}" || -L "${weighed}" || "$(<"${weighed}")" != "${signers-}" ]]; then
+    printf '%s\n' "${signers-}" >"${weighed}.writing"
+    mv -f -- "${weighed}.writing" "${weighed}"
+    sync -- "${folder}"
+  fi
 }
 daemonReads() {
   [[ -e "${unread}" ]] || return 0
@@ -139,11 +172,14 @@ for held in "${words[@]}"; do
     signer[${name}]=${held#*:}
 done
 # verifies LINE PUBLIC SIGNATURE: `good` is yes where the signature,
-# in base64, is the key's over the line, and no where it isn't or
-# couldn't be weighed. The public half is laid as the DER openssl
-# reads, an Ed25519 key's twelve bytes of header before its 32.
+# in base64, is the key's over the line, no where openssl says it
+# isn't, and unweighed where it couldn't be told: nowhere to lay
+# the three, or an openssl that said neither. The public half is
+# laid as the DER openssl reads, an Ed25519 key's twelve bytes of
+# header before its 32.
 verifies() {
-  good=no
+  local told
+  good=unweighed
   [[ -n "${work}" ]] || work=$(mktemp -d) || return 0
   printf '%s%s' "${said}" "$1" >"${work}/line" || return 0
   {
@@ -151,9 +187,11 @@ verifies() {
     printf '%s' "$2" | base64 -d
   } >"${work}/key" || return 0
   printf '%s' "$3" | base64 -d >"${work}/signature" || return 0
-  if "${openssl:?}" pkeyutl -verify -pubin -keyform DER -inkey "${work}/key" -rawin \
-    -in "${work}/line" -sigfile "${work}/signature" >/dev/null 2>&1; then
+  if told=$("${openssl:?}" pkeyutl -verify -pubin -keyform DER -inkey "${work}/key" -rawin \
+    -in "${work}/line" -sigfile "${work}/signature" 2>&1); then
     good=yes
+  elif [[ "${told}" == *'Signature Verification Failure'* ]]; then
+    good=no
   fi
 }
 
@@ -165,6 +203,13 @@ if [[ -f "${trusted}" && ! -L "${trusted}" ]]; then
     name=${held%%:*}
     [[ ! "${name}" =~ ${key} || ! "${held}" =~ ^"${name}":[A-Za-z0-9+/]{43}=$ ]] || before+=("${held}")
   done
+fi
+# Weighed by the signers carried now, or trusted no longer.
+if ((${#before[@]} > 0)) && [[ ! -f "${weighed}" || -L "${weighed}" || "$(<"${weighed}")" != "${signers-}" ]]; then
+  echo "the ${#before[@]} store keys trusted before weren't weighed by the signers this machine carries now, so none is trusted until its line is taken again" >&2
+  before=()
+  lays
+  daemonReads
 fi
 
 if [[ -n "${only-}" ]] && [[ ! -f "${only}" || -L "${only}" ]]; then
@@ -240,6 +285,15 @@ else
     took=yes
   fi
 fi
+if [[ ${took} == yes && ! -d "${signed:?}" ]] && ((${#kept[@]} > 0)); then
+  took=no
+  fault="${signed} isn't there beside the list, on a machine that trusts keys by it"
+fi
+# Said once, not of each line, at each run until a signer is named.
+if [[ ${took} == yes ]] && ((${#signer[@]} == 0)); then
+  echo "this machine is given no signer's key, so it takes none of the ${#listed[@]} files of ${from}"
+  listed=()
+fi
 if [[ ${took} == yes ]]; then
   for name in "${listed[@]}"; do
     file=${from}/${name}
@@ -251,7 +305,7 @@ if [[ ${took} == yes ]]; then
       echo "${file} is a dropped key's, so it is left out"
       continue
     fi
-    if [[ ! -f "${file}" ]]; then
+    if [[ ! -f "${file}" || -L "${file}" ]]; then
       echo "${file} isn't a file, so it is left out" >&2
       continue
     fi
@@ -271,7 +325,7 @@ if [[ ${took} == yes ]]; then
     fi
     # Its signature, by the key's own name, read as the line was.
     proof=${signed:?}/${name}
-    if [[ ! -f "${proof}" ]]; then
+    if [[ ! -f "${proof}" || -L "${proof}" ]]; then
       echo "${file} has no signature at ${proof}, so it is left out" >&2
       continue
     fi
@@ -292,11 +346,15 @@ if [[ ${took} == yes ]]; then
       continue
     fi
     verifies "${held}" "${signer[${by}]}" "${sign#*:}"
-    if [[ ${good} != yes ]]; then
-      echo "${proof} isn't ${by}'s signature of the line in ${file}, so it is left out" >&2
-      continue
-    fi
-    keys+=("${held}")
+    case ${good} in
+    yes) keys+=("${held}") ;;
+    no) echo "${proof} isn't ${by}'s signature of the line in ${file}, so it is left out" >&2 ;;
+    *)
+      took=no
+      fault="${proof} couldn't be weighed"
+      break
+      ;;
+    esac
   done
 fi
 # Else those trusted before, less the dropped; nothing is written for

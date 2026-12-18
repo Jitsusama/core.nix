@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The maker, the reader and the signer of a list's lines
-# (own-store-key.sh, $1; store-keys-trusted.sh, $2;
-# store-key-line-signs.sh, $4) over the real Nix ($3) and the real
+# (own-store-key.sh, $1; store-keys-trusted.sh, $2; the signer as a
+# repository is given it, line-signer.nix, $4) over the real Nix ($3) and the real
 # openssl ($5), which their own tests stand in for: the key Nix makes
 # is one the maker takes, one the signer signs with and one whose
 # public line the reader takes from a list, where the signer signed
@@ -14,8 +14,9 @@
 # Then a Nix daemon that reads what the reader wrote, asked by a
 # client it doesn't trust: it takes a path signed by the key whose
 # line is signed in the list, and refuses one signed by a key whose
-# line lies there unsigned, until the signer signs that line and the
-# reader has read it.
+# line lies there unsigned, or signed by another key under the
+# signer's name, until the signer signs that line and the reader has
+# read it.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -67,8 +68,10 @@ keys generate-secret --key-name list-signer-1 >signer
 carried=$(keys convert-secret-to-public <signer)
 keys generate-secret --key-name unsigned-test-store-1 >unsigned
 bare=$(keys convert-secret-to-public <unsigned)
-signed() { # signed LINE: its signature laid beside it
-  PATH="${openssl%/*}:${PATH}" "${BASH}" "${signs}" signer "$1" >"list/run-keys-signed/${1%%:*}" ||
+# Another key Nix made, under the signer's name.
+keys generate-secret --key-name list-signer-1 >forger
+signed() { # signed LINE [KEY]: its signature, by the signer or by KEY, laid beside it
+  "${signs}" "${2-signer}" "$1" >"list/run-keys-signed/${1%%:*}" ||
     fail "the signer signed nothing with the key Nix made"
 }
 cp key/public list/run-keys/real-test-store-1
@@ -165,6 +168,18 @@ takes "${refused}"
   fail "the daemon took a path signed by a key whose line lies in the list unsigned" "$(<out)"
 grep -q 'lacks a signature by a trusted key' out ||
   fail "the daemon refused the unsigned line's path for another reason" "$(<out)"
+# Signed by another key under the signer's name, read and the daemon
+# started again, it is refused still.
+signed "${bare}" forger
+reads
+grep -q "unsigned-test-store-1 isn't list-signer-1's signature" out ||
+  fail "the reader didn't say the line it left out as wrongly signed" "$(<out)"
+starts
+takes "${refused}"
+[[ ${took} != 0 ]] ||
+  fail "the daemon took a path signed by a key whose line another key signed under the signer's name" "$(<out)"
+grep -q 'lacks a signature by a trusted key' out ||
+  fail "the daemon refused the wrongly signed line's path for another reason" "$(<out)"
 # Signed, read and the daemon started again, the same path is taken.
 signed "${bare}"
 reads

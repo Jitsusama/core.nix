@@ -58,6 +58,16 @@ let
       line
     else
       throw "own-key.nix: ${builtins.toJSON line} is no public line of a key a list's lines are signed by";
+  # And no two of one name: the reader knows a signer by its name,
+  # so the second would be the only one it weighed by.
+  carried =
+    let
+      names = map (line: lib.head (lib.splitString ":" line)) signers;
+    in
+    if lib.allUnique names then
+      lib.concatMapStringsSep " " signs signers
+    else
+      throw "own-key.nix: two of the keys a list's lines are signed by bear one name, and a reader weighs by one key a name";
   # What the reader can't be made without, in its words.
   named =
     what: value:
@@ -88,7 +98,7 @@ let
     from=${lib.escapeShellArg trusted}
     dropped=${named "that drops one" dropped}
     signed=${named "of its lines' signatures" signed}
-    signers=${lib.escapeShellArg (lib.concatMapStringsSep " " signs signers)}
+    signers=${lib.escapeShellArg carried}
     folder=${folder}
     most=${toString most}
     only=${lib.escapeShellArg (if only == null then "" else only)}
@@ -154,7 +164,13 @@ in
   # list is believed by a mark, the watch reads it at once when that
   # mark is laid or goes, so a machine that may believe it no longer
   # trusts its keys no minute longer. Read only where a list is
-  # named, and the watch only where a mark is.
+  # named, and the watch only where a mark is. A run is ended after
+  # four minutes, inside the five between two: a list of as many
+  # lines as it may hold, 500, is weighed in twelve seconds on a
+  # disk of the machine's own, and each line is two reads more where
+  # the list is a mount of somewhere far. A run ended so has laid
+  # nothing: the keys trusted stay, less those dropped, and the unit
+  # fails, on the console too.
   trusts = {
     service = {
       description = "Trust the store keys the list names, less those dropped";
@@ -162,7 +178,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = reader;
-        TimeoutStartSec = 120;
+        TimeoutStartSec = 240;
         StandardError = "journal+console";
       };
     };

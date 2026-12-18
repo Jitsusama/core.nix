@@ -168,14 +168,14 @@ if [[ ${keyed} == no ]]; then
   mkdir -p -- "${kept}"
   chmod 0700 -- "${kept}"
   rm -f -- "${secret}.writing"
-  "${nix:?}" --extra-experimental-features nix-command key generate-secret \
-    --key-name "${machine}-store-${number}" >"${secret}.writing" || {
-    rm -f -- "${secret}.writing"
-    waits "no store key could be made, so nothing is signed"
-  }
-  # The mark again. Until the key takes its name the secret just
-  # made goes with the run, so a mark refused here keeps none either.
+  # Until the key takes its name the secret being made goes with the
+  # run, however the run ends: stopped as the key is made, or at a
+  # mark refused below, it keeps none.
   trap 'rm -f -- "${secret}.writing"' EXIT
+  "${nix:?}" --extra-experimental-features nix-command key generate-secret \
+    --key-name "${machine}-store-${number}" >"${secret}.writing" ||
+    waits "no store key could be made, so nothing is signed"
+  # The mark again.
   marks
   if [[ ${lies} == no ]]; then
     echo "${mark} went while this machine's store key was made, so none is kept"
