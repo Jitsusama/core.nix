@@ -71,7 +71,7 @@ onLinux {
   # sent, as text, a diff or markdown, once it names the most bytes one
   # may be fed. No act is declared for what another names. A desktop
   # with no node takes what is named and declares nothing.
-  a-desktop-declares-the-acts-it-sets-limits-for =
+  a-desktop-declares-the-acts-it-sets-bounds-for =
     let
       hosts = [ "pages.example" ];
       shapes = [
@@ -131,7 +131,7 @@ onLinux {
           ];
         }).config.jitsusama.mycelium.acts.raise-window.apart;
     in
-    holds "a-desktop-declares-the-acts-it-sets-limits-for"
+    holds "a-desktop-declares-the-acts-it-sets-bounds-for"
       "A desktop naming hosts, paths, bytes and seconds didn't declare open-page as its account's act on those pages alone, copy-text and the three that show what was sent as ones fed that many bytes and raise-window as one told its asker, held apart as the machine says, or declared one for what another names."
       (
         unfenced acts.open-page
@@ -210,7 +210,7 @@ onLinux {
   # own rules, and copy-text once it names the most bytes of text its
   # clipboard may be handed. What differs is each program, the Mac's
   # build, which asks no niri.
-  a-mac-declares-the-acts-it-sets-limits-for =
+  a-mac-declares-the-acts-it-sets-bounds-for =
     let
       hosts = [ "pages.example" ];
       mac = bareDarwin [
@@ -229,7 +229,7 @@ onLinux {
       ];
       inherit (mac.config.jitsusama.mycelium) acts actsDeclared;
     in
-    holds "a-mac-declares-the-acts-it-sets-limits-for"
+    holds "a-mac-declares-the-acts-it-sets-bounds-for"
       "A Mac naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, each run by its own build of the program."
       (
         acts.open-page.as == "account"
