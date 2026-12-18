@@ -2942,6 +2942,31 @@ nothing. A record put back as ready over a new link names none
 until its node says it again. A word that could be no machine's
 name reads as absent and costs a record only the word.
 
+Its `carried_unwhole` is a count: how many sessions it carried off
+that no settling says whole elsewhere, said by its own node alone.
+The node counts the newest carry of each session that it ordered
+from this machine in the last seven days, where that session left:
+it is seen running on the machine the carry named, or it wrote its
+done file here since the carry was ordered and is seen neither
+here nor refusing. Such a carry is unwhole where the newest line
+the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
+other than `"whole": true`, and where the node keeps neither such
+a line nor an answer of its settling. A carry ordered more than
+seven days ago is not counted, unwhole or not, so a count of 0
+says nothing of a session that left before that. A carry answered
+before the oldest such line the node holds was kept, with no line
+of its own, was settled by a node from before this word and isn't
+counted. The count is made from those files, never from what a run
+of the node remembers, once in 10 s at the most, so a session that
+left inside the last 10 s may not be in it. It changes as a
+session leaves, as a carry settles and as a carry passes its seven
+days. It is absent from a machine only measured, from a node from before
+the key, from one that settles no carries and from one that can't
+read its carries or those lines: absent is no count of none, and
+no node writes 0 for it. A word that is no count from 0 to
+4294967295 reads as absent and costs a record only the word.
+Nothing acts on it: it stops and holds no machine.
+
 Its `made_by` names the machine that made it, as its node reads that
 for itself: from the record laid as the machine was made, on a
 machine that declares itself a worker. It is a machine's word of its
@@ -4131,7 +4156,8 @@ machines is named in 64 bytes or fewer, the line and its newline are
 so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
 `accelerators`, `agents_slice`, `attended`,
-`beside`, `booted`, `built_from`, `declared`, `disk_band`,
+`beside`, `booted`, `built_from`, `carried_unwhole`, `declared`,
+`disk_band`,
 `disk_uses`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
@@ -8281,7 +8307,11 @@ same before those four are read and after. Launchd is asked by
 command writes holds the login's environment, so the node reads two
 of its lines, the one that says launchd runs the job and the one that
 names the job's process, and keeps, logs and sends nothing else of
-it. That program answers for each
+it. A Mac's kernel names a file that has two names by either, so
+the declared program is also taken by the name a store keeps of it
+in the `.links` folder of a folder the program lies under, where
+that name is the same file, and by no other second name. That
+program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the

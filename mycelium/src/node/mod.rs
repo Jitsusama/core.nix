@@ -14092,22 +14092,13 @@ impl<S: Store> Shared<S> {
     /// [`Self::take_build`] as `asked`, a take, asks it at this node's
     /// socket, `from`, `passed` and `vouched` as the ask said them.
     async fn take_said(&self, asked: Request) -> Reply {
-        let Request::Take {
-            machine,
-            kind,
-            path,
-            from,
-            passed,
-            vouched,
-            onward,
-        } = asked
-        else {
+        let Request::Take(of) = asked else {
             return Err("only a take is answered so".to_owned());
         };
         let take = crate::take::Take {
-            kind,
-            path,
-            onward,
+            kind: of.kind,
+            path: of.path,
+            onward: of.onward,
             named: false,
         };
         // What the end knows of who vouched is read beside the
@@ -14116,8 +14107,11 @@ impl<S: Store> Shared<S> {
         // process that reaches this socket can have the node
         // keep that a room vouched for a take none did, which
         // PROTOCOL.md says of `passed_on` (council 000192, F9).
-        let said = (from, passed.then_some(crate::take::Passed::of(vouched)));
-        self.take_build(&machine, take, said).await
+        let said = (
+            of.from,
+            of.passed.then_some(crate::take::Passed::of(of.vouched)),
+        );
+        self.take_build(&of.machine, take, said).await
     }
 
     /// Has `machine` take the signed build `take` names, and logs who
@@ -22770,13 +22764,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
     match request {
         Ok(Request::Start(asked)) => shared.start_said_behind(asked).await.into(),
         Ok(Request::Takes(asked)) => shared.would_take(&asked).await.into(),
-        Ok(Request::Relayed {
-            from,
-            start,
-            proven,
-            made,
-        }) => shared
-            .relayed_marked(&from, start, (proven, made))
+        Ok(Request::Relayed(of)) => shared
+            .relayed_marked(&of.from, of.start, (of.proven, of.made))
             .await
             .into(),
         Ok(Request::Recall(asked)) => shared.recall_for(&asked).await.into(),
@@ -22789,11 +22778,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
-        Ok(Request::Hypha {
-            quest,
-            document,
-            asked_by,
-        }) => shared.hypha(quest, document, asked_by).await.into(),
+        Ok(Request::Hypha(of)) => shared
+            .hypha(of.quest, of.document, of.asked_by)
+            .await
+            .into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Chemosense(asked)) => shared.chemosense(asked).await.into(),
         Ok(Request::Steer(told)) => shared.steer(&told).await.map_err(String::from).into(),
@@ -22822,7 +22810,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
-        Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
+        Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(of) if sensed::senseable::is_one(&of) => shared.of_a_sense(of).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
@@ -30090,15 +30078,17 @@ esac
         let store = Memory::default();
         let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
         asks_as_person(&socket);
-        let relayed = |proven: bool| Request::Relayed {
-            from: "tern".to_owned(),
-            proven,
-            made: false,
-            start: Start {
-                work: work(Vec::new()),
-                command: vec!["pi".to_owned()],
-                ..bare_start()
-            },
+        let relayed = |proven: bool| {
+            Request::Relayed(crate::wire::RelayedStart {
+                from: "tern".to_owned(),
+                proven,
+                made: false,
+                start: Start {
+                    work: work(Vec::new()),
+                    command: vec!["pi".to_owned()],
+                    ..bare_start()
+                },
+            })
         };
         let end = |held: &str, from: &str| Request::EndStart {
             held: held.to_owned(),
@@ -30171,12 +30161,12 @@ esac
                 .is_err_and(|why| why.starts_with("the person stopped agents")),
             "this client is judged an agent and the stop is read: {asked_here:?}"
         );
-        let relayed = Request::Relayed {
+        let relayed = Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: true,
             made: false,
             start,
-        };
+        });
 
         let held = held_by(&ask(socket.clone(), relayed).await);
         let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).expect("a book");
@@ -30243,12 +30233,12 @@ esac
             (true, &json!({"cell": "TERN01"})),
             "a start refused is booked with who asked for it: {line}"
         );
-        let relayed = Request::Relayed {
+        let relayed = Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: true,
             made: false,
             start: saying(json!("person")),
-        };
+        });
         held_by(&ask(socket.clone(), relayed).await);
         let line = booked();
         assert_eq!(
@@ -39149,11 +39139,11 @@ esac
             Some(places),
         );
         let asking = |quest: &str, document: Option<&str>| {
-            let asked = Request::Hypha {
+            let asked = Request::Hypha(crate::wire::HyphaAsked {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
                 asked_by: None,
-            };
+            });
             ask(socket.clone(), asked)
         };
         let asked = |quest: &str, document: &str| asking(quest, Some(document));
@@ -41069,12 +41059,12 @@ exec sleep 30 >/dev/null 2>&1
             "made_by": {"cell": "OAR002"},
         }))
         .expect("a start with a title and a maker");
-        let relayed = Request::Relayed {
+        let relayed = Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: true,
             made: false,
             start,
-        };
+        });
         let asking = tokio::spawn(ask(socket.clone(), relayed));
         // Nothing tells a test when a holder has written its record, so
         // it looks again every few milliseconds until its socket stands,
@@ -42696,7 +42686,7 @@ exec sleep 30 >/dev/null 2>&1
 
     /// A take of the build of `kind` at `path`, asked of kestrel.
     fn take_of_kestrel(kind: crate::take::Kind, path: &Path) -> Request {
-        Request::Take {
+        Request::Take(crate::wire::TakeAsked {
             machine: "kestrel".to_owned(),
             kind,
             path: path.to_owned(),
@@ -42704,7 +42694,7 @@ exec sleep 30 >/dev/null 2>&1
             passed: false,
             vouched: None,
             onward: crate::take::Onward::No,
-        }
+        })
     }
 
     /// Tells the node that takes builds with `builds` that its own
@@ -42862,7 +42852,7 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (socket, builds, _node, mut lines) =
             skiff_beside_tern(dir.path(), &Memory::default()).await;
-        let asked = Request::Take {
+        let asked = Request::Take(crate::wire::TakeAsked {
             machine: "tern".to_owned(),
             kind: crate::take::Kind::Mycelium,
             path: socket.with_file_name("store").join(store_entry("mycelium")),
@@ -42870,7 +42860,7 @@ exec sleep 30 >/dev/null 2>&1
             passed: false,
             vouched: None,
             onward: crate::take::Onward::No,
-        };
+        });
         assert_eq!(
             ask(socket.clone(), asked).await,
             Err(no_worker_of_skiffs("tern")),
@@ -43387,14 +43377,16 @@ exec sleep 30 >/dev/null 2>&1
         fs::write(near_socket.with_file_name("declared.json"), declared)
             .expect("what skiff declares is written");
         let build = stand_in_nix(&far_socket).join(store_entry("mycelium"));
-        let take_of = |machine: &str| Request::Take {
-            machine: machine.to_owned(),
-            kind: crate::take::Kind::Mycelium,
-            path: build.clone(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: crate::take::Onward::No,
+        let take_of = |machine: &str| {
+            Request::Take(crate::wire::TakeAsked {
+                machine: machine.to_owned(),
+                kind: crate::take::Kind::Mycelium,
+                path: build.clone(),
+                from: None,
+                passed: false,
+                vouched: None,
+                onward: crate::take::Onward::No,
+            })
         };
         assert_eq!(
             ask(near_socket.clone(), take_of("wren")).await,
@@ -43477,7 +43469,7 @@ exec sleep 30 >/dev/null 2>&1
         let store = Memory::default();
         let (socket, _builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
         let path = socket.with_file_name("store").join(store_entry("mycelium"));
-        let take_of = |machine: &str, from: Option<&str>| Request::Take {
+        let fields_of = |machine: &str, from: Option<&str>| crate::wire::TakeAsked {
             machine: machine.to_owned(),
             kind: crate::take::Kind::Mycelium,
             path: path.clone(),
@@ -43486,6 +43478,7 @@ exec sleep 30 >/dev/null 2>&1
             vouched: None,
             onward: crate::take::Onward::No,
         };
+        let take_of = |machine: &str, from: Option<&str>| Request::Take(fields_of(machine, from));
         assert_eq!(
             ask(socket.clone(), take_of("tern", Some("kestrel"))).await,
             Err(no_worker_of_skiffs("tern")),
@@ -43498,11 +43491,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         // A take of skiff itself is its own node's to answer: one
         // spelled as no store path is refused as that.
-        let mut itself = take_of("skiff", None);
-        if let Request::Take { path, .. } = &mut itself {
-            *path = PathBuf::from("/tmp/no-store-path");
-        }
-        let refused = ask(socket.clone(), itself)
+        let mut itself = fields_of("skiff", None);
+        itself.path = PathBuf::from("/tmp/no-store-path");
+        let refused = ask(socket.clone(), Request::Take(itself))
             .await
             .expect_err("no store path is taken");
         let unspelled = crate::take::spelled(Path::new("/tmp/no-store-path"))
@@ -43752,7 +43743,7 @@ exec sleep 30 >/dev/null 2>&1
         let path = "/nix/store/x Permission denied (publickey)";
         // No link reaches osprey, which only a take that got so far says.
         for machine in ["skiff", "kestrel", "osprey"] {
-            let asked = Request::Take {
+            let asked = Request::Take(crate::wire::TakeAsked {
                 machine: machine.to_owned(),
                 kind: crate::take::Kind::Harness,
                 path: path.into(),
@@ -43760,7 +43751,7 @@ exec sleep 30 >/dev/null 2>&1
                 passed: false,
                 vouched: None,
                 onward: crate::take::Onward::No,
-            };
+            });
             assert_eq!(
                 ask(near_socket.clone(), asked).await,
                 Err(format!(
@@ -48323,11 +48314,13 @@ esac
             command: vec!["pi".to_owned()],
             ..bare_start()
         };
-        let relayed = || Request::Relayed {
-            from: "tern".to_owned(),
-            proven: false,
-            made: false,
-            start: start.clone(),
+        let relayed = || {
+            Request::Relayed(crate::wire::RelayedStart {
+                from: "tern".to_owned(),
+                proven: false,
+                made: false,
+                start: start.clone(),
+            })
         };
         let unstarted = || Err("skiff's node starts no sessions".to_owned());
         // The test's client runs in the node's own process, so it relays,
@@ -48343,7 +48336,7 @@ esac
         }
         // tern's node placed it here, so here is the only place it starts,
         // whatever its work names, and no paid machine is made for it.
-        let elsewhere = Request::Relayed {
+        let elsewhere = Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: false,
             made: false,
@@ -48352,7 +48345,7 @@ esac
                 may_cost: true,
                 ..start.clone()
             },
-        };
+        });
         let refused = ask(socket.clone(), elsewhere)
             .await
             .expect_err("a relayed start is never placed elsewhere");
@@ -48361,7 +48354,7 @@ esac
             "{refused}"
         );
         // Judged by what skiff is now, not by what tern last heard of it.
-        let lacking = Request::Relayed {
+        let lacking = Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: false,
             made: false,
@@ -48372,7 +48365,7 @@ esac
                 ]),
                 ..start.clone()
             },
-        };
+        });
         let refused = ask(socket.clone(), lacking)
             .await
             .expect_err("skiff reaches no basin");
@@ -48553,7 +48546,7 @@ esac
     /// A start of `command` tern's node relays to skiff, as a reopening
     /// is, saying it `carries` or not.
     fn reopening(command: &[&str], carries: bool) -> Request {
-        Request::Relayed {
+        Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             proven: false,
             made: false,
@@ -48563,7 +48556,7 @@ esac
                 carries,
                 ..bare_start()
             },
-        }
+        })
     }
 
     // Round council-20261126T081422687-000004: one held here before its
@@ -48970,7 +48963,8 @@ esac
             .hold_reopenings(&["s-fresh".to_owned()], None, &[])
             .expect("another start holds it");
         let words = ["pi", "--session", "s-fresh", "--thinking", "high"];
-        let Request::Relayed { start, .. } = reopening(&words, false) else {
+        let Request::Relayed(crate::wire::RelayedStart { start, .. }) = reopening(&words, false)
+        else {
             panic!("a relayed start");
         };
         assert_eq!(
@@ -49009,7 +49003,8 @@ esac
         };
         let back = crate::carry::arriving("QEST-20261112-HARBOR", "tern", "skiff", &done, None);
         let words: Vec<&str> = back.command.iter().map(String::as_str).collect();
-        let Request::Relayed { start, .. } = reopening(&words, true) else {
+        let Request::Relayed(crate::wire::RelayedStart { start, .. }) = reopening(&words, true)
+        else {
             panic!("a relayed start");
         };
         for (held, word) in [("s-away", false), ("s-aw", true)] {
@@ -52641,16 +52636,18 @@ exec sleep 30 >/dev/null 2>&1
         let store = Memory::default();
         let (stop, node) = node(&store, "skiff", Vec::<Piped>::new(), Some(holds), &socket);
         asks_as_person(&socket);
-        let relayed = |once: &str| Request::Relayed {
-            from: "tern".to_owned(),
-            proven: false,
-            made: false,
-            start: Start {
-                work: work(Vec::new()),
-                command: vec!["pi".to_owned()],
-                once: Some(once.to_owned()),
-                ..bare_start()
-            },
+        let relayed = |once: &str| {
+            Request::Relayed(crate::wire::RelayedStart {
+                from: "tern".to_owned(),
+                proven: false,
+                made: false,
+                start: Start {
+                    work: work(Vec::new()),
+                    command: vec!["pi".to_owned()],
+                    once: Some(once.to_owned()),
+                    ..bare_start()
+                },
+            })
         };
 
         let first = ask(socket.clone(), relayed("tern-01JRELAY")).await;
@@ -59597,7 +59594,7 @@ exec sleep 30 >/dev/null 2>&1
                 };
                 let reply = match serde_json::from_str::<Request>(&line) {
                     Ok(Request::Machine) => measured.clone(),
-                    Ok(Request::Relayed { .. }) => {
+                    Ok(Request::Relayed(_)) => {
                         let mut kept = fs::read_to_string(&asked).unwrap_or_default();
                         kept.push_str(&line);
                         kept.push('\n');

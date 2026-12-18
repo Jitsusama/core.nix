@@ -214,11 +214,11 @@ fn one<'a>(
 ) -> io::Result<(&'a Path, Value, Duration)> {
     let (socket, ask) = match through {
         Through::Node(socket) => {
-            let ask = Request::Hypha {
+            let ask = Request::Hypha(crate::wire::HyphaAsked {
                 quest: quest.to_owned(),
                 document: document.map(str::to_owned),
                 asked_by: None,
-            };
+            });
             (socket, serde_json::to_value(ask).map_err(io::Error::other)?)
         }
         Through::Worker(socket) => {

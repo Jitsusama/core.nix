@@ -2321,6 +2321,31 @@ while its session runs nowhere or on a third machine, where it read
 `stuck` half an hour after it was kept, until it is seen back. A node
 from before this word shows the record as it is told it.
 
+A `pi-carry settle` of a whole carry says one line more, last, of
+the record its machine keeps of the session it carried:
+`{"kind": "record", "session", "whole"}`, with `lacks`, a list, where
+something that session needs is only on this machine. As the program
+ends, the node keeps what that line said as a line of
+`carried-whole.jsonl` beside `settles.jsonl`: `carry`, `session` and
+`at` as `settles.jsonl` says them, and `whole`, `true` or `false`,
+with `lacks` beside `false`, a count of the things the line named;
+a line that says whole and names something is kept as not whole. A
+program that ran to its end and said no such line of the session, as
+one from before this word does, is kept as a line with no `whole`,
+which is not said whole. A settling of one tree keeps no such line,
+and neither does a program that refused the form, with its exit 2
+or 64, one that didn't run or one a signal ended, so the file is
+written only as a carry settles and a node that settles none makes
+none. Each carry's newest line stands, lines fade as those of
+`settles.jsonl` do, and the file is kept under a lock on
+`carried-whole.jsonl.lock` and moved into place whole. The node
+keeps the program's own line and reads no file of that record, which
+lies where a session's fenced command can write. A line that can't
+be kept is said in the log, and its carry reads as unwhole until a
+later settling of it is kept. What the node makes of these
+lines it says in its machine's record (The Socket,
+`carried_unwhole`).
+
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held
 Session). Such a session marks that hold parked as it leaves, with

@@ -77,12 +77,12 @@ pub(super) async fn relayed_as(
 ) -> Result<&'static str, String> {
     let given = dir.join("given");
     let _ = fs::remove_file(&given);
-    let relayed = Request::Relayed {
+    let relayed = Request::Relayed(crate::wire::RelayedStart {
         from: from.to_owned(),
         start,
         proven,
         made,
-    };
+    });
     match answered(link, Ok(relayed)).await {
         Answer::Ok(_) => {}
         Answer::Err(why) => return Err(why),
