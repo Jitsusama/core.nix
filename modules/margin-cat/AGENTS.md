@@ -45,7 +45,7 @@ must keep, whatever a ruling says, is Joel's.
 What a letter or the puppy means is the margin's to say, not the cat's: the
 cat draws how many the margin counts, with the puppy that brought them sat
 by them, and has it hold one up while the margin says somebody waits: for
-an ask that is waiting on him, until he answers or sends it off. Nothing here names a
+an ask waiting on him, until he answers or sends it off. Nothing here names a
 sound, a count's rule or what an ask does without him, and nothing is
 drawn that settles two asks from one window; those are another's to rule.
 
@@ -837,7 +837,7 @@ rises, level at the top with her eyes open, nose down as she comes in; they stan
 their square, eleven rows clear over her ears; and in a leap the screen puts her
 square over its top as far as her drawing is clear in it, so none of her is cut. In any
 other drawing it's held to the top as it was, and so is a leap that begins or ends over
-the screen's top, which is drawn at the top throughout, so she never snaps up and back as
+the screen's top, drawn at the top throughout, so she never snaps up and back as
 its drawings change. A key that ends a play mid-leap finds her in the air over her
 window: she comes down onto it and lands, as the leap would have, and neither grabs at a
 corner nor shakes a fall off. A hop where she sits is five cells high and a hop along her
@@ -1059,7 +1059,7 @@ its length gave between 24 cells a second and 60. His laptop's own record of 15 
 never shown) says no frame was dropped: she was stepped that slowly. At an amble she was in
 a new place every fifth frame, 24 times a second, and at her trot every other frame; a
 pace between the two can't fall on whole frames, so its steps come two frames apart and
-then three, by turns, which is seen as a shudder. She steps by her
+then three, by turns, seen as a shudder. She steps by her
 drawing's own pixels now, half a cell (`MarginCatScreen.qml`'s `pixel`, a way's `grain`),
 and walks at one of two gaits and nothing between (`MarginCat.js`'s `pace()`): an amble
 of 30 cells a second over a way of up to five of her lengths, a pixel on every other frame
@@ -1593,8 +1593,8 @@ like shit". It's drawn over him now, whole.
   only sat at rest"
 - Held by `margin-cat-chases.qml`: "perched, a teal body lies under its wings and two
   feelers reach out before it"
-- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, held under The
-  Puppy Brings the Letters.
+- Owed since 2026-12-16: the butterfly never a beetle; his flow, under The Puppy Brings
+  the Letters.
 
 ### The Puppy Against the Kitty
 
@@ -1607,7 +1607,7 @@ or off him."
 - Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
 - Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
 - Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
-- Owed since 2026-12-17: timing, his holds on her beat; animation quality, his set-off,
-  his halt, his bag carried in sight.
+- Held by `margin-cat-pets.qml`: "at a trot with no bag, no drawing holds his head still"
+- Owed since 2026-12-17: his holds on her beat; his halt; his bag carried in sight.
 
 [design]: ../../docs/design.md

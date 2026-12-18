@@ -31,6 +31,7 @@ QtObject {
         drops(expect);
         shakes(expect);
         winds(expect);
+        flicks(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -127,6 +128,19 @@ QtObject {
         expect("shaking a fall off, his head tosses a column each way and his feet stay",
             ["puppySettling", "puppyWaiting"].map(shaken),
             [[[1, true, false], [-1, true, false]], [[1, true, false], [-1, true, false]]]);
+    }
+
+    // Trotting, his ear swings on its own beat (the same words of Joel's): two steps of
+    // his trot's eight changed nothing above his legs, bare or with a letter in his jaws.
+    // His ear is flung out behind as his head comes down and swung forward as it comes up,
+    // so each drawing differs above his legs from the one before it.
+    function flicks(expect) {
+        const above = name => Drawings.poses[name].slice(0, 24).map(row => row.slice(0, 24));
+        const strides = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"];
+        const still = trot => strides.filter((on, at) =>
+            above(trot + on).join() === above(trot + strides[(at + 1) % 8]).join());
+        expect("at a trot with no bag, no drawing holds his head still",
+            ["puppyTrotting", "puppyCarrying"].map(still), [[], []]);
     }
 
     // Winding up before his first stride with his pack on (the same words of Joel's; the
