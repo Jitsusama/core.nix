@@ -2,10 +2,11 @@
 
 A record of open work is kept on another machine, which is given only some quests to read. This
 runs where the quests are kept and writes, for each quest that hasn't ended, its id, title,
-status, priority, parent, when it last moved, the sessions its record calls active, and each
-unticked line of its README and its documents that haven't ended: the line's number, the heading
-it sits under and its words, cut at 600 characters. Of a quest that ended lately it writes the
-same of every document of its, as told below, and it writes no other word of any document.
+status, priority, parent, when it last moved, the sessions its record calls active, the ties
+it keeps to other hyphae, and each unticked line of its README and its documents that haven't
+ended: the line's number, the heading it sits under and its words, cut at 600 characters. Of a
+quest that ended lately it writes the same of every document of its, as told below, and it
+writes no other word of any document.
 
     open-quests write --quests FOLDER --into FOLDER [--seen FILE] [--lines FOLDER]
 
@@ -259,6 +260,12 @@ BULLET = re.compile(r"^\s*- ")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 SEAT = re.compile(r"^  - id:\s*(\S+)")
 SEAT_FIELD = re.compile(r"^\s+(status|hostId):\s*(\S+)")
+# A tie a README keeps to another hypha: where one opens, and the two fields that say it.
+TIE = re.compile(r"^  - ")
+TIE_FIELD = re.compile(r"^  [ -] (cause|to):\s*(\S+)")
+CAUSES = ("fuses", "nourishes", "draws")
+# A hypha is tied to a handful of others; a README naming more than this is read no further.
+MOST_TIES = 64
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY"
     r"|AGE-SECRET-KEY-1"
@@ -589,6 +596,34 @@ def sessions(head: list[str]) -> list[Json]:
             name = "host" if field.group(1) == "hostId" else "status"
             last.setdefault(name, field.group(2).strip("\"'"))
     return list(found.values())
+
+
+def ties(head: list[str]) -> list[Json]:
+    """Give each tie a hypha's README keeps to another: its cause and that hypha's id.
+
+    A tie is the claim of the hypha that keeps it, written by the hypha tool. One of a cause
+    that tool doesn't write, or to what is no hypha's id, says nothing; one said twice is
+    one tie.
+    """
+    found: list[Json] = []
+    within = False
+    for line in head:
+        if FIELD.match(line):
+            within = line.startswith("ties:")
+            continue
+        if not within:
+            continue
+        if TIE.match(line):
+            found.append({})
+        field = TIE_FIELD.match(line)
+        if field and found:
+            found[-1].setdefault(field.group(1), field.group(2).strip("\"'"))
+    said: list[Json] = []
+    for tie in found:
+        whole = {"cause": tie.get("cause"), "to": tie.get("to")}
+        if whole["cause"] in CAUSES and QUEST.fullmatch(whole["to"] or "") and whole not in said:
+            said.append(whole)
+    return said[:MOST_TIES]
 
 
 def room(path: pathlib.Path, machine: str) -> tuple[list[Json], list[str]]:
@@ -961,6 +996,7 @@ def read(path: pathlib.Path, clock: Clock) -> Json:
         "title": heading,
         "title_withheld": withheld,
         "sessions": sessions(head) if path.name == "README.md" else [],
+        "ties": ties(head) if path.name == "README.md" else [],
         "items": open_lines(lines, body, clock),
     }
 
@@ -1529,6 +1565,9 @@ def quest(folder: pathlib.Path, seen: Seen, readme: Json, ended: str | None = No
         line["unread_documents"] = unread
     if at_an_end:
         line["left_at_an_end"] = at_an_end
+    if not over and readme.get("ties"):
+        # Said of one kept home too: a tie is another hypha's id, as its parent is.
+        line["ties"] = readme["ties"]
     if readme["home"]:
         # Its documents stay home: no title and no line, only how much it leaves open.
         return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
