@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::named::{realm, weighed};
 use crate::placement::tests::{machine, needing};
-use crate::placements::{Log, Record};
+use crate::placements::{Log, Record, read};
 
 /// The day every placement here is kept under.
 const DAY: jiff::civil::Date = jiff::civil::date(2026, 10, 29);
@@ -47,25 +47,11 @@ fn hash_said(line: &str) -> String {
         .to_owned()
 }
 
-/// The placements `folder` keeps, in the order of their days, and what
-/// reading says of each file whose lines it passed over: no line is
-/// passed over here, each being read as a placement whole.
+/// The placements `folder` keeps from [`DAY`] on, and what reading
+/// says of each file whose lines it passed over: no line is passed
+/// over here, each being read as a placement whole.
 fn read_saying(folder: &Path) -> (Vec<Record>, Vec<String>) {
-    let mut files: Vec<_> = fs::read_dir(folder)
-        .expect("the folder lists")
-        .map(|entry| entry.expect("an entry").path())
-        .filter(|file| file.extension().is_some_and(|kind| kind == "jsonl"))
-        .collect();
-    files.sort();
-    let records = files
-        .iter()
-        .flat_map(|file| {
-            let text = fs::read_to_string(file).expect("a day's file");
-            let read = |line: &str| serde_json::from_str(line).expect("a line is a placement");
-            text.lines().map(read).collect::<Vec<Record>>()
-        })
-        .collect();
-    (records, Vec::new())
+    (read(folder, DAY).expect("the log reads"), Vec::new())
 }
 
 /// The placements `folder` keeps, where reading passed no line over.

@@ -177,6 +177,61 @@ impl Log {
     }
 }
 
+/// Every placement the log in `folder` keeps in the days from `since`
+/// on, in day order, each as its node made it. A folder not yet made
+/// holds none, and a line that doesn't read is passed over, as one cut
+/// short by a crash would be.
+///
+/// # Errors
+///
+/// When the folder or a day's file can't be read.
+pub fn read(folder: &Path, since: jiff::civil::Date) -> io::Result<Vec<Record>> {
+    let mut records = Vec::new();
+    for path in days_since(folder, since)? {
+        let text = fs::read_to_string(path)?;
+        records.extend(
+            text.lines()
+                .filter_map(|line| serde_json::from_str(line).ok()),
+        );
+    }
+    Ok(records)
+}
+
+/// The `<date>.jsonl` files in `folder` named for `since` or a later
+/// day, in day order, for any log kept by the day. A folder not yet
+/// made holds none.
+///
+/// # Errors
+///
+/// When the folder can't be read.
+pub fn days_since(folder: &Path, since: jiff::civil::Date) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut days: Vec<(jiff::civil::Date, PathBuf)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let day = named_day(&path)?;
+            Some((day, path))
+        })
+        .filter(|&(day, _)| day >= since)
+        .collect();
+    days.sort();
+    Ok(days.into_iter().map(|(_, path)| path).collect())
+}
+
+/// The day `path` is named for, where it is a `<date>.jsonl` file.
+fn named_day(path: &Path) -> Option<jiff::civil::Date> {
+    path.file_name()?
+        .to_str()?
+        .strip_suffix(".jsonl")?
+        .parse()
+        .ok()
+}
+
 /// Removes each `<date>.jsonl` file in `folder` from more than
 /// [`KEPT_DAYS`] before `day`, leaving anything not named as a day.
 pub(crate) fn let_go_before(folder: &Path, day: jiff::civil::Date) {
@@ -193,12 +248,7 @@ fn let_go_past(folder: &Path, day: jiff::civil::Date, days: i64) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        let named = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_suffix(".jsonl"))
-            .and_then(|stem| stem.parse::<jiff::civil::Date>().ok());
-        if named.is_some_and(|named| named < oldest)
+        if named_day(&path).is_some_and(|named| named < oldest)
             && let Err(error) = fs::remove_file(&path)
         {
             // An old day left costs disk, never what the day keeps.

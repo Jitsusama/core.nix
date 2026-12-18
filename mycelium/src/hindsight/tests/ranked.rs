@@ -168,13 +168,11 @@ fn a_start_kept_naming_its_machine_regrets_no_machine_that_could_not_take_it() {
     made.work.needs = vec![Need::Machine("kestrel".to_owned())];
     made.decision.judged[1].qualifies = false;
     let folder = tempfile::tempdir().expect("a temporary folder");
-    let log = Log::at(folder.path().join("placements"));
-    log.keep_each(&made, jiff::civil::date(2026, 11, 16))
+    let day = jiff::civil::date(2026, 11, 16);
+    Log::at(folder.path().to_owned())
+        .keep_each(&made, day)
         .expect("kept");
-    let said = std::fs::read_to_string(folder.path().join("placements/2026-11-16.jsonl"))
-        .expect("the day's file");
-    let kept: Record =
-        serde_json::from_str(said.lines().next().expect("a line")).expect("a record");
+    let kept = crate::placements::read(folder.path(), day).expect("the log reads");
     let as_made = judge(std::slice::from_ref(&made), &a_minute_on());
     assert_eq!(
         (as_made.judged, as_made.regrets.len()),
@@ -182,7 +180,7 @@ fn a_start_kept_naming_its_machine_regrets_no_machine_that_could_not_take_it() {
         "as it was made it is judged, and skiff, which is not the machine named, is no regret"
     );
     assert_eq!(
-        judge(&[kept], &a_minute_on()),
+        judge(&kept, &a_minute_on()),
         as_made,
         "read back from its line hindsight says of it what it said of it as made"
     );

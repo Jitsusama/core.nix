@@ -52046,18 +52046,9 @@ esac
         let Ok(Response::Placement(placement)) = answer else {
             panic!("a placement: {answer:?}");
         };
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("one placement kept: {records:?}");
         };
@@ -52185,15 +52176,7 @@ esac
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
         );
-        let mut records: Vec<placements::Record> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .flat_map(|entry| {
-                let day = fs::read_to_string(entry.expect("an entry").path()).expect("a day");
-                day.lines()
-                    .map(|line| serde_json::from_str(line).expect("a record"))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        let mut records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         // A day's file each, so asks crossing midnight are put back in order.
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
@@ -54762,18 +54745,9 @@ exec sleep 30 >/dev/null 2>&1
                 && why.ends_with(&format!("osprey lacks 7 cores free{NO_FLAG}")),
             "a refusal recast opens with the words all the same: {why}"
         );
-        let days: Vec<PathBuf> = fs::read_dir(&kept)
-            .expect("the log's folder")
-            .map(|entry| entry.expect("an entry").path())
-            .collect();
-        let [day] = days.as_slice() else {
-            panic!("one day's file: {days:?}");
-        };
-        let records: Vec<placements::Record> = fs::read_to_string(day)
-            .expect("the day's file")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect();
+        let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
+        assert_eq!(days.len(), 1, "one day's file: {days:?}");
+        let records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("the run's placement kept, once: {records:?}");
         };
@@ -64045,19 +64019,12 @@ esac
 
     /// How many placements the log kept in `kept` placed on `name`.
     fn logged_on(kept: &Path, name: &str) -> usize {
-        let mut placed = 0;
-        for day in fs::read_dir(kept).expect("the log's folder") {
-            let day = day.expect("an entry").path();
-            for line in fs::read_to_string(day).expect("the day's file").lines() {
-                let record: placements::Record = serde_json::from_str(line).expect("a record");
-                if matches!(&record.decision.placement,
-                    Placement::Placed { machine, .. } if machine == name)
-                {
-                    placed += 1;
-                }
-            }
-        }
-        placed
+        let records = placements::read(kept, jiff::civil::Date::MIN).expect("the log reads");
+        let on = |record: &&placements::Record| {
+            matches!(&record.decision.placement,
+                Placement::Placed { machine, .. } if machine == name)
+        };
+        records.iter().filter(on).count()
     }
 
     #[test]

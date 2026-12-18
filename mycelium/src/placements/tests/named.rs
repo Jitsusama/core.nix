@@ -63,16 +63,18 @@ pub(super) fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Re
     }
 }
 
-/// The line `record` is kept as, read back, and how many bytes it is.
+/// The line `record` is kept as, read back, and how many bytes it
+/// and the facts said for it are.
 fn read_back(record: &Record) -> (Record, usize) {
     let folder = tempfile::tempdir().expect("a temporary folder");
-    let log = Log::at(folder.path().join("placements"));
-    log.keep_each(record, jiff::civil::date(2026, 10, 29))
-        .expect("kept");
-    let said = fs::read_to_string(folder.path().join("placements/2026-10-29.jsonl"))
-        .expect("the day's file");
-    let line = said.lines().next().expect("a line");
-    (serde_json::from_str(line).expect("a record"), line.len())
+    let kept = folder.path().join("placements");
+    let log = Log::at(kept.clone());
+    let day = jiff::civil::date(2026, 10, 29);
+    log.keep_each(record, day).expect("kept");
+    let said = fs::read_to_string(kept.join("2026-10-29.jsonl")).expect("the day's file");
+    let mut read = crate::placements::read(&kept, day).expect("the log reads");
+    assert_eq!(read.len(), 1, "the one placement kept reads back");
+    (read.remove(0), said.len())
 }
 
 #[test]
