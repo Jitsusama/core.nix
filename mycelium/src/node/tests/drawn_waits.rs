@@ -2,12 +2,13 @@
 //! than half of the whole, so a machine that stays down is dialled
 //! at most a third oftener for the drawing, and a stretch drawn
 //! after a drop is cut short for the window that asks its turn at
-//! that machine. Time stands still in each but for what the test
-//! waits on.
+//! that machine, and a way a links file names while its node runs
+//! waits the two seconds and no more for a minute. Time stands still
+//! in each but for what the test waits on.
 
 use std::sync::atomic::Ordering;
 
-use super::one_budget::{Fails, Reached, WREN, keeping};
+use super::one_budget::{Fails, Keeping, Reached, WREN, keeping};
 use super::*;
 use crate::link::refused::Bringing;
 
@@ -115,5 +116,203 @@ async fn a_node_of_many_ways_lays_its_window_on_two_seconds_and_not_on_half_the_
         Some(&[13_200, 16_000][..]),
         "nothing reaches wren, and the most its node draws of a wait of 8 seconds is \
          the 13.2 its window makes of two, and of 16 the whole: {waited:?}"
+    );
+}
+
+/// Skiff's node a minute after it began keeping 54 ways, each to an
+/// agents' machine its link stands at, drawing the whole of every
+/// wait: a way it keeps after that is one of 55, so each wait it
+/// draws reaches 11.2 seconds past the two every wait keeps.
+async fn among_many_that_stand() -> Keeping {
+    let mut node = keeping(
+        0,
+        Fails::Dialling(Duration::ZERO),
+        Bringing::drawing(|| 1.0),
+    );
+    for rook in (0..54).map(|number| format!("rook-{number:02}")) {
+        node.keep_reached(&rook);
+    }
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    node
+}
+
+/// When each dial of the way that tells of itself as `way` began,
+/// among `dialled`, in milliseconds.
+fn began(dialled: &[(usize, Duration)], way: usize) -> Vec<u128> {
+    (dialled.iter())
+        .filter(|(machine, _)| *machine == way)
+        .map(|(_, at)| at.as_millis())
+        .collect()
+}
+
+/// A dial that fails the moment it is made.
+const AT_ONCE: Fails = Fails::Dialling(Duration::ZERO);
+
+// A machine just started is named to a node that runs before its
+// sshd listens. Its first dial hung and died, and the wait drawn
+// after it, up to 13.2 seconds where a node keeps 55 ways, lay
+// across the moment its sshd first listened: the machine's login
+// came 12.3 seconds after that moment where a dial out at it would
+// have reached it.
+#[tokio::test(start_paused = true)]
+async fn a_way_named_as_its_node_runs_is_dialled_again_two_seconds_after_each_dial_that_fails() {
+    let mut node = among_many_that_stand().await;
+    let named = tokio::time::Instant::now();
+    node.dialled(named);
+    node.keep_failing(60, Fails::Dialling(Duration::from_secs(13)), 2);
+    tokio::time::sleep(Duration::from_secs(50)).await;
+    assert_eq!(
+        began(&node.dialled(named), 60),
+        [0, 15_000, 30_000, 45_000],
+        "a way a links file's second read names is dialled as it is named, and again two \
+         seconds after each dial that hung thirteen seconds and failed: never while one \
+         is out, and at no 13.2 seconds its node would draw"
+    );
+}
+
+// With no bound, every machine of a start of many would be dialled
+// each two seconds at once, and the two starts a second a node makes
+// in all would go to them alone for a minute.
+#[tokio::test(start_paused = true)]
+async fn no_more_than_four_ways_named_as_their_node_runs_wait_the_two_seconds_at_one_time() {
+    let mut node = among_many_that_stand().await;
+    let named = tokio::time::Instant::now();
+    node.dialled(named);
+    for way in 60..65 {
+        node.keep_failing(way, AT_ONCE, 2);
+    }
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    let dialled = node.dialled(named);
+    let times: Vec<usize> = (60..65).map(|way| began(&dialled, way).len()).collect();
+    let often = times.iter().filter(|times| **times > 5).count();
+    assert_eq!(
+        (often, times.iter().min()),
+        (4, Some(&3)),
+        "of five ways named at one read, four are dialled again two seconds after each \
+         dial that fails and the fifth as any way is, three times in forty seconds: {times:?}"
+    );
+}
+
+// A machine stopped inside its minute is named no longer, and its
+// place is the next machine's being started: held to the minute's
+// end, it would keep that one waiting as any way does while nothing
+// is dialled in its stead.
+#[tokio::test(start_paused = true)]
+async fn a_way_named_no_longer_leaves_its_place_among_the_four_to_one_that_waited_as_any() {
+    let mut node = among_many_that_stand().await;
+    let named = tokio::time::Instant::now();
+    node.dialled(named);
+    let namings: Vec<_> = (60..65)
+        .map(|way| node.keep_failing(way, AT_ONCE, 2))
+        .collect();
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let dialled = node.dialled(named);
+    let before: Vec<usize> = (60..65).map(|way| began(&dialled, way).len()).collect();
+    let fifth = (0..5).min_by_key(|way| before[*way]).unwrap_or_default();
+    namings[(fifth + 1) % 5].unname();
+    tokio::time::sleep(Duration::from_secs(40)).await;
+    let after = began(&node.dialled(named), 60 + fifth).len();
+    assert!(
+        before[fifth] < 3 && after > 5,
+        "of five ways named at one read the one dialled as any way is, {before:?} in ten \
+         seconds, takes the place of one of the four named no longer, and is dialled \
+         again two seconds after each dial that fails from then: {after} in forty seconds"
+    );
+}
+
+// A way whose link stood and dropped inside its minute has a machine
+// that answers: it is no machine still starting, and every node that
+// keeps it dials it then.
+#[tokio::test(start_paused = true)]
+async fn a_way_named_as_its_node_runs_waits_as_any_way_once_its_link_stood() {
+    let mut node = among_many_that_stand().await;
+    let wren = Reached::at("wren", &node.tells);
+    wren.up.store(false, Ordering::Relaxed);
+    let named = tokio::time::Instant::now();
+    node.dialled(named);
+    node.keep_named(wren.clone(), 2);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    wren.up.store(true, Ordering::Relaxed);
+    tokio::time::sleep(Duration::from_secs(15)).await;
+    wren.up.store(false, Ordering::Relaxed);
+    wren.drops();
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert_eq!(
+        began(&node.dialled(named), WREN),
+        [0, 2_000, 4_000, 6_000, 33_200],
+        "wren answers from five seconds after it is named, so the dial six seconds after \
+         brings its link; that link dropped twenty seconds after it was named, wren is \
+         dialled again the 13.2 seconds its node draws after the drop"
+    );
+}
+
+// Left to double inside its minute, the wait of a way whose dials
+// fail at once would stand at ten minutes as the minute ended, for a
+// machine that never came up, and the way would wait five to ten
+// minutes then: longer than with no minute at all.
+#[tokio::test(start_paused = true)]
+async fn a_way_named_as_its_node_runs_starts_doubling_its_waits_as_its_minute_ends() {
+    let mut node = among_many_that_stand().await;
+    let named = tokio::time::Instant::now();
+    node.dialled(named);
+    let naming = node.keep_failing(60, AT_ONCE, 2);
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    naming.afresh(3);
+    tokio::time::sleep(Duration::from_secs(100)).await;
+    let at = began(&node.dialled(named), 60);
+    let waited: Vec<u128> = (at.windows(2))
+        .map(|pair| pair[1].saturating_sub(pair[0]))
+        .collect();
+    let short = (waited.iter()).take_while(|wait| **wait <= 3_000).count();
+    assert!(
+        short >= 25,
+        "in its minute the way is dialled again two seconds after each dial that fails at \
+         once, or as soon after that as seven dials of one machine unheard in fifteen \
+         seconds let it be: {waited:?}"
+    );
+    assert_eq!(
+        waited.get(short..short + 4),
+        Some(&[13_200, 13_200, 13_200, 16_000][..]),
+        "its minute over, though its file named it again half a minute in, its waits are \
+         drawn as any way's and double from two seconds: of 2, 4 and 8 the 13.2 its node's \
+         window makes of two, and of 16 the whole: {waited:?}"
+    );
+}
+
+// A machine whose link rested is dialled again as something is asked
+// of it, and where it was stopped meanwhile it is one being started:
+// the same wait lay across the moment its sshd first listened.
+#[tokio::test(start_paused = true)]
+async fn a_way_whose_rest_ends_after_its_file_changed_waits_two_seconds_as_one_of_the_four() {
+    let mut node = among_many_that_stand().await;
+    let wren = Reached::at("wren", &node.tells);
+    let naming = node.keep_named(wren.clone(), 1);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    naming.afresh(2);
+    assert!(
+        node.at_rest().ask("wren", "nothing is asked of it"),
+        "wren's link stands, and its rest is asked"
+    );
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    wren.up.store(false, Ordering::Relaxed);
+    let woken = tokio::time::Instant::now();
+    node.dialled(woken);
+    assert!(
+        node.at_rest().dial("wren", "a start names it"),
+        "wren's link rests, and is dialled again"
+    );
+    for way in 60..64 {
+        node.keep_failing(way, AT_ONCE, 2);
+    }
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    let dialled = node.dialled(woken);
+    let times: Vec<usize> = (60..64).map(|way| began(&dialled, way).len()).collect();
+    let often = times.iter().filter(|times| **times > 5).count();
+    assert_eq!(
+        (began(&dialled, WREN).len() > 5, often),
+        (true, 3),
+        "wren, whose file's text changed since its node started, is dialled again two \
+         seconds after each dial that fails as its rest ends, and so are three of the four \
+         ways named after it and no more: {times:?}"
     );
 }
