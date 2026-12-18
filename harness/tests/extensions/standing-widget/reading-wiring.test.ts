@@ -250,9 +250,33 @@ describe("a session's own reading, at a landing", () => {
 			unanswered: 1,
 			spent_7d: null,
 			not_known: 0,
+			mission_at: null,
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept()).toEqual([line]);
+	});
+
+	it("keeps in its line when the hypha's mission was stated, as its record holds that time", async () => {
+		seedQuest(questState(), "Calm Water", {
+			id: QUEST,
+			_extra: {
+				asker: "person",
+				purpose: "Keep the osprey's ledger within a day",
+				"done-when": "the ledger closes daily for a week",
+				"mission-by": "cell",
+				"mission-at": "2026-12-15T09:39:29.371Z",
+				"mission-changes": 1,
+			},
+		});
+
+		const { reading } = await loaded().call({ landed: "The fix merged" });
+
+		expect(reading?.split("\n")[3]).toBe(
+			"Mission: stated 15 Dec by its cell; what ends it is a condition.",
+		);
+		expect(recorded().map((line) => [line.mission, line.mission_at])).toEqual([
+			["stated", "2026-12-15T09:39:29.371Z"],
+		]);
 	});
 
 	it("says under its landings what the hypha spent in the seven days before, and keeps it in its line", async () => {
