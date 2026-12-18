@@ -72,6 +72,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_count_above;
 mod own_word_record;
 mod passed_by;
 mod quest_looked;
@@ -12290,13 +12291,13 @@ impl Exchange {
         };
         let len = u64::try_from(merged.len()).unwrap_or(u64::MAX);
         Ok(if !self.worker {
-            Whole::Merged(merge, merged)
+            Whole::Merged(merged)
         } else if merged == ours {
             Whole::Stands
         } else if len > WORKER_LARGEST {
             Whole::As(Settled::Beside)
         } else {
-            Whole::Merged(merge, merged)
+            Whole::Merged(merged)
         })
     }
 
@@ -12331,7 +12332,10 @@ impl Exchange {
     /// off ([`Self::keeping_mark`]) and none being written whose
     /// front matter would land open or whose first line a look
     /// would read no end of ([`Self::keeping_front`]); but a worker's
-    /// copy cut to nothing is let be first ([`Self::letting_be`]).
+    /// copy cut to nothing is let be first ([`Self::letting_be`]), and
+    /// a file of entries held there under a count of this machine's
+    /// own above the one held here is joined with this machine's
+    /// ([`Self::joined_by_entry`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -12342,6 +12346,11 @@ impl Exchange {
     ) -> io::Result<Whole> {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
         let settled = self.letting_be((id, key), (quest, shared), settled, body)?;
+        let both = (ours, theirs);
+        let joined = self.joined_by_entry((id, key), (quest, shared), &settled, both, body)?;
+        if let Some(whole) = joined {
+            return Ok(whole);
+        }
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
         let sent = (body, theirs.hash.as_deref());
@@ -12394,7 +12403,7 @@ impl Exchange {
         self.untaken.front.beside = None;
         let landed = |written: &[u8]| says_nothing(&local(written, &quest.home));
         let whole = match whole {
-            Whole::Merged(_, merged) if landed(merged.as_bytes()).is_some() => {
+            Whole::Merged(merged) if landed(merged.as_bytes()).is_some() => {
                 appended(quest, shared, body)
             }
             whole => whole,
@@ -12484,7 +12493,7 @@ impl Exchange {
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let written = match &whole {
             Whole::As(Settled::Take | Settled::Beside | Settled::Merge(_)) => body,
-            Whole::Merged(_, merged) => Some(merged.as_bytes()),
+            Whole::Merged(merged) => Some(merged.as_bytes()),
             Whole::As(Settled::Keep) | Whole::Stands => None,
         };
         let (true, true, Some(written)) = (self.worker, readme, written) else {
@@ -12705,7 +12714,7 @@ impl Exchange {
                     seen: wrote.and_then(|written| lasting(written, clock())),
                 })
             }
-            Whole::Merged(merge, merged) => {
+            Whole::Merged(merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
                 let body = Some(merged.as_bytes());
                 self.ends_by_worker((id, key), &mut held, body)?;
@@ -12713,7 +12722,7 @@ impl Exchange {
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
-                if merge == Merge::Journey && !self.worker {
+                if is_journey(&shared) && !self.worker {
                     held.ledger.journey = Some(merged);
                 }
                 Some(Entry {
@@ -14394,7 +14403,7 @@ enum Whole {
     /// As it settled by what each end said of it, with nothing read.
     As(Settled),
     /// Merged, into this text.
-    Merged(Merge, String),
+    Merged(String),
     /// The other end's copy holds nothing this end's lacks, a worker's
     /// that adds nothing or a node's that only begins it, so this end's
     /// stands as it is, said newer than the other's, which takes it.
