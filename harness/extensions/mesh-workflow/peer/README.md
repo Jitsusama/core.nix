@@ -109,6 +109,9 @@ add a level every import then names.
   once for the job in an hour, saying how a wait is said so a
   carry takes it: only the session knows whether the command just
   waits.
+- `refusal-written.ts`: where a session's refusal of an ordered
+  carry is written for its node to read, in its hypha's handover
+  for this machine.
 - `order-stands.ts`: how an ordered carry that says how long it
   stands is kept through its refusal, looked at again at each tick
   of the looks' clock, and let go at its time or once withdrawn.
