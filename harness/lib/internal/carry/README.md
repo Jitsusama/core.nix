@@ -293,7 +293,9 @@ hypha put up, kept beside that folder, `waiting-along.ts` for what it
 has waiting on its person under every hypha, and `waiting-went.ts`
 for what the machine it left reads of those its carry named),
 where a start made again begins what arrived, or why no one folder is
-told (`begins.ts`), the folder and the fence an arrived session
+told (`begins.ts`), `begins-hand.ts` for that answer given to a
+room's launcher, which asks before every start of a session by its
+id, with pi-carry's program never loaded, the folder and the fence an arrived session
 starts in and under, as two verbs say them and as an arrival asked
 `--say` says them last (`arrived-says.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
