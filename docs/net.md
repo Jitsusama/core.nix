@@ -319,6 +319,22 @@ read is said after the yes, with whom to ask
 nothing holds the list to the packages but the head that changes one,
 and a writer who merges past the line is stopped by nothing.
 
+A yes for a head that raises a held count is followed by one more
+line too, said before that one: a raise is read by the reader of what
+the gates let by before it merges, so its writer sends that reader
+the head whole by a question and merges at its yes. The check of held
+counts passes for a head that raises the figure itself, so nothing a
+gate builds refuses the raise. A head raises a count where it moves
+`tests/rules/held-counts.nix`, holds the count there at a figure
+higher than origin's main does, and at another than the commit they
+parted at did, so a figure main lowered after the head was cut is not
+read as the head's raise; the file is read by git at each of the
+three and never from a tree. A figure lowered, a count main holds at
+no figure and a head that doesn't move the file say nothing, and a
+file git can't read is said after the yes, with whom to ask
+(`tools/merge-net/src/ready/pull/raised.rs`). The line refuses
+nothing, and a writer who merges past it is stopped by nothing.
+
 A later ask of a head whose status is a yes that names its main reads
 that main back, and keeps the yes with nothing built or weighed where
 main has since moved no path the head moves, or only pages among them
@@ -378,9 +394,16 @@ A head that adds a script to one of those gates adds it to that list.
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
 The checks that judge the whole tree are not built, as they are at every
-merge a head is weighed for: a held count whose room other merges took
-since the yes is crossed by the head that stands on it, and the net says
-so after. A page a program reads by a path the search can't see, one
+merge a head is weighed for, but for one. Where main has moved since the
+yes, the check of held counts is built alone at what the head lands as on
+main as it is (`tools/merge-net/src/ready/merged/held/recount.rs`): a
+count over its figure there that the head raises over what main alone
+counts lets the yes go, with the figures said, and the head is weighed and
+told its rise and the room. A count over by main's lines alone is main's
+own red and the yes stands. Where that count can't be made, on a machine
+that builds no check or with a nix that doesn't end, the yes stands and
+the line says so: a held count crossed then is said by the net after. A
+page a program reads by a path the search can't see, one
 built from parts or a folder read whole, lands joined and unread until
 main's own run, and one revert cures it.
 Main's other moves are asked nothing unless they judge, a lock or the

@@ -639,7 +639,7 @@ describe("a tree remembers which session cut it", () => {
 		});
 
 		it("writes the held key's record where only a twin's names this session", async () => {
-			// World files one tree under two keys; the one held is looked up.
+			// Wharf files one tree under two keys; the one held is looked up.
 			const memory = memoryAt();
 			filedLongAgo(memory, "twin", us);
 			// Asked later than its last use, so the two are told apart.
@@ -1331,7 +1331,7 @@ describe("a tree a sweep is removing", () => {
 	});
 
 	it("marks every record at its path, and refuses each while it goes", async () => {
-		// World keeps one tree under two keys; marking the first alone left
+		// Wharf keeps one tree under two keys; marking the first alone left
 		// the second to be handed out mid-removal.
 		const memory = memoryAt();
 		const tree = ended("snapshot");
@@ -1875,7 +1875,7 @@ describe("a tree a sweep is removing", () => {
 	});
 
 	it("isn't taken unheld while any record at its path names a running session", async () => {
-		// World files one tree under two keys, and a take forgets every
+		// Wharf files one tree under two keys, and a take forgets every
 		// record at the path, so judging the first a listing hands back
 		// would take the folder from a session that filed the other. A
 		// listing comes back in no set order, so each filing is tried.
@@ -2149,7 +2149,7 @@ describe("a tree a sweep is removing", () => {
 	/**
 	 * A stopped mark under one key, and beside it the same tree filed under
 	 * another, unmarked, by a session from before marks held by `owner`, as
-	 * World files one tree under two keys.
+	 * Wharf files one tree under two keys.
 	 */
 	function markedWithTwin(owner: Owner) {
 		const memory = memoryAt();
@@ -2398,7 +2398,7 @@ describe("a tree a sweep is removing", () => {
 	});
 
 	it("forgets only the records still marked, leaving a twin cut afresh", async () => {
-		// World files one tree under two keys; once the folder went, either
+		// Wharf files one tree under two keys; once the folder went, either
 		// may be a new cut's before the removal's end is written.
 		const memory = memoryAt();
 		const tree = ended("snapshot");
@@ -2557,7 +2557,7 @@ describe("a session asking for a tree a sweep is removing", () => {
 	/**
 	 * A tree a sweep is removing, filed under another key than the one
 	 * asked for, at the path its provider hands back for that ask, as
-	 * World files one tree under two keys.
+	 * Wharf files one tree under two keys.
 	 */
 	async function removingTwin(
 		purpose: string,
@@ -2785,7 +2785,7 @@ describe("a session asking for a tree a sweep is removing", () => {
 	});
 
 	it("refuses a tree whose stopped removal fails to finish with its folder gone, through a provider that needs no folder", async () => {
-		// World's release resets a tree's processes and datastores, which
+		// Wharf's release resets a tree's processes and datastores, which
 		// outlive its folder: cut afresh, the tree would meet what the failed
 		// release never undid.
 		const request = asked("datastores-left");

@@ -32,6 +32,7 @@ pub const KNOWN: &[&str] = &[
     "want",
     wants::kept::ungiven::KIND,
     wants::kept::PASSED,
+    wants::kept::answer_held::KIND,
     "talks",
     cells::KIND,
     starts::KIND,

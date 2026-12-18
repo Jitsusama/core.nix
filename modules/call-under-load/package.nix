@@ -32,16 +32,10 @@ in
 rustPlatform.buildRustPackage rec {
   pname = "call-under-load";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./page.html
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./page.html ];
+    beside = [ ../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/call-under-load";
   cargoLock.lockFile = ./Cargo.lock;

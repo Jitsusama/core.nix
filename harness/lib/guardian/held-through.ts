@@ -30,6 +30,13 @@
  * row of a parked session stays on the person's list only once their
  * daemon reads the names, and until it is live on their machine the
  * refusal is all that keeps a younger row there through such a park.
+ *
+ * Their yes on a row may be one their daemon kept while the session
+ * was parked or its node was off (lib/mesh/steer-kept.ts). The line
+ * that tells the session of the pick starts it on the act, so that
+ * line says when the yes was given and how long it was kept, after
+ * its own words and before the call is made again: a message after
+ * it was read once the act was done.
  */
 
 import type {
@@ -37,6 +44,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { type SessionRef, sessionKeyOf } from "../core/session/index.ts";
+import { keptAtTake } from "../internal/session/given-by.ts";
 import { onHeldAsksDue, sayHeldAsks } from "../internal/session/held-asks.ts";
 import {
 	isParking,
@@ -67,10 +75,15 @@ export function heldRowsThrough(
 	pi: ExtensionAPI,
 ): (ctx: ExtensionContext) => void {
 	// A pick on a row is told to the session through this load, and
-	// starts it on the act.
-	const tell = (content: string) =>
+	// starts it on the act: with the age of an answer kept before it
+	// was handed on, which the take that tells it is being given.
+	const tell = (told: string) =>
 		pi.sendMessage(
-			{ customType: HELD_ANSWERED, content, display: true },
+			{
+				customType: HELD_ANSWERED,
+				content: `${told}${keptAtTake()}`,
+				display: true,
+			},
 			// Into the run under way, since their yes runs from the pick.
 			{ triggerTurn: true, deliverAs: "steer" },
 		);

@@ -278,6 +278,8 @@ session's `seat`: prose and what is shown say machine and session.
 | scratch folder | a hypha's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
+| package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
 | background work | a session's background commands, fleets and review rounds together | | `/jobs` |
@@ -729,6 +731,7 @@ now, and keep or stop keeping a folder.
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |
 | disk's account | where a filesystem's room is, as the disk guard says it: its size and free room as read from the disk at the ask, and what each class holds, what keeps the store and what it's held to from what both guards kept; said in full wherever a person's account on a machine could be meant | | `disk-guard account`; a record of kind `disk-account`, keyed `disk-account:<mount>`, which the `disk-account` daemon serves |
 | class | a named share of a disk's account, counted by what only it holds and what it shares: a kind of folder a machine declares, with who makes it and what for, or one of the two the disk guard names itself, swap files and what is in no class | | `account.classes`; `classes` in what `disk-guard account` answers |
+| part of a disk | which share of a machine's disk a class says it is, by one word its machine declares, so a reader that knows none of the machine's paths sums the classes by it; Omnipotus's part is another thing | | a class's `part`, `account.json` |
 | ledger | the disk guard's record of what held each filesystem over two days, so a holder says how much it grew | history | `ledger.json`, a holder's `grew` |
 | keep | Joel telling the disk guard never to clear a folder, with his reason | pin, protect, exclude | `disk-guard keeps` |
 | clear | the disk guard removing builds, caches and waste it may, as a band allows or at once when Joel asks | purge, wipe | `disk-guard clear` |
@@ -824,6 +827,7 @@ The words core.nix is built from. Never a launcher place.
 | terminal kit | the library every Rust command builds on for its shared flags, ink, layout, help, errors and exit codes | | `modules/terminal-kit/` |
 | subject hubs | the library cadence and pain-points read the mycelium's hubs through, each a subject's cells, and keep each need they put to one | | `modules/subject-hubs/` |
 | crate reach | which of core's Rust crates read which, by their manifests' paths, so merge-net and a gate's replay judge alike what main moved beside a change | | `modules/crate-reach/` |
+| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, said once for every crate's package | | `modules/crate-source/` |
 | colour | what a colour means in the theme, such as the accent, apart from a screen's colours | colour role | `jitsusama.theme.colours`, a theme file's `[colours]` |
 | face | one of the theme's typefaces, named by its kind: mono, sans, serif or script | typeface | `jitsusama.theme.font` |
 | serif face | the theme's serif: italic, the desktop's voice, what the launcher says to Joel; upright, the words to read beside a mono name | voice face | `jitsusama.theme.font.serif`, `Theme.serif` |

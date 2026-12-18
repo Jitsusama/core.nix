@@ -104,6 +104,20 @@ pub fn records_believed(trees: &Trees, machine: &str) -> bool {
     whose.believed()
 }
 
+/// The work trees the broker's records of `trees` name, each with
+/// the sessions holding it, as `machine`'s node reads and believes
+/// them where it judges a run ([`Whose::records`]): for a reading
+/// of what each session's trees hold, which nothing is refused or
+/// spared by.
+pub(super) fn recorded(trees: &Trees, machine: &str) -> crate::hold::uses::trees::Recorded {
+    let whose = Whose::of(trees, machine);
+    let named = |record: Record| (record.path, record.sessions);
+    crate::hold::uses::trees::Recorded {
+        trees: whose.records().into_iter().map(named).collect(),
+        all: whose.all_read(),
+    }
+}
+
 /// Where a run asked by `asker`, another machine, in `folder` on
 /// `machine`, this one, stands: in no work tree of `trees`, or in one
 /// of a quest `shares` holds with `asker`.

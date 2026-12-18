@@ -1,7 +1,7 @@
 ''
   A start, or his words to a new session, begun with no window where sessions are held and an
   Ostiole is installed, tells the launcher's foot each end of the
-  press by the name the press gives it, a quest's name or how his words begin: that it was
+  press by the name the press gives it, a hypha's name or how his words begin: that it was
   begun; that it isn't shown yet, once, where its pi hasn't said it runs in the time a start
   is given, the session staying due; that it runs after all, as it is shown in an ostiole
   then; that it is up with nothing raised, where a key or the pointer of his came since the
@@ -42,7 +42,7 @@
   answer; the shell's own asking, run for once, tells what a program printed with how it
   ended and what it wrote of its failing, an end by a signal as no exit of its own; one
   that runs inside a start's time tells the foot nothing; a
-  start to orchestrate a quest is another than one on it; where the machine's pi is
+  start to orchestrate a hypha is another than one on it; where the machine's pi is
   found not to run, or the folder is gone, a window of its own opens as it did and nothing is
   held for it; the journal's line of each such end is one the shell itself wrote, read to its
   why, or to its end where it ends on no minted id; and no line of the shell threw while the case ran

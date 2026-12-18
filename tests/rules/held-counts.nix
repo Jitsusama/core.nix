@@ -618,6 +618,18 @@
 # and that the stop lifts it show only with the manager's real cgroups.
 # By the figure's reviewer VM tests' lines are held 13 higher, at 52059,
 # that test in tests/vm/admin/slices/work-cache-vm-test.py and no more.
+# A machine that only counts its disks runs no guard: a timer's unit
+# counts them, and rests while a file it names is held locked. That the
+# unit is there with no guard beside it, that the kernel's list of locks
+# shows the count a lock another unit's program took, that the unit
+# stays starting through the rest and ends well once the lock is let
+# go, and that a disk walked and a disk read by its trees are kept
+# side by side as root's unit left them, are systemd's and the kernel's
+# doing, which no case of the crate's can show; the rest's own logic is
+# in the crate's cases. VM tests' lines are held 124 higher, at 52183:
+# the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
+# disk-account-vm-test.py, where a read-only disk's count is read from
+# the file it kept, and no more, so the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -634,7 +646,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52059;
+    vm-test-lines = 52183;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

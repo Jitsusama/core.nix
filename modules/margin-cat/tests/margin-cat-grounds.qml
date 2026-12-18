@@ -43,10 +43,12 @@ QtObject {
         expect("her window taken into a column: the column's upper row lies under the row "
             + "at its level, and is its ground",
             Grounds.under([west, upper, lower], half, spans, 1438), upper);
-        expect("a top eight pixels short of the row's end holds it yet, one further doesn't",
-            [Grounds.under([{ left: 968, top: 32, width: 110 }], half, spans, 1438) !== null,
-                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans, 1438)],
-            [true, null]);
+        expect("a top half the puppy's square short of the row's end holds it yet, one "
+            + "further doesn't; nine short, it fell alone from beside her on a real niri",
+            [Grounds.under([{ left: 968, top: 32, width: 102 }], half, spans, 1438) !== null,
+                Grounds.under([{ left: 968, top: 32, width: 101 }], half, spans, 1438),
+                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans, 1438) !== null],
+            [true, null, true]);
         expect("a top at another level, or under a part of the row only, is no ground",
             [Grounds.under([lower], half, spans, 1438), Grounds.under([west], half, spans, 1438)],
             [null, null]);

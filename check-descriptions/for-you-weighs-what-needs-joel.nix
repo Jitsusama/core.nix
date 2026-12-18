@@ -8,7 +8,7 @@
   named as one of the launcher's own acts, even where a line break or a run of spaces hides the
   rest of its name, nor any holding a character outside the closed set it trusts, which holds
   the marks sessions write, saying which of those causes held each back, and keeps a look's act
-  beside a choice held back, answered by a steer to the session that left it or its quest's,
+  beside a choice held back, answered by a steer to the session that left it or its hypha's,
   naming the showing its record counted where it counts one, and
   then in History, and gathers what other sources give it, as Passwords' one to-do, into what
   waits, weighed beside the rest, and what's done, keeps one of those he took out out while
@@ -41,7 +41,7 @@
   Later's drawer say
   what each waits for and how long, and History's how many each source keeps, and lists a
   session its node says stands not presenting only where its record's own weight says
-  sessions wait on it or its quest is the one driven, counted as that weight counts them,
+  sessions wait on it or its hypha is the one driven, counted as that weight counts them,
   the one that has stood longest first, named by its session and since when so one
   standing anew is another, and never from a record out of shape
 ''
