@@ -612,11 +612,13 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
     });
-    // Its harness counts no cost of a day either, which a figure its
-    // harness could say adds; its runs are the watch's alone.
+    // Its harness says what its own calls cost today, a floor said
+    // after why the watch says none; its runs are the watch's alone.
     let no_reading = said("the spend watch has no reading now");
-    let neither =
-        said("the spend watch has no reading now · its harness is older than this figure");
+    let own = said(
+        "the spend watch has no reading now · its own calls at list price, as its harness \
+         counts them by its machine's clock: no run or side call is in it",
+    );
     assert_eq!(
         ["spend", "spend:today", "spend:runs"].map(|id| {
             let row = page(&held, "TIDE01")(id);
@@ -624,8 +626,9 @@ fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
                 .as_str()
                 .map(str::to_owned)
         }),
-        [neither.clone(), neither, no_reading],
-        "a day nothing read says so on the part, its Today and its runs alike"
+        [own.clone(), own, no_reading],
+        "a day nothing read says so on the part, its Today and its runs, the first two \
+         with what its harness counts in its place"
     );
     let silent = contract::inputs_but(|realm| {
         realm["session"]["s-tide01"]["held"] = json!("h-tide01");

@@ -10,20 +10,37 @@ use crate::clock;
 use crate::contract;
 use crate::inputs::Inputs;
 
+/// Why a read watch says no figure of a cell, and why one that read
+/// no day does: what a cause its own harness adds to comes after.
+const UNSAID: &str = "the spend watch's reading says no such figure of this cell";
+const NO_READING: &str = "the spend watch has no reading now";
+
 /// What a figure its own harness counts says in its drawer.
 const OWN: &str = "its own calls at list price, as its harness counts them by its machine's \
-                   clock: no run or side call is in it, and the spend watch says no such \
-                   figure of this cell";
+                   clock: no run or side call is in it";
+
+/// What a span its harness counts nothing over ends its cause with.
+const NONE: &str = "its harness counts no cost of its own calls over this span, and no run \
+                    or side call at all";
 
 /// What a span its harness says nothing of ends its cause with.
 const OLDER: &str = "its harness is older than this figure";
 
 /// What a sum that counts one such cell's floor ends its cause with.
-const COUNTED: &str = "1 of the rest say what their own calls cost at list price, counted \
-                       here as a floor";
+const COUNTED: &str = "1 of the rest say what their own calls cost at list price, each by \
+                       its machine's clock, counted here as a floor";
 
-/// A usage as a harness that counts what its calls cost writes it:
-/// today, the hour and the week, each ending at `until`, and no month.
+/// The contract's moment's date in UTC, as a usage says its day.
+fn day() -> String {
+    clock::text_of(contract::now_ms())
+        .chars()
+        .take(10)
+        .collect()
+}
+
+/// A usage as the harness writes it once it has counted calls
+/// (`harness/lib/mesh/usage.ts`), the tokens left out: today, the
+/// hour, the week and the month, each ending at `until`.
 fn counted(until: i64) -> Value {
     let (since, until) = (
         clock::text_of(contract::now_ms() - 1000),
@@ -31,9 +48,43 @@ fn counted(until: i64) -> Value {
     );
     let span = |cost: f64| json!({"since": since, "until": until, "cost": cost});
     json!({
+        "day": day(),
+        "since": since,
         "until": until,
-        "pi.cost.usd": {"last": 0.1637, "today": 193.82, "hour": span(4.5), "week": span(810.0)},
+        "turns": {"today": 3},
+        "pi.cost.usd": {
+            "last": 0.1637, "today": 193.82,
+            "hour": span(4.5), "week": span(810.0), "month": span(900.0),
+        },
     })
+}
+
+/// The same of a session that has made no call yet (`noUsage`).
+fn uncounted(until: i64) -> Value {
+    json!({
+        "day": day(),
+        "until": clock::text_of(until),
+        "turns": {"today": 0},
+        "pi.cost.usd": {"today": 0},
+    })
+}
+
+/// A cause in two parts, as a drawer dots them.
+fn dotted(first: &str, then: &str) -> String {
+    format!("{first} \u{b7} {then}")
+}
+
+/// The whole right side of the row `id` of `place` as `inputs` make
+/// it, and nothing where they make no such row.
+fn side_at(inputs: &Inputs, place: &str, id: &str) -> Value {
+    let made = contract::made_of(inputs, place, &[]);
+    let row = made.get(&format!("row:{place}:{id}"));
+    row.map_or(Value::Null, |record| record["row"]["side"].clone())
+}
+
+/// What that row says first at its right.
+fn said_at(inputs: &Inputs, place: &str, id: &str) -> Value {
+    side_at(inputs, place, id)[0]["said"].clone()
 }
 
 /// The contract's inputs, with `usage` said by `session`'s presence.
@@ -76,24 +127,23 @@ fn a_cell_the_watch_says_no_figure_of_says_what_its_own_calls_cost_as_a_floor() 
             "about $194+",
             "about $4.50+",
             "about $810+",
-            "\u{2026}",
+            "about $900+",
             "about $0.16"
         ]
         .map(Value::from),
-        "each span still running is a floor, one its harness says nothing of is unread, \
-         and its last answer is an amount"
+        "each span still running is a floor, and its last answer is an amount"
     );
     assert_eq!(
-        ["spend", "spend:today", "spend:hour", "spend:week"]
-            .map(|id| drawn(&running, "SKIF01", id)),
-        [OWN; 4],
-        "the part and each floor say what the figure is, a peek away"
-    );
-    let month = drawn(&running, "SKIF01", "spend:month");
-    assert!(
-        month.starts_with("the spend watch's reading says no such figure of this cell")
-            && month.ends_with(OLDER),
-        "a span neither says waits on both, and says so: {month}"
+        [
+            "spend",
+            "spend:today",
+            "spend:hour",
+            "spend:week",
+            "spend:month"
+        ]
+        .map(|id| drawn(&running, "SKIF01", id)),
+        [(); 5].map(|()| dotted(UNSAID, OWN)),
+        "the part and each floor say why the watch says none and what the figure is"
     );
     assert_eq!(
         (
@@ -104,7 +154,7 @@ fn a_cell_the_watch_says_no_figure_of_says_what_its_own_calls_cost_as_a_floor() 
         (
             "its last answer at list price, as its harness counts it: no side call is in it"
                 .to_owned(),
-            "the spend watch's reading says no such figure of this cell".to_owned(),
+            UNSAID.to_owned(),
             json!([
                 {"key": "verb:copy", "copy": "about $194+"},
                 {"key": "verb:details", "step": "drawer"},
@@ -117,20 +167,57 @@ fn a_cell_the_watch_says_no_figure_of_says_what_its_own_calls_cost_as_a_floor() 
 }
 
 // A figure its harness wrote of a span that has ended says nothing of
-// the span now: the cell has said none since, so none of its own calls.
+// the span now, and one that has made no call counts nothing: neither
+// is none, since what the cell's runs cost is unknown. The page said
+// none of such a cell while its machine's sum said the mark.
 #[test]
-fn a_span_that_ended_says_none_of_its_own_calls_and_an_older_harness_says_its_day_alone() {
+fn a_span_its_harness_counts_nothing_over_waits_and_an_older_harness_says_its_day_alone() {
     let now = contract::now_ms();
     let ended = using("s-skif01", counted(now));
+    let fresh = using("s-skif01", uncounted(now + 60_000));
+    let plain = contract::inputs();
     assert_eq!(
-        sides(&ended, "SKIF01"),
-        ["none", "none", "none", "none", "\u{2026}", "about $0.16"].map(Value::from),
-        "a span that ended at now says none, and its last answer is still its last"
+        (
+            sides(&ended, "SKIF01")[..5].to_vec(),
+            sides(&ended, "SKIF01")[5].clone()
+        ),
+        (vec![Value::from("\u{2026}"); 5], Value::from("about $0.16")),
+        "a span that ended at now is unread, and its last answer is still its last"
     );
     assert_eq!(
-        ["spend", "spend:today"].map(|id| drawn(&ended, "SKIF01", id)),
-        [OWN; 2],
-        "and says that none is of its own calls alone"
+        sides(&fresh, "SKIF01").to_vec(),
+        vec![Value::from("\u{2026}"); 6],
+        "a cell that has made no call says no span, and no turn"
+    );
+    for inputs in [&ended, &fresh] {
+        assert_eq!(
+            [
+                "spend",
+                "spend:today",
+                "spend:hour",
+                "spend:week",
+                "spend:month"
+            ]
+            .map(|id| drawn(inputs, "SKIF01", id)),
+            [(); 5].map(|()| dotted(UNSAID, NONE)),
+            "and each says its harness counts nothing, after why the watch says none"
+        );
+        // A sum counts no floor of nothing, so it says what it did
+        // before the cell said any usage.
+        for place in ["machine/harbour", "network/repo.charts"] {
+            for id in ["spend", "spend:hour", "spend:week", "spend:month"] {
+                assert_eq!(
+                    side_at(inputs, place, id),
+                    side_at(&plain, place, id),
+                    "{place}: {id} counts nothing of a cell whose harness counts nothing"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        drawn(&fresh, "SKIF01", "spend:turn"),
+        "its harness has not said what an answer of its cost yet",
+        "a harness that counts cost and has counted no answer is not older than a turn"
     );
     // A harness from before `until` says the day it counts and no span
     // but today.
@@ -138,8 +225,7 @@ fn a_span_that_ended_says_none_of_its_own_calls_and_an_older_harness_says_its_da
         let cost = json!({"last": 0.1637, "today": 193.82});
         using("s-skif01", json!({"day": day, "pi.cost.usd": cost}))
     };
-    let today: String = clock::text_of(now).chars().take(10).collect();
-    let (on_its_day, later) = (old(today), old("2026-01-01".to_owned()));
+    let (on_its_day, later) = (old(day()), old("2026-01-01".to_owned()));
     assert_eq!(
         (
             sides(&on_its_day, "SKIF01"),
@@ -164,7 +250,7 @@ fn a_span_that_ended_says_none_of_its_own_calls_and_an_older_harness_says_its_da
             && drawn(&later, "SKIF01", "spend").ends_with(OLDER),
         "and the mark says its harness is older than a figure of today"
     );
-    for inputs in [&ended, &on_its_day, &later] {
+    for inputs in [&ended, &fresh, &on_its_day, &later] {
         contract::page_caused(inputs, "cell/SKIF01");
     }
 }
@@ -185,6 +271,46 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
         "about $0.16",
         "and its last answer, which the watch says of no single cell"
     );
+    // Nor does its machine count the harness's beside the watch's.
+    let plain = contract::inputs();
+    for id in [
+        "spend",
+        "spend:hour",
+        "spend:week",
+        "spend:month",
+        "spend:cell:TIDE01",
+    ] {
+        assert_eq!(
+            side_at(&both, "machine/heron", id),
+            side_at(&plain, "machine/heron", id),
+            "machine/heron: {id} says the watch's figure alone of a cell it names"
+        );
+    }
+    // The day's book alone names a cell's today, in words: its page
+    // says those, so no sum or list takes its harness's in their place.
+    let day_alone = |usage: Value| {
+        contract::inputs_but(|realm| {
+            realm["spend"]["sessionsOver"]["s-tide01"] = Value::Null;
+            realm["session"]["s-tide01"]["presence"]["usage"] = usage;
+        })
+    };
+    let (worded, before) = (day_alone(counted(now + 60_000)), day_alone(Value::Null));
+    assert_eq!(
+        (
+            sides(&worded, "TIDE01")[1].clone(),
+            sides(&worded, "TIDE01")[2].clone(),
+            side_at(&worded, "machine/heron", "spend"),
+            side_at(&worded, "machine/heron", "spend:cell:TIDE01"),
+        ),
+        (
+            Value::from("$7.88"),
+            Value::from("about $4.50+"),
+            side_at(&before, "machine/heron", "spend"),
+            Value::Null,
+        ),
+        "a today the day's book words is the watch's on its page, in its machine's sum \
+         and among its costliest, and an hour no book says is its harness's"
+    );
     both.sharing = true;
     let mut shared = using("s-skif01", counted(now + 60_000));
     shared.sharing = true;
@@ -198,6 +324,17 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
         !harbour.contains_key("row:machine/harbour:spend:cell:SKIF01"),
         "nor is the cell listed among its machine's costliest by that floor"
     );
+    let mut bare = contract::inputs();
+    bare.sharing = true;
+    for place in ["machine/harbour", "network/repo.charts"] {
+        for id in ["spend", "spend:hour", "spend:week", "spend:month"] {
+            assert_eq!(
+                side_at(&shared, place, id),
+                side_at(&bare, place, id),
+                "{place}: {id} says no sum of floors on a shared screen"
+            );
+        }
+    }
     // A usage that counts no cost is of a harness older than a turn's.
     let costless = using("s-skif01", json!({"context": {"used": 1, "limit": 2}}));
     assert_eq!(
@@ -216,13 +353,50 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
     );
 }
 
+// A cell the book is trusted to have left out for spending nothing
+// says none on its page, so its harness's floor is in no sum or list.
+#[test]
+fn a_cell_the_book_is_trusted_to_have_left_out_says_none_whatever_its_harness_counts() {
+    let now = contract::now_ms();
+    let mut vouched = contract::inputs_but(|realm| {
+        for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+            realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        }
+        realm["session"]["s-skif01"]["presence"]["usage"] = counted(now + 60_000);
+    });
+    contract::vouching(&mut vouched);
+    assert_eq!(
+        sides(&vouched, "SKIF01")[1..5].to_vec(),
+        vec![Value::from("none"); 4],
+        "the watch's none stands on its page over every span"
+    );
+    assert_eq!(
+        ["spend", "spend:hour", "spend:week", "spend:month"].map(|id| said_at(
+            &vouched,
+            "machine/harbour",
+            id
+        )),
+        ["its cells $4.50", "$0.90", "$31", "$95"].map(Value::from),
+        "so its machine's sums are the watch's whole, with no floor beside them"
+    );
+    assert_eq!(
+        side_at(&vouched, "machine/harbour", "spend:cell:SKIF01"),
+        Value::Null,
+        "and it is not among its machine's costliest"
+    );
+}
+
 // A machine's and a network's AI Spend said the mark over cells the
 // watch reads none of, and that it had read none of them, though each
 // said what its own calls cost.
 #[test]
 fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
     let now = contract::now_ms();
-    let running = using("s-skif01", counted(now + 60_000));
+    // Its harness has counted a call this hour and this week, and none
+    // over the month it says nothing of.
+    let mut usage = counted(now + 60_000);
+    usage["pi.cost.usd"]["month"] = Value::Null;
+    let running = using("s-skif01", usage.clone());
     let plain = contract::inputs();
     // The watch says what another of harbour's cells spent over each
     // span, and nothing of any cell of the charts' network: the cell's
@@ -262,7 +436,7 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
         assert_eq!(
             row("spend:month"),
             before[&format!("row:{place}:spend:month")]["row"],
-            "{place}: and a span the cell says nothing of is as it was"
+            "{place}: and a span its harness counts nothing over is as it was"
         );
         assert_eq!(
             said("spend:cell:SKIF01"),
@@ -275,7 +449,7 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
     // cell's own stands.
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
-        realm["session"]["s-skif01"]["presence"]["usage"] = counted(now + 60_000);
+        realm["session"]["s-skif01"]["presence"]["usage"] = usage.clone();
     });
     let made = contract::made_of(&held, "machine/harbour", &[]);
     let hour = &made["row:machine/harbour:spend:hour"]["row"];
@@ -284,9 +458,23 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
         .unwrap_or_default();
     assert!(
         hour["side"] == json!([{"said": "about $4.50+"}])
-            && why.starts_with("the spend watch has no reading now")
+            && why.starts_with(NO_READING)
             && why.ends_with(COUNTED),
         "with no reading the floor is the cell's own, and says both: {hour}"
+    );
+    assert_eq!(
+        (
+            said_at(&held, "machine/harbour", "spend"),
+            said_at(&held, "network/repo.charts", "spend"),
+            drawn(&held, "SKIF01", "spend:today"),
+        ),
+        (
+            Value::from("its cells about $194+"),
+            Value::from("about $194+ today"),
+            dotted(NO_READING, OWN),
+        ),
+        "and today is the cell's own on both pages, its drawer saying of the watch \
+         only that it has no reading"
     );
     contract::page_caused(&held, "machine/harbour");
     contract::page_caused(&held, "cell/SKIF01");

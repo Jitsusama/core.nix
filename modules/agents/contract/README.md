@@ -924,23 +924,34 @@ On a cell's page as the daemon makes it today:
 - A Turn says what the cell's last answer cost as its own harness
   counts it (`presence.usage`'s `pi.cost.usd.last`), "about $0.16",
   with a drawer that says it is at list price and counts no side
-  call; nothing on a shared screen. It says "…" where the usage has
-  no such figure, its harness being older than it, and where the cell
-  says no usage, since the spend watch says what a turn costs of no
-  single cell yet; its drawer says which.
+  call; nothing on a shared screen. It says "…" where its harness
+  counts cost and has said no answer's yet, where the usage counts no
+  cost at all, its harness being older than the figure, and where the
+  cell says no usage, since the spend watch says what a turn costs of
+  no single cell yet; its drawer says which.
 - A span the watch says no figure of the cell over says what the
   cell's own harness counts (`own_cost.rs`): its own calls at list
   price by its machine's clock, no run or side call among them, so a
-  floor, "about $194+", while the span still runs, and none once it
-  has ended with nothing said since. Its usage says today as a number
-  that its `until` ends, and the hour, week and month each as
-  `{since, until, cost}`; a harness from before `until` says today
-  only while its `day` is now's date in UTC. The figure's drawer says
-  what it is, and the part's does where its Today is so said. A span
-  the usage has no word of says "…", its drawer saying the watch's
-  cause and that its harness is older than the figure. Where the
-  watch says a figure of the cell it alone speaks. A cell's row in a
-  list and its drawer's Spent Today say the watch's figure alone.
+  floor, "about $194+", while the span still runs. Its usage says
+  today as a number that its `until` ends, and the hour, week and
+  month each as `{since, until, cost}`, as the harness writes them
+  (`harness/lib/mesh/usage.ts`); a harness from before `until` says
+  today only while its `day`, its machine's own, is now's date in
+  UTC. The figure's drawer says why the watch says none and then what
+  the figure is, and the part's does where its Today is so said. A
+  span its harness counts nothing over, under a cent so far or ended
+  with nothing said since, says "…" and never none, since what the
+  cell's runs cost is unknown: its drawer says the watch's cause and
+  that its harness counts no cost of its own calls over the span. So
+  does a span the usage has no word of, its drawer saying that its
+  harness is older than the figure, and one whose `until` is further
+  off than a span is long, which says the watch's cause alone. Where
+  the watch says anything of the cell over the span, the day's book's
+  words among it, it alone speaks, on the cell's page, in every sum
+  and among a page's costliest alike. A floor stands on a watched
+  page until the page is next made, which the end of its span alone
+  doesn't bring. A cell's row in a list and its drawer's Spent Today
+  say the watch's figure alone.
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
@@ -1047,10 +1058,11 @@ last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
 figure over the span is counted and has no cause to say. A cell the
 watch says no figure of adds what its own harness says its own calls
-cost over the span (`own_cost.rs`), nothing where the span has ended:
-the sum stays short of it, so a floor, about, and its fact says how
-many of the rest say so ("2 of the rest say what their own calls cost
-at list price, counted here as a floor"). A page's own AI Spend says
+cost over the span (`own_cost.rs`), and no figure where its harness
+counts nothing over it: the sum stays short of it, so a floor, about,
+and its fact says how many of the rest say so ("2 of the rest say
+what their own calls cost at list price, each by its machine's clock,
+counted here as a floor"). A page's own AI Spend says
 the same fact where its today is a floor or "…", and lists such a
 cell among its costliest by that floor, "about $194+", never on a
 shared screen. A sum over a

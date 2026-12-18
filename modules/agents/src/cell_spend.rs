@@ -436,6 +436,17 @@ pub fn over<'a>(inputs: &'a Inputs, quiet: bool, who: Who<'a>, period: &str) -> 
     span(inputs, who, period)
 }
 
+/// Whether the collection `spend` says nothing of `who` over
+/// `period` as its own page reads it ([`over`]): no words of its
+/// span, the day's book's among them, and no trust that a `quiet` one
+/// spent nothing. Only then does the cell's own harness speak
+/// (`own_cost.rs`), on its page and in a sum over it alike.
+#[must_use]
+pub fn unread(spend: Option<&Value>, who: Who, quiet: bool, period: &str) -> bool {
+    let none = seen(spend, false).is_some_and(|watch| nothing(watch, who, quiet));
+    !none && matches!(span_of(spend, false, who, period), Span::Unread)
+}
+
 /// What `who` spent today where the watch says an amount of it, in
 /// the watch's words, and how much to order by: what its row ends with
 /// and its drawer's Spent Today says, and nothing wherever its page's

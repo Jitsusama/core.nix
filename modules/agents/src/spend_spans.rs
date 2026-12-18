@@ -179,7 +179,7 @@ impl Sum {
     fn adds_own(&mut self, cell: &Cell, span: &str, now: i64) {
         if let Some(cost) = own_cost::floor(cell.usage, span, now) {
             self.spent += cost;
-            self.about |= cost >= 0.005;
+            self.about = true;
             self.own += 1;
         }
     }
@@ -187,13 +187,17 @@ impl Sum {
 
 /// What `cells` are known to have spent over `span` where no book of
 /// spans speaks, one that read no day among them: what each says its
-/// own calls cost, a floor, and none where no cell says any.
+/// own calls cost, a floor, and none where no cell says any. One
+/// `book` says words of over the span all the same, as its day's book
+/// may, is left to those words on its own page and adds nothing here.
 #[must_use]
-pub fn owned(cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
+pub fn owned(book: &Book, cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
     let mut sum = Sum::none_of(cells.len());
     sum.over = Over::Cells;
     for cell in cells {
-        sum.adds_own(cell, span, now);
+        if book.unread(cell.session, span) {
+            sum.adds_own(cell, span, now);
+        }
     }
     (sum.own > 0).then_some(sum)
 }
@@ -204,7 +208,7 @@ pub fn owned(cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
 /// where neither speaks.
 #[must_use]
 pub fn told(survey: &Survey, cells: &[&Cell], span: &str, seen: SpendSeen) -> Option<Sum> {
-    let own = || owned(cells, span, survey.now);
+    let own = || owned(&survey.spans, cells, span, survey.now);
     match seen {
         SpendSeen::Hidden => None,
         SpendSeen::Unread => own(),
@@ -250,7 +254,11 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str, now: i64) -> Option<Sum>
                     None => {}
                 }
             }
-            sum.adds_own(cell, span, now);
+            // Its own harness speaks only where its page lets it: a
+            // cell the book says words of and no amount stays unread.
+            if book.unread(cell.session, span) {
+                sum.adds_own(cell, span, now);
+            }
         }
     }
     Some(sum)

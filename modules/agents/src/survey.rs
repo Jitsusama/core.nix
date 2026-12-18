@@ -18,7 +18,7 @@ use serde_json::Value;
 use crate::address;
 use crate::clock;
 use crate::health::Signs;
-use crate::own_cost::{self, Own};
+use crate::own_cost;
 use crate::rent::Rent;
 use crate::said::Said;
 use crate::spoken::Spoken;
@@ -218,29 +218,25 @@ impl<'a> Survey<'a> {
     /// quest, whose figure is all of theirs. A cell the book says no
     /// figure of is listed by what its own harness says its calls cost
     /// (`own_cost.rs`), an estimate and a floor, as the page's sum
-    /// counts it: never on a shared screen, nor of a cell the book is
-    /// trusted to have left out for spending nothing.
+    /// counts it: never on a shared screen, and only where the cell's
+    /// own page lets its harness speak (`Book::unread`).
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
         let mut said = std::collections::HashSet::new();
         let own = |cell: &Cell| {
-            let book = &self.spans;
-            let none = book
-                .spend
-                .is_some_and(|watch| book.nothing(watch, cell.session));
-            match own_cost::over(cell.usage, own_cost::TODAY, self.now) {
-                Own::Floor(cost) if !none && self.spend_seen != SpendSeen::Hidden => {
-                    Some((cost, true))
-                }
-                _ => None,
-            }
+            let shown = self.spend_seen != SpendSeen::Hidden;
+            let unread = shown && self.spans.unread(cell.session, own_cost::TODAY);
+            let floor = || own_cost::floor(cell.usage, own_cost::TODAY, self.now);
+            unread.then(floor).flatten().map(|cost| (cost, true))
         };
         let spent = cells.iter().filter_map(|cell| {
             let quest = self.spans.quest(cell.session);
             if quest.is_some_and(|quest| !said.insert(quest)) {
                 return None;
             }
+            // A figure under nothing is none the watch counted.
             let figure = self.spans.figure(cell.session, "today");
+            let figure = figure.filter(|(spent, _)| *spent >= 0.0);
             let (dollars, estimated) = figure.or_else(|| own(cell))?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });

@@ -272,30 +272,36 @@ impl<'a> Page<'_, 'a> {
 
     /// What the cell spent over `period` where the watch says no
     /// figure of it: what its own harness says its own calls cost
-    /// (`own_cost.rs`), a floor while the span runs and none of them
-    /// once it has ended, with what that is in its drawer. A span its
-    /// harness says nothing of waits on the watch, and on a harness
-    /// that says it where this one is older.
+    /// (`own_cost.rs`), a floor while the span runs, with what that is
+    /// in its drawer after why the watch says none. A span its harness
+    /// counts nothing over, or says nothing of, waits on the watch:
+    /// what the cell's runs cost is unknown, never nothing, and the
+    /// drawer says which of the two its harness says.
     fn own_over(&self, period: &str) -> Says {
-        let word = |key: &str| self.words().spend.word(key).to_owned();
+        let with = |key: &str| {
+            let word = self.words().spend.word(key).to_owned();
+            Spoken::dotted(&[self.unspent(), word])
+        };
         match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
-            Own::Floor(cost) => Says::Noted(Self::about(cost, true), word("ownCalls")),
-            Own::Over => Says::Noted(String::new(), word("ownCalls")),
-            Own::Older => Says::Waits(Spoken::dotted(&[self.unspent(), word("harnessOlder")])),
+            Own::Floor(cost) => Says::Noted(Self::about(cost, true), with("ownCalls")),
+            Own::Nothing => Says::Waits(with("ownNone")),
+            Own::Older => Says::Waits(with("harnessOlder")),
             Own::Unsaid => Says::Waits(self.unspent()),
         }
     }
 
     /// What the cell's last answer cost, as its own harness says it,
     /// which is the one source that says a turn of a single cell: no
-    /// amount on a shared screen, and the mark where its harness says
-    /// none, older than the figure, or the cell says no usage at all.
+    /// amount on a shared screen, and the mark where its harness has
+    /// counted no answer yet, is older than the figure, or the cell
+    /// says no usage at all.
     fn turn(&self) -> Says {
         let word = |key: &str| self.words().spend.word(key).to_owned();
         let usage = &self.presence()["usage"];
         match own_cost::last(usage) {
             Some(_) if self.realm.inputs.sharing => Says::Unsaid,
             Some(cost) => Says::Noted(Self::about(cost, false), word("turnOwn")),
+            None if own_cost::counts(usage) => Says::Waits(word("turnNone")),
             None if usage.is_object() => Says::Waits(word("harnessOlder")),
             None => Says::Waits(word("turnUnsaid")),
         }

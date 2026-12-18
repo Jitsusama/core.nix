@@ -342,7 +342,7 @@ pub fn spenders(place: &str, spent: &[(&Cell, f64, bool)], book: &Book) -> Vec<R
     let parent = ready::key(place, "spend");
     let rows = spent.iter().take(COSTLIEST).map(|(cell, cost, estimated)| {
         let mut cost = maybe_about(dollars(*cost), *estimated);
-        let own = book.figure(cell.session, "today").is_none();
+        let own = book.unread(cell.session, "today");
         if own || book.short(cell.session, "today") {
             cost = cell_spend::floored(&cost);
         }

@@ -597,8 +597,11 @@
             "gen_ai.usage.output_tokens": 38000
           },
           "pi.cost.usd": {
-            "last": 0.1637
+            "last": 0.1637,
+            "today": 6.42
           },
+          "since": "2026-12-14T00:00:00.000Z",
+          "until": "2026-12-15T00:00:00.000Z",
           "turns": {
             "today": 61,
             "last": {
