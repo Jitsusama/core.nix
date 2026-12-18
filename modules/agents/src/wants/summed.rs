@@ -74,13 +74,14 @@ pub(super) fn summed_was(wants: &Value) -> Option<String> {
 /// call whole, sixteen hex, read here as any text that says something
 /// and none where it is anything else.
 ///
-/// A gate whose panel its row can't say whole asks in a line and a
-/// sentence that is every such gate's, and offers nothing. Two calls
-/// of one tool that wrote two things in one place so said the same,
-/// summed alike, and the second was taken for the first ringing again
-/// (two comments on one issue, 2026-12-18). It is said on the want and
-/// not in `ask`, since such a gate says no `ask`, and a harness's
-/// `ask` is its choices. A daemon that reads none leaves every sum as
+/// A gate says a line and the answers it takes, and of the call no
+/// more than its line holds. Two calls of one tool that wrote two
+/// things in one place so said the same, summed alike, and the second
+/// was taken for the first ringing again (two comments on one issue,
+/// 2026-12-18). It is said on the want and not in `ask`, since a
+/// harness's `ask` is its choices, and a gate whose panel its row
+/// can't say whole, which asks in a sentence that is every such
+/// gate's, says none. A daemon that reads no act leaves every sum as
 /// it was, so a harness may say it before its person's daemon sums it.
 fn act(wants: &Value) -> Option<&str> {
     wants["act"].as_str().filter(|act| !act.is_empty())
@@ -491,17 +492,19 @@ mod tests {
 
     /// A gate raised for a guarded call, as a harness raises one, with
     /// the call it is for said (`act`) where `act` names one: where it
-    /// `offers`, an approval whose row says its panel whole and offers
-    /// going ahead; and otherwise one whose row can't, which asks in
-    /// every such gate's sentence and offers nothing.
+    /// `offers`, one that names its own two answers and says no whole
+    /// question, as the two of 18 December did; and otherwise one
+    /// whose row can't say its panel whole, which asks in every such
+    /// gate's sentence and offers nothing.
     fn gate(act: Option<&str>, offers: bool) -> Value {
         let mut want = json!({"id": "approval@2026-12-18T19:44:00.000Z", "kind": "approval",
             "said": "A call waits: comment_post (\"issue\": \"TIDE-42\")",
-            "asked": ANSWERED_AT_WINDOW, "since": "2026-12-18T19:44:00.000Z"});
+            "since": "2026-12-18T19:44:00.000Z"});
         if offers {
-            want["asked"] = json!("Run comment_post\n\n issue: TIDE-42\n body: The tide turned.");
-            want["ask"] = json!({"choices": [{"value": "approve", "label": "Approve"}],
-                "raised": 3});
+            want["ask"] = json!({"choices": [{"value": "approve", "label": "Yes, run it"},
+                {"value": "reject", "label": "No, don't run it"}], "raised": 3});
+        } else {
+            want["asked"] = json!(ANSWERED_AT_WINDOW);
         }
         if let Some(act) = act {
             want["act"] = json!(act);
@@ -519,14 +522,14 @@ mod tests {
     const BEGAN: i64 = 1_797_623_040_000;
 
     /// The sums `gate` had while the daemon read no act of a want,
-    /// offering nothing and offering going ahead: what the daemon at
-    /// ca22c232 served of each, and so what a file written before the
-    /// act was summed keeps.
-    const BEFORE_ITS_ACT: [&str; 2] = ["285f73cf380366c8", "4ac717bc362a4d35"];
+    /// offering nothing and offering its two answers: what the daemon
+    /// at ca22c232 served of each, and so what a file written before
+    /// the act was summed keeps.
+    const BEFORE_ITS_ACT: [&str; 2] = ["285f73cf380366c8", "deb276a49df42c53"];
 
     /// Two calls of one tool that wrote two things in one place said
-    /// one line and one whole question, summed alike, and the second
-    /// read as the first ringing again (two comments on one issue,
+    /// one line and offered the same two answers, summed alike, and the
+    /// second read as the first ringing again (two comments on one issue,
     /// 2026-12-18). A gate says the call it is for (`act`), summed
     /// after the rest, so two calls sum apart and the same call made
     /// again sums as it did. Such a gate is served the sum it had
@@ -593,6 +596,46 @@ mod tests {
         );
     }
 
+    /// Whether `want`, said by SKIFF a second after he put off the ask
+    /// `known` that summed as `under`, is (served put off, holding its
+    /// session put off).
+    fn put_off(known: &str, under: &str, want: &Value) -> (bool, bool) {
+        let mut put_off = PutOff::default();
+        let _ = put_off.put(known, under, 1_000);
+        let record = asks("SKIFF", want, (&put_off, 2_000));
+        let session = json!({"standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": want}});
+        (
+            record["putOff"] == true,
+            put_off.holds_for(Session(&session), 2_000),
+        )
+    }
+
+    /// His yes to the gate `first`, kept while its session was unheard,
+    /// once that session says `anew` in its place, as (whether it was
+    /// kept, the lines said of its loss, the answers to give).
+    fn yes_kept(first: &Value, anew: &Value) -> (bool, usize, usize) {
+        let record = |want: &Value| {
+            let mut record = asks("SKIFF", want, (&PutOff::default(), 0));
+            record["address"] = json!("SKIFF");
+            record
+        };
+        let mut kept = Kept::default();
+        let _ = kept.heard(&[record(first)], |_| Heard::Unheard, BEGAN);
+        let _ = kept.heard(&[], |_| Heard::Unheard, BEGAN + 1);
+        let yes = json!({"want": first["id"], "value": "approve"});
+        let answered = kept.answered("SKIFF", &yes, BEGAN + 2);
+        let lines = kept.heard(&[record(anew)], |_| Heard::Unheard, BEGAN + 3);
+        (answered, lines.len(), kept.to_give(BEGAN + 3).len())
+    }
+
+    /// The name and the sum SKIFF's `want` is served under.
+    fn named(want: &Value) -> (String, String) {
+        let record = asks("SKIFF", want, (&PutOff::default(), 0));
+        let said = |part: &str| record[part].as_str().unwrap_or("none served").to_owned();
+        (said("known"), said("sum"))
+    }
+
     /// A gate he put off or answered before the daemon summed the call
     /// it is for is kept under the sum it had (`BEFORE_ITS_ACT`). Said
     /// with its act it is still that gate: one that offers nothing,
@@ -604,21 +647,8 @@ mod tests {
     #[test]
     fn a_gate_kept_before_its_act_was_summed_is_still_that_gate() {
         let acted = gate(Some("0a1b2c3d4e5f6a7b"), false);
-        let known = asks("SKIFF", &acted, (&PutOff::default(), 0))["known"]
-            .as_str()
-            .unwrap_or("none served")
-            .to_owned();
-        let mut put_off = PutOff::default();
-        let _ = put_off.put(&known, BEFORE_ITS_ACT[0], 1_000);
-        let held = |want: &Value| {
-            let record = asks("SKIFF", want, (&put_off, 2_000));
-            let session = json!({"standing": "running",
-                "presence": {"addresses": ["SKIFF"], "wants": want}});
-            (
-                record["putOff"] == true,
-                put_off.holds_for(Session(&session), 2_000),
-            )
-        };
+        let (known, _) = named(&acted);
+        let held = |want: &Value| put_off(&known, BEFORE_ITS_ACT[0], want);
         let mut worded = acted.clone();
         worded["said"] = json!("A call waits: comment_post (\"issue\": \"TIDE-43\")");
         assert_eq!(
@@ -630,27 +660,51 @@ mod tests {
 
         let acted = gate(Some("0a1b2c3d4e5f6a7b"), true);
         let mut worded = acted.clone();
-        worded["asked"] = json!("Run comment_post\n\n issue: TIDE-43\n body: The tide turned.");
-        let record = |want: &Value| {
-            let mut record = asks("SKIFF", want, (&PutOff::default(), 0));
-            record["address"] = json!("SKIFF");
-            record
-        };
-        let given = |anew: &Value| {
-            let mut kept = Kept::default();
-            let _ = kept.heard(&[record(&gate(None, true))], |_| Heard::Unheard, BEGAN);
-            let _ = kept.heard(&[], |_| Heard::Unheard, BEGAN + 1);
-            let yes = json!({"want": gate(None, true)["id"], "value": "approve"});
-            let answered = kept.answered("SKIFF", &yes, BEGAN + 2);
-            let lines = kept.heard(&[record(anew)], |_| Heard::Unheard, BEGAN + 3);
-            (answered, lines.len(), kept.to_give(BEGAN + 3).len())
-        };
+        worded["said"] = json!("A call waits: comment_post (\"issue\": \"TIDE-43\")");
+        let given = |anew: &Value| yes_kept(&gate(None, true), anew);
         assert_eq!(
             [given(&acted), given(&worded)],
             [(true, 0, 1), (true, 1, 0)],
             "his yes to a gate, kept while its session was unheard, as (whether it was \
              kept, the lines said of its loss, the answers to give) once the gate is said \
              again with its act, then once a gate worded otherwise is said in its place"
+        );
+    }
+
+    /// Every gate that says an act is served the sum every gate that
+    /// reads alike had, so were what is kept of a gate kept under that
+    /// one too, the next gate that reads alike would be taken for it
+    /// and the act would tell nothing apart past the first. What is
+    /// kept of a gate that says its act is kept under the sum with the
+    /// act alone: a gate for another call that reads alike to the
+    /// letter is not the one he put off, and is not given the yes kept
+    /// for the first, whose loss is said; the same call said again is
+    /// both.
+    #[test]
+    fn a_gate_kept_under_its_act_is_no_gate_for_another_call_that_reads_alike() {
+        let [one, other] =
+            ["0a1b2c3d4e5f6a7b", "7b6a5f4e3d2c1b0a"].map(|act| gate(Some(act), false));
+        let (known, sum) = named(&one);
+        assert_eq!(
+            (
+                named(&other).0 == known,
+                put_off(&known, &sum, &one),
+                put_off(&known, &sum, &other)
+            ),
+            (true, (true, true), (false, false)),
+            "whether two gates that read alike for two calls are served under one name, \
+             then whether the one he put off under its sum, and the other, is (served \
+             put off, holding its session put off)"
+        );
+        let [one, other] =
+            ["0a1b2c3d4e5f6a7b", "7b6a5f4e3d2c1b0a"].map(|act| gate(Some(act), true));
+        assert_eq!(
+            [yes_kept(&one, &one), yes_kept(&one, &other)],
+            [(true, 0, 1), (true, 1, 0)],
+            "his yes to a gate that says its act, kept while its session was unheard, as \
+             (whether it was kept, the lines said of its loss, the answers to give) once \
+             the same call is said again, then once another that reads alike is said in \
+             its place"
         );
     }
 
