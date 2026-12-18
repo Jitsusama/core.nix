@@ -194,6 +194,15 @@ function leftSaid(laid: ScratchLaid, from: string): string[] {
 }
 
 /**
+ * How a steer names what lays `session`'s scratch once it has landed:
+ * said by the one steer that awaits it, which is told from every
+ * other by these words (scratch-steer-back.ts).
+ */
+export function laysLater(session: string): string {
+	return `\`pi-carry lays --session ${session}\` lays`;
+}
+
+/**
  * What `session` is told of what `laid` says it was left without of
  * its scratch, where {@link scratchLacks} says it was: it alone
  * knows whether it needs a file, and nothing else it reads says one
@@ -233,7 +242,7 @@ export function scratchLacksSaid(
 		({ path, why }) => path === archive && why.startsWith(ARCHIVE_ABSENT),
 	);
 	const follow = lacked.some(({ why }) => why.startsWith(PARTS_AWAITED));
-	const lays = `\`pi-carry lays --session ${session}\` lays`;
+	const lays = laysLater(session);
 	const asked = `which a pi of this harness asks as a turn of this session next begins on this machine, while this arrival's record still names`;
 	const after =
 		"and the session is told then; nothing else of it is laid later by itself";

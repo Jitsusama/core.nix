@@ -219,6 +219,16 @@ recorded with why and when (`scratchTried`), the session is told
 what it still lacks, and no pi asks for it again: a hand does, with
 the same command, once what kept it is mended.
 
+The pi that tells it takes back, first, the steer the arrival gave
+of a scratch still on its way
+(`lib/internal/carry/scratch-steer-back.ts`). That steer waits in the
+session's inbox until its pi next takes it, which is after the first
+run began: a session whose part landed a tenth of a second after it
+arrived read that its scratch was laid and, as that run ended, that
+it wasn't and files may be missing (18 December). The telling says
+all that steer said that still stands. A steer the inbox's reader
+has claimed already is read as before.
+
 What it gives: the session's notes and labs minutes after a slow
 share, and a record that stops saying its scratch wasn't laid. What
 it costs: one look for a record in each hypha's scratch as a pi's

@@ -244,6 +244,9 @@ and what its packing left where a mebibyte or more of it stayed,
 `scratch-late.ts` for the archive that lands after its arrival came
 on, laid by `pi-carry lays`, which the session's pi asks as a run of
 it begins,
+`scratch-steer-back.ts` for the steer an arrival gave of a scratch
+still on its way, taken out of the session's inbox as its pi tells
+it what a later reading laid,
 `scratch-late-parts.ts` for a scratch's parts that land after its
 arrival came on, which says they follow and reads none until every
 one has landed,

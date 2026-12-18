@@ -78,6 +78,7 @@ import {
 	laysByName,
 	toldLateIn,
 } from "../../lib/internal/carry/scratch-late.ts";
+import { awaitedSteersBack } from "../../lib/internal/carry/scratch-steer-back.ts";
 import {
 	byHand,
 	dropFailedCarries,
@@ -119,6 +120,7 @@ import {
 	nodeSocket,
 } from "../../lib/mesh/node.ts";
 import { codesShown } from "../../lib/mesh/one-line.ts";
+import { steerRoot } from "../../lib/mesh/steer-root.ts";
 
 /** Who asks, as a quit or a host's close names it. */
 const WHO = "carried-away";
@@ -138,6 +140,8 @@ export interface CarriedLooking {
 	readonly lays?: (session: string) => Promise<void>;
 	/** pi's session store, where a log's parent is laid; the machine's unless said. */
 	readonly sessions?: string;
+	/** Where sessions' steer inboxes lie; the machine's unless said. */
+	readonly steers?: string;
 	/** This machine, as its carries name their handover. */
 	readonly here?: string;
 	/** Every session the node holds, or nothing where it didn't answer. */
@@ -355,6 +359,13 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 				return undefined;
 			}
 			if (ctx.sessionManager.getSessionId() !== session) return undefined;
+			// What its arrival steered it of a scratch still on its way is said
+			// anew by this telling, and read after it would say the scratch
+			// wasn't laid.
+			if (told.at !== undefined) {
+				const steers = looking.steers ?? steerRoot(looking.env ?? process.env);
+				awaitedSteersBack(steers, session, told.at);
+			}
 			return {
 				customType: told.at === undefined ? LAYING_TOLD : LAID_LATE_TOLD,
 				content: told.said,
