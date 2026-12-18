@@ -16,9 +16,9 @@
 //! Such work is the node's command's alone to ask. The agents
 //! daemon's ask has no word for it, and tells the node which
 //! surface asked, where the node starts no such session for an ask
-//! that names its asker; so the daemon isn't asked, and the journal
-//! is told that as it is told of any work the command was asked
-//! for. A node from before the word starts nothing, and the line
+//! that names its asker; so neither the daemon nor the node's own
+//! socket (node.rs) is asked, and the journal is told that as it
+//! is told of any work the command was asked for. A node from before the word starts nothing, and the line
 //! says so in its command's words.
 
 use std::ffi::OsString;
@@ -75,7 +75,7 @@ mod tests {
 
     use super::super::agents::tests::{Does, door};
     use super::super::tests::mend;
-    use super::super::{Road, Started, by_either, started};
+    use super::super::{Doors, Road, Started, by_either, started};
     use super::*;
     use crate::cells::tests::work;
     use crate::journal;
@@ -132,7 +132,8 @@ mod tests {
         let (says, on_kestrel) = on_kestrel();
         let undrawn = (&mend(), Draws::Nothing);
         let command = node(&asks, &says, None);
-        let started = by_either(socket, command, &journal, work(), undrawn, None);
+        let doors = Doors::daemon(socket);
+        let started = by_either(doors, command, &journal, work(), undrawn, None);
         assert_eq!(started, Ok(on_kestrel), "the start the command answered");
         assert_eq!(door.asked(), None, "the daemon was asked for it");
         let asked = std::fs::read_to_string(&asks).expect("the asks it kept");
@@ -165,9 +166,9 @@ mod tests {
             }
         };
         let command = || node(&asks, &says, None);
-        let undrawn = started(work(), &mend(), command(), login(Some("none")));
+        let undrawn = started(work(), None, &mend(), command(), login(Some("none")));
         assert_eq!(undrawn, Ok(on_kestrel.clone()), "the start it answered");
-        let drawn = started(work(), &mend(), command(), login(None));
+        let drawn = started(work(), None, &mend(), command(), login(None));
         assert_eq!(drawn, Ok(on_kestrel), "the start it answered, pi drawing");
         let asked = std::fs::read_to_string(&asks).expect("the asks it kept");
         let asked: Vec<&str> = asked.lines().collect();
@@ -190,7 +191,8 @@ mod tests {
         let (says, on_kestrel) = on_kestrel();
         let undrawn = (&mend(), Draws::Nothing);
         let command = node(&asks, &says, Some(&refused));
-        let started = by_either(None, command, &journal, work(), undrawn, None);
+        let doors = Doors::daemon(None);
+        let started = by_either(doors, command, &journal, work(), undrawn, None);
         assert_eq!(started, Ok(on_kestrel), "begun where a machine takes it");
         let asked = std::fs::read_to_string(&asks).expect("the asks it kept");
         let asked: Vec<&str> = asked.lines().collect();

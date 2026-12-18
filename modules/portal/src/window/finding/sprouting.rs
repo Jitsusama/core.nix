@@ -18,8 +18,9 @@
 //! cell first shows it.
 //!
 //! The line says where it started, and that the node's command was
-//! asked for it where the agents daemon wasn't there to ask
-//! (sprout/agents.rs): work the daemon asked for says no road.
+//! asked for it where neither the agents daemon nor the node's
+//! own socket was there to ask (sprout/agents.rs, sprout/node.rs):
+//! work either of those was asked for says no road.
 //!
 //! Work that named no place and has no repository to begin in is
 //! not lost to a refusal, and he isn't asked where: it is asked
@@ -80,9 +81,9 @@ const ASKED: [&str; 2] = ["sprouting", "its cell opens once it's here"];
 const UNHOUSED: [&str; 2] = ["sprouting with no repository", ASKED[1]];
 
 /// What the line says of work the node's command was asked for,
-/// the agents daemon not being there to ask: its session reads as
-/// his own only by what he types to it (sprout/agents.rs), and the
-/// journal says why the daemon wasn't asked.
+/// neither the agents daemon nor the node's own socket being there
+/// to ask: its session reads as his own only by what he types to
+/// it (sprout/agents.rs), and the journal says why neither was.
 const BY_COMMAND: &str = "by the command, not through agents";
 
 /// How long a cell started is awaited where he is: past it the line

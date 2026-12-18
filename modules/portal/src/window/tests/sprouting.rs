@@ -456,6 +456,15 @@ fn a_sprout_the_command_was_asked_for_says_so_and_one_agents_was_says_no_road() 
     runs(&mut opened, "Sprout mend it");
     hears_sprouted(&mut opened, Ok(started(Some("lanes2"))));
     notes(&opened, &["sprouted on kestrel", opens]);
+    // So does the node itself, asked where no daemon listens: it
+    // was told the window asked, as the daemon tells it.
+    runs(&mut opened, "Sprout mend it");
+    let by_node = Started {
+        by: Road::Node,
+        ..started(Some("lanes3"))
+    };
+    hears_sprouted(&mut opened, Ok(by_node));
+    notes(&opened, &["sprouted on kestrel", opens]);
 }
 
 #[test]

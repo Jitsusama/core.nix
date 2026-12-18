@@ -8,7 +8,7 @@
 //! ostiole and mycelium and my entire OS engage with"). So the
 //! window asks the daemon first, on the socket its unit makes under
 //! the login's runtime folder, one line of JSON each way, and the
-//! command only where the daemon isn't there to ask.
+//! node itself or the command only where it isn't there (node.rs).
 //!
 //! Not there is: no runtime folder, as on a Mac; nothing listening;
 //! a daemon with no such ask, or one that keeps it for the launcher;
@@ -23,7 +23,7 @@
 //! elsewhere than here, and the command takes one either way.
 //!
 //! Once the daemon has the line, the work is its to answer for and
-//! is never asked again by the command, whatever follows: a daemon
+//! is never asked again by another road, whatever follows: a daemon
 //! that says the node gave it no answer in time, one that hangs up
 //! and one that says nothing in time may each have started it, and
 //! a second ask could start it twice. The line then says what the
@@ -58,7 +58,7 @@ const TAKES: Duration = Duration::from_secs(5);
 pub(crate) const ID: u64 = 1;
 
 /// The daemon's codes for an ask it didn't send its node, each of
-/// which leaves the work the command's to ask.
+/// which leaves the work another road's to ask.
 const ABSENT: [&str; 4] = ["unknown-ask", "unproved", "no-node", "other-realm"];
 
 /// What a daemon from before it took the window's asks says of one,
@@ -75,7 +75,7 @@ const UNANSWERED: &str = "unanswered";
 
 /// What follows, on the line, each way the daemon may have started
 /// the work and not said so.
-const MAYBE: &str = "the sprout may have started all the same";
+pub(super) const MAYBE: &str = "the sprout may have started all the same";
 
 /// What became of asking the daemon.
 #[derive(Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ pub(super) enum Asked {
     /// nothing is known to have.
     Answered(Result<Started, Vec<String>>),
     /// It wasn't there to ask, and why, for the journal: the work
-    /// is the command's to ask.
+    /// is another road's to ask.
     Absent(String),
 }
 
@@ -97,7 +97,7 @@ pub(crate) fn listens(runtime: Option<OsString>) -> Option<PathBuf> {
 /// Whether `place` is one plain word, as the daemon takes a place's
 /// name (its sprout.rs): letters, figures, `-`, `_` and `.`, opening
 /// with no `-` and not dots alone.
-fn plain(place: &str) -> bool {
+pub(super) fn plain(place: &str) -> bool {
     let lettered = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
     let dots = place.bytes().all(|byte| byte == b'.');
     !place.starts_with('-') && !dots && place.len() <= 200 && place.bytes().all(lettered)

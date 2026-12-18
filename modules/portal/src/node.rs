@@ -50,10 +50,11 @@ const ASKING: Duration = Duration::from_secs(5);
 /// says is near this, and a line with no end fills no memory.
 const ANSWER: usize = 64 * 1024 * 1024;
 
-/// The surface of his this window says asks a steer of his, the one
-/// word the node takes of the program its machine declares as saying
-/// where his keys go (mycelium's `src/node/asker/surface/portal.rs`).
-const SURFACE: &str = "portal";
+/// The surface of his this window says asks a steer of his and new
+/// work of his (sprout/node.rs), the one word the node takes of the
+/// program its machine declares as saying where his keys go
+/// (mycelium's `src/node/asker/surface/portal.rs`).
+pub(crate) const SURFACE: &str = "portal";
 
 pub mod keyed;
 pub mod line;
