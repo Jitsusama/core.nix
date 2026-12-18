@@ -175,6 +175,45 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_asks_or_says_otherwise() {
     );
 }
 
+#[test]
+fn a_done_owed_and_late_is_not_said_owed_on_a_to_do_said_anew_or_otherwise() {
+    let stood = Stood::refusing("harbour is out of reach");
+    let acts = sending(&stood);
+    let shown = shown();
+    let skiffs = Some((SKIFF, shown.as_str()));
+    let owed_as = |afar: &Afar| {
+        let mut told = vec![told_as(&both()[0])];
+        acts.tell(&mut told, afar);
+        told.remove(0).get("owed").cloned()
+    };
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
+    stood.turned_after(60);
+    assert_eq!(
+        (
+            owed_as(&afar()).is_some(),
+            owed_as(&afar_as(saying(SKIFF, 2)))
+        ),
+        (true, None),
+        "a done owed and late is said on the saying he answered, and not on the to-do \
+         its session has said anew, which he never pressed done on: said owed, that \
+         row would stay away as one done"
+    );
+    tell(&acts, &afar());
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
+    stood.turned_after(60);
+    let reworded = Sayer {
+        said: r#"["Said otherwise"]"#.to_owned(),
+        ..saying(SKIFF, 1)
+    };
+    assert_eq!(
+        (owed_as(&afar()).is_some(), owed_as(&afar_as(reworded))),
+        (true, None),
+        "nor on one its session words otherwise under the same count"
+    );
+}
+
 /// The far to-do as its session says it once that session has ended.
 fn gone() -> Sayer {
     Sayer {
