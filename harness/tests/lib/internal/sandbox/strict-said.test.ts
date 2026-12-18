@@ -14,7 +14,7 @@ import {
 // for git's credential helper and its signing key.
 const NODE = {
 	read: ["/run/world-node/delta-token", "/run/world-node/signing"],
-	write: ["/world"],
+	write: ["/wharf"],
 };
 
 describe("a strict session on a machine that grants nothing", () => {
@@ -85,7 +85,7 @@ describe("a strict session on a machine that grants more", () => {
 	});
 
 	it("counts a single grant as one path", () => {
-		expect(strictSaid({ read: ["/world"], write: [] })).toContain(
+		expect(strictSaid({ read: ["/wharf"], write: [] })).toContain(
 			"grants the profile 1 path more",
 		);
 	});

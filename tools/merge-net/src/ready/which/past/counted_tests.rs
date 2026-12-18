@@ -168,7 +168,10 @@ fn a_run_that_stands_by_its_terms_lands_once_the_lists_program_ran_past_a_counte
     assert!(
         said.contains("; (2) passed: in the 1 file both moved since, no line main changed")
             && said.contains(
-                "stands where (4) ends 0, and the head may land once its writer has run \
+                "; (4) passed: `lints-as-mycelium-passes-clippy --locked`, clippy over \
+                 every target as main's check asks it, ended 0 in 7 s in mycelium/ on that \
+                 tree, in the tree's own shell; so a green run of the library whole made on \
+                 that merge's tree stands, and the head may land once its writer has run \
                  `cargo test --test sources` on the tree "
             )
             && said.contains(&format!(

@@ -15,6 +15,7 @@
  */
 
 import { workerSocket } from "../../mesh/worker-socket.ts";
+import { type RoomLayout, roomLayout } from "../room/layout.ts";
 
 /**
  * The goal a room's session went away with by itself, under the rule
@@ -33,12 +34,16 @@ export function onRoom(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /**
- * How the cloud provider names each room it seats, so a machine named
- * so is a room, whoever asked for it and whatever it said it needed.
+ * Whether the machine named `machine` is a room, told from afar: a
+ * place names each room it seats with one opening, which the layout
+ * its machines' config tells holds (`../workplace/room.ts`), so a
+ * machine named so is a room, whoever asked for it and whatever it
+ * said it needed. A place that tells no opening has no machine known
+ * as a room by its name.
  */
-const ROOM_MACHINE_PREFIX = "v2s-gcp-provider-";
-
-/** Whether the machine named `machine` is a room, told from afar. */
-export function isRoom(machine: string): boolean {
-	return machine.startsWith(ROOM_MACHINE_PREFIX);
+export function isRoom(
+	machine: string,
+	layout: Pick<RoomLayout, "machines"> = roomLayout(),
+): boolean {
+	return layout.machines !== undefined && machine.startsWith(layout.machines);
 }

@@ -154,10 +154,10 @@ folder for each thing asked.
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can
   be, whether a talk is a worker's own to reply in, and the following
-  that waited on what the other end declares. The end's file still holds the taking of the frames
-  that ask a following and bring replies, the refusal of a following,
-  and the look that carries replies back. The rules of a steer and of
-  a talk followed are in
+  that waited on what the other end declares. The end's file still holds
+  the taking of the frames that ask a following and bring replies, the
+  refusal of a following, and the look that carries replies back. The
+  rules of a steer and of a talk followed are in
   `steers.rs` in the folder above until it moves in.
 - `told_home.rs`: what a machine tells the machine that made it of
   the carries that left it, and what that machine's end keeps of

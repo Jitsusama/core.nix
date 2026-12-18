@@ -265,8 +265,10 @@ export function runDir(): string {
  * holding the ledgers of that machine's `review/runs` directly, as
  * `runs-from/<node>/*.json`, and on local disk.
  *
- * Filled from outside the harness (a user unit in the machines' own
- * configuration syncs a Mac's ledger here), and only ever read: a
+ * Filled two ways: by whatever outside the harness copies a machine's
+ * ledger here, and by the own-council gate, which lays under a
+ * machine's name what that machine's node handed back when asked for
+ * one change's rounds (rounds-asked.ts). Otherwise only read: a
  * council run on another machine counts toward our own review first,
  * and nothing merges its rounds into this machine's ledger of the same
  * change.

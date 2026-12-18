@@ -24,7 +24,7 @@ describe("carrying a session from code its install has left", () => {
 });
 
 describe("carrying a session to a machine that wouldn't take what it holds", () => {
-	const ROOM = "v2s-gcp-provider-lane-1";
+	const ROOM = "skiff-cloud-room-lane-1";
 	const UNTAKEN = `it holds ~/src/app, which ${ROOM} doesn't take`;
 
 	it("refuses before it ends the run under way, saying what it holds, so the person's run goes on", async () => {

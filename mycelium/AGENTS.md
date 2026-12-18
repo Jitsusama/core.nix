@@ -336,8 +336,12 @@ How this repository keeps Joel's repository standard:
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
   failed, as its (1) to (3), and runs the last on the merge's tree in
-  that tree's own shell, as its (4): one that fails withholds its yes,
-  and one it can't run is said so and stays the writer's. The
+  that tree's own shell, as its (4), where the ask holds
+  `MERGED_TREE_LINTS_HERE` too, which says this machine lints a
+  merged tree: a ready the run road lays holds it, and an ask made
+  on a machine lent for builds sets it (`MERGED_TREE_LINTS_HERE=1`).
+  One that fails withholds its yes, and one it can't run, or isn't
+  asked to, is said so and stays the writer's. The
   library's tests are then laid whole on the landed merge at once,
   their counts said with the landing, and a red there is the writer's
   revert inside ten minutes. Any one unmet, the run is asked again as

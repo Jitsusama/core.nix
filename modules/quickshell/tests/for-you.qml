@@ -1649,6 +1649,12 @@ QtObject {
                 Asks.answersTo({ answers: { want: "w-first" } }, "w-beside")?.answers.want,
                 Asks.answersTo(null, "w-first")],
             [true, true, true, true, "w-first", null]);
+        // A want's record says the machine its session lives on only where this machine
+        // hears of that session through another's node, and nothing else is read as one.
+        expect("a want says the machine its session lives on where it is only heard of here",
+            [Asks.livesOn({ relayedFrom: "kestrel" }), Asks.livesOn({ relayedFrom: 3 }),
+                Asks.livesOn({ answers: null }), Asks.livesOn(null), Asks.livesOn(undefined)],
+            ["kestrel", "", "", "", ""]);
         // A look a session raised beside what it leads with is read as its want is: its
         // session as led by that look, saying so, which LookWants.js reads a look from.
         const asksTwo = { address: "A", presence: { wants: { kind: "question", since: "s1" },
