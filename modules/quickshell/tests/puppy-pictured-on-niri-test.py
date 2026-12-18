@@ -653,6 +653,19 @@ def test_he_goes_up_and_down_a_stack_in_a_middle_third(shell: Shell) -> None:
         time.sleep(2)
         shell.as_account(f"niri msg action focus-window --id {under['id']}")
         burst(shell, heard, "u2-down-a-middle-stack", rests(under, 1), 30 + 30 * SLOW)
+        # The strip scrolled to its start, so the stack is the middle of three on the glass
+        # and either edge is a column and a half away: his way round is the longer.
+        time.sleep(2)
+        shell.as_account(
+            f"niri msg action focus-window --id {beside['id']}; "
+            f"niri msg action focus-window --id {under['id']}"
+        )
+        time.sleep(4)
+        waited(heard, rests(under, 1), 60 + 60 * SLOW, "the letter lies on the centred row")
+        time.sleep(2)
+        note("u3 windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account(f"niri msg action focus-window --id {upper['id']}")
+        burst(shell, heard, "u3-up-a-centred-middle-stack", rests(upper, 1), 30 + 30 * SLOW)
         say_letters(shell, "held")
 
     scene("a stack in a middle third frame-by-frame", play)

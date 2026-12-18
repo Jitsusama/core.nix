@@ -527,7 +527,7 @@
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=4"
       "PICTURED_ONLY=lone stack+halves+middle third"
-      "PICTURED_BURSTS=t3+t4+u1"
+      "PICTURED_BURSTS=u3"
       "PICTURED_STRIP=1776"
     ];
   };
