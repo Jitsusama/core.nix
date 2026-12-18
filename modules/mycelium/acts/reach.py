@@ -4,8 +4,9 @@ Such an act's command runs in a network of its own, where nothing is but a loopb
 run twice around it, and joins that network to the machine's for the hosts the act names and
 for nothing else.
 
-Outside, as `reach.py --host NAME ... -- WORDS`, it starts WORDS, the fence and in it this
-program again, and takes from that second run a socket listening on the fence's loopback. On
+Outside, as `reach.py --host NAME ... [--holding FD ...] -- WORDS`, it starts WORDS, the fence
+and in it this program again, holding each descriptor named of those it was started holding
+itself and no other, and takes from that second run a socket listening on the fence's loopback. On
 it it answers one ask alone: `CONNECT NAME:443`, for a NAME the act names. It then dials that
 host from the machine's own network and carries bytes both ways, reading none of them. Any
 other ask is answered 403 and hung up on: another host, another port, a plain request. It
@@ -94,7 +95,7 @@ async def answer(
                 end.close()
 
 
-async def outside(hosts: frozenset[str], words: list[str]) -> int:
+async def outside(hosts: frozenset[str], holding: list[int], words: list[str]) -> int:
     """Start the words, answer what they ask of the network, and end with their status."""
     ours, theirs = socket.socketpair()
     with ours, theirs:
@@ -104,9 +105,11 @@ async def outside(hosts: frozenset[str], words: list[str]) -> int:
         # Its standard input is this program's own: nothing where the
         # act is fed none, and what its node feeds it where it is.
         started = await asyncio.create_subprocess_exec(
-            *words, env=handed, pass_fds=[theirs.fileno()]
+            *words, env=handed, pass_fds=[theirs.fileno(), *holding]
         )
         theirs.close()
+        for held in holding:
+            os.close(held)
         loop = asyncio.get_running_loop()
         _, sockets, _, _ = await loop.run_in_executor(None, socket.recv_fds, ours, 1, 1)
     if sockets:
@@ -142,12 +145,20 @@ def main() -> int:
     """Run as the outer or the inner of the two, by what was asked."""
     asked = argparse.ArgumentParser(description=__doc__)
     asked.add_argument("--host", action="append", default=[], help="a host the act reaches")
+    asked.add_argument(
+        "--holding",
+        action="append",
+        default=[],
+        type=int,
+        metavar="FD",
+        help="a descriptor open on what the act is told, which what this runs holds too",
+    )
     asked.add_argument("--within", action="store_true", help="run inside the fence")
     asked.add_argument("words", nargs="+", help="what to run, after --")
     said = asked.parse_args()
     if said.within:
         within(said.words)
-    return asyncio.run(outside(frozenset(said.host), said.words))
+    return asyncio.run(outside(frozenset(said.host), said.holding, said.words))
 
 
 if __name__ == "__main__":

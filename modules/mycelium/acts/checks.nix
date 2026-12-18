@@ -273,6 +273,23 @@ let
         }
         // more;
     };
+  # The check of what a reaching act writes and is told, with the
+  # machine it reads (checks-kept.nix).
+  kept = import ./checks-kept.nix {
+    inherit
+      act
+      acts
+      bareNixos
+      holds
+      lib
+      lines
+      refused
+      said
+      self
+      tool
+      wrong
+      ;
+  };
 in
 onLinux {
   # On NixOS each act a machine names for root is a unit that runs the act's one
@@ -693,4 +710,7 @@ onLinux {
         ]
         && !(unfed 16777216)
       );
+
+  # What an act that reaches hosts writes and is told, said beside it.
+  inherit (kept) mycelium-lays-what-a-reaching-act-writes-and-is-told;
 }

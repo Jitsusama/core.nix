@@ -7,7 +7,11 @@
 # sees no network, and one that reaches a host is handed its one word,
 # sees of the account's home only what it names and is joined to that
 # host's port 443 and to nothing else, and one that is fed reads its
-# asker's input within that fence while any other reads none. No node runs here: the account runs the declared words itself, as the node would. The
+# asker's input within that fence while any other reads none, and one
+# that writes a folder of that home keeps what it wrote there and
+# nothing beside it, and reads what a command outside the fence said
+# for it, or never runs where that command failed. No node runs here:
+# the account runs the declared words itself, as the node would. The
 # tests are named-acts-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -96,6 +100,41 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
             "--bytes"
           ];
           says = "counts the bytes it reads, which are none";
+        };
+        # Reaches one host, is fed, writes one folder of the account's
+        # home, which is not there yet, and is told two things: what a
+        # file its fence hides says, and how many bytes the command
+        # that told it could read of what the act is fed.
+        keeps-a-record = {
+          as = "account";
+          takes.input = 1024;
+          reaches = [ "pages.example" ];
+          writes = [ "kept/records" ];
+          told = {
+            WHAT_HOME_HIDES = [
+              "${pkgs.coreutils}/bin/cat"
+              "/home/someone/hidden"
+            ];
+            WHAT_IT_WAS_FED = [
+              "${pkgs.coreutils}/bin/wc"
+              "--bytes"
+            ];
+          };
+          command = [
+            "${pkgs.writeShellScript "keeps-a-record" (builtins.readFile ./named-acts-writes.sh)}"
+          ];
+          says = "says what it was told and fed, and adds a line to its record";
+        };
+        # Is told by a command that fails, so says nothing.
+        is-told-nothing = {
+          as = "account";
+          reaches = [ "pages.example" ];
+          told.NOTHING = [ "${pkgs.coreutils}/bin/false" ];
+          command = [
+            "${pkgs.coreutils}/bin/echo"
+            "ran"
+          ];
+          says = "says it ran, which it never does";
         };
       };
     };

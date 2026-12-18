@@ -12,7 +12,10 @@ and sees no network but its own loopback. One that takes a word and reaches a ho
 the word whole, sees of the account's home only what it names, and is joined to port 443 of
 that host and to nothing else: no other host, no other port, no plain page, and no network
 but a loopback of its own. One that is fed reads what its asker hands it, behind that same
-fence, and one that is not reads nothing of it.
+fence, and one that is not reads nothing of it. One that writes a folder of the account's home
+finds it made, keeps each line it adds there from one run to the next and leaves nothing
+beside it, and reads, in a file it can't change, what a command outside its fence said for it,
+which read none of the act's input; where that command fails, the act's own never runs.
 """
 
 from __future__ import annotations
@@ -141,6 +144,28 @@ def test_an_act_that_is_fed_reads_its_askers_input_and_any_other_reads_none(
 
     assert fed("counts-its-input") == (0, "8\n")
     assert fed("counts-no-input") == (0, "0\n")
+
+
+def test_an_act_that_writes_a_folder_keeps_what_it_wrote_there_and_reads_what_it_was_told(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    words, laid = shlex.join(values["keeps-a-record"]), "/run/mycelium-act"
+    asks = f"cd / && printf 'a review\\n' | runuser -u someone -- env -i {words} 2>&1"
+    told = f"told {laid}/WHAT_HOME_HIDES unseen\ntold {laid}/WHAT_IT_WAS_FED 0\n"
+    up.fail("test -e /home/someone/kept")
+    for _ in range(2):
+        said = up.succeed(asks)
+        assert said == f"{told}fed a review\nwrote its record\nwrote beside it\n"
+    assert up.succeed("cat /home/someone/kept/records/said") == "a line\na line\n"
+    assert up.succeed("stat --format=%U /home/someone/kept/records") == "someone\n"
+    up.succeed(f"! test -e /home/someone/beside && ! test -e {laid}")
+
+
+def test_an_act_told_by_a_command_that_fails_never_runs(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    status, said = asked(up, "someone", values["is-told-nothing"])
+    assert (status, said) == (1, "")
 
 
 def test_the_nodes_account_starts_no_unit_an_act_does_not_name(up: BaseMachine) -> None:
