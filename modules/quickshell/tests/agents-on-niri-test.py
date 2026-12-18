@@ -5280,6 +5280,11 @@ def unreached_answers_laid() -> None:
     UNREACHED.write_text(json.dumps({"answers": entries}))
 
 
+def unreached_kept() -> list[Json]:
+    """Give the answers that reached nobody as the daemon's file keeps them now."""
+    return cast("list[Json]", json.loads(UNREACHED.read_text())["answers"])
+
+
 def in_to_read_holding(shell: Shell, title: str) -> None:
     """Open the launcher in To Read, under Might Interest You, once it holds the row `title`."""
     in_interest(shell)
@@ -8920,6 +8925,37 @@ def turned_back(inbox: Path, steer: Json, why: str) -> None:
     said.write_text(json.dumps({"stage": "failed", "why": why, "at": at}) + "\n")
 
 
+def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chose: str) -> None:
+    """Read the answer `address` turned back, its ask gone, as a row to read, and clear it.
+
+    The daemon keeps it as an answer that reached nobody, by the sentence a turning back is
+    said in and no word of its kind. Its row, by the ask's `title`, says what he `chose`,
+    which the daemon was told as the node took the answer, and his Return clears it there.
+    """
+    ours = [one for one in unreached_kept() if one["address"] == address]
+    whys = [(one.get("answerRefused"), one.get("answerRefusedBy")) for one in ours]
+    assert whys == [("its session turned the answer back", None)], (
+        f"the daemon keeps his answer turned back as {ours}"
+    )
+    in_to_read_holding(shell, title)
+    row = rested_on_unreached(shell, title, "it reached nobody", "Why It Reached Nobody")
+    side = str(row["side"]).replace("\xa0", " ")
+    assert side == f"you answered {chose} \u00b7 it reached nobody", (
+        f"his answer turned back says {side!r} at its side"
+    )
+    assert row["verb"] == "clear", f"Return on his answer turned back says {row['verb']!r}"
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: all(
+            one["gone"]
+            for name, one in zip(shown["rows"], shown["things"], strict=False)
+            if name == title
+        )
+    )
+    kept = [one["address"] for one in unreached_kept()]
+    assert address not in kept, f"the daemon still keeps {kept} once his was cleared"
+
+
 def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
     shell: Shell,
 ) -> None:
@@ -8936,7 +8972,8 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
     order, a session reading his answer after it stopped asking, and the daemon said
     nothing of it unless the node's word of the talk and of the session reached it in one
     waking, which no case can arrange: it keeps the talk of an ask that left and reads
-    it after (modules/agents/src/wants/kept/turned/parted.rs).
+    it after (modules/agents/src/wants/kept/turned/parted.rs). No ask is left to bear that
+    one, so it is a row to read that says what he chose, and his Return clears it.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
@@ -8991,6 +9028,9 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
             "agents: TURNER turned back an answer of the person's to an ask it asks no more: "
             "20 letters of why"
         )
+        # No ask is left to bear that, so it stands to read as one that reached nobody.
+        shell.close_launcher()
+        turned_back_is_read_and_cleared(shell, "TURNER", "Turning Quest", "Right")
     finally:
         (PRESENCE / "turner.json").unlink(missing_ok=True)
         # Each steer and receipt too, as the cases above take theirs back.
