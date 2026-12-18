@@ -18,7 +18,9 @@
 // terminal, autoloaded as the harness's spawn does, in the folder the
 // harness picks and its lists say; the right arrow steps into what's known
 // of it, its purpose and each line its session says among them, each fact
-// a row Return copies. Start a Session there lists the
+// a row Return copies, then its parts, the open hyphae under it and those
+// its cell asked for, those held up first, each its own row to step into,
+// and who asked for it. Start a Session there lists the
 // machines the node places on, each saying how it stands as Machines says
 // it, from the same records.
 import qs
@@ -335,7 +337,13 @@ Provider {
             // Where it stands, as the daemon read its session's presence and
             // its own record: what it is for and what ends it, and what it
             // waits on, does now and last landed, each with when it was said.
-            stands: held.stands ?? {}
+            stands: held.stands ?? {},
+            // Who asked for it, the person or the hypha whose cell did, and
+            // its parts by their ids, those held up first, with how many
+            // more it has than it lists.
+            asked: held.asked ?? null,
+            parts: held.parts?.parts ?? [],
+            partsMore: held.parts?.more ?? 0
         };
     }
 
@@ -484,11 +492,33 @@ Provider {
             stands.standsAs ? fact("stands", stands.standsAs) : null,
             line("waiting", stands.waiting),
             line("now", stands.now),
-            line("landed", stands.landed),
+            line("landed", stands.landed)
+        ].concat(provider.partsOf(quest), [
+            quest.partsMore > 0 ? fact("more", String(quest.partsMore)) : null,
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
+            quest.asked?.person ? fact("asked", provider.saidAs("asked", "person"))
+                : quest.asked?.id ? fact("asked", quest.asked.name, quest.asked.id) : null,
             fact("folder", homely, "where a session starts", quest.folder)
-        ].filter(row => row !== null), session?.address, quest.title ?? "");
+        ]).filter(row => row !== null), session?.address, quest.title ?? "");
+    }
+
+    // A hypha's parts, each its own row as Hyphae lists it, its side saying
+    // that it waits or is parked and who holds it, and its note what its
+    // cell is for where it says, so where the whole of what he asked for
+    // stands is read one step in, and each part is stepped into in turn
+    // (Joel, 6 December 2026: "break work down … let me know where they
+    // are"). One whose row isn't served, as one that ended since, is left out.
+    function partsOf(quest) {
+        return quest.parts.map(id => {
+            const served = ready.served(`row:quests:${id}`);
+            if (!served)
+                return null;
+            const key = `part:quest:${quest.id}:${id}`;
+            const purpose = served.held?.stands?.purpose;
+            return provider.made(Object.assign({}, served,
+                { key: key, note: purpose || served.note }), key);
+        });
     }
 
     // A status or priority a hypha's record keeps, in the hypha tool's

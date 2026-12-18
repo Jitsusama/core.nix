@@ -181,6 +181,8 @@ mod tests {
             "reads-waiting",
             "reads-now",
             "reads-landed",
+            "reads-parts",
+            "reads-parts-held",
         ];
         let all = summary.into_iter().chain(unworked).chain(moved);
         for key in all.chain(stands) {

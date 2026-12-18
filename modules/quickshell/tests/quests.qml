@@ -459,8 +459,18 @@ ShellRoot {
             expect("a subquest says its kind too", prompt.side === "ramus \u00b7 primordial", prompt.side);
             expect("a blocked one wears waiting's mark", stick.glyph === Theme.glyph.pending, stick.glyph);
             expect("an active one wears its own", laptop.glyph === Theme.glyph.active, laptop.glyph);
-            expect("one reads its summary's first paragraph",
-                laptop.reads === "What Bootstrap the laptop is about.", laptop.reads);
+            expect("one reads its summary's first paragraph, then how many parts it has",
+                laptop.reads === "What Bootstrap the laptop is about. Parts: 1.", laptop.reads);
+            // Its parts are rows of their own one step in, after what's said
+            // of itself: the ramus under it, as Hyphae lists that one.
+            const within = laptop.verbs();
+            expect("stepping in lists its parts before when it was touched", names(within)
+                === "Start Here, ID, Status, Retune the prompt, Last Touched, Folder",
+                names(within));
+            const part = within[3];
+            expect("a part says what its own row does and steps into its own facts",
+                part.side === prompt.side && part.key !== prompt.key
+                && names(part.verbs()).startsWith("Start Here, ID"), `${part.side} ${part.key}`);
             expect("one with no session is its own", laptop.is === "quest:QEST-20261001-LAPTOP",
                 laptop.is);
             expect("only the open ones served", theQuests.looksThrough().length === 3

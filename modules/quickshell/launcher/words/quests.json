@@ -51,6 +51,16 @@
       "name": "Part Of"
     },
     {
+      "id": "quests:asked",
+      "in": "quests",
+      "name": "Asked By"
+    },
+    {
+      "id": "quests:more",
+      "in": "quests",
+      "name": "More Parts"
+    },
+    {
       "id": "quests:folder",
       "in": "quests",
       "name": "Folder"

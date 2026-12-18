@@ -25,9 +25,10 @@ use serde_json::Value;
 use crate::folders;
 use crate::holder::{self, Holder, Holding};
 use crate::moved::{self, Ask, Looked};
+use crate::parts::Parts;
 use crate::quest::Quest;
 use crate::search::Searched;
-use crate::served::{self, Inputs};
+use crate::served::{self, Beside, Inputs};
 use crate::words::Words;
 
 /// What the node and the asks file last said, and the records made of it.
@@ -50,6 +51,10 @@ pub struct Making {
     /// Where each quest's record is, by its id, as of the rows last made
     /// whole: whether in the open list, and its key there.
     places: BTreeMap<String, (bool, String)>,
+    /// Which quest each is a part of, as of the rows last made whole: a
+    /// row reads how many of its parts are held up, so a part's holder
+    /// moved owes the row above it too.
+    parts: Parts,
     /// Whether an ask moved, he looked or a date came due since What
     /// Moved was made.
     moved_owed: bool,
@@ -84,6 +89,7 @@ impl Making {
             rows_owed: false,
             held_anew: BTreeSet::new(),
             places: BTreeMap::new(),
+            parts: Parts::default(),
             moved_owed: false,
             rows: Vec::new(),
             beside: Vec::new(),
@@ -137,8 +143,11 @@ impl Making {
                 .filter(|(quest, holder)| to.get(*quest) != Some(*holder));
             other.map(|(quest, _)| quest.clone()).collect::<Vec<_>>()
         };
-        self.held_anew.extend(anew(&holders, &self.holders));
-        self.held_anew.extend(anew(&self.holders, &holders));
+        let mut moved = anew(&holders, &self.holders);
+        moved.extend(anew(&self.holders, &holders));
+        let above = moved.iter().filter_map(|quest| self.parts.above(quest));
+        let above: Vec<String> = above.map(str::to_owned).collect();
+        self.held_anew.extend(moved.into_iter().chain(above));
         self.holders = holders;
     }
 
@@ -224,6 +233,7 @@ impl Making {
             folders::record(&made.open, &self.home),
         ];
         self.rows = made.open;
+        self.parts = made.parts;
         // The open list's record where a quest is in both, as the rows
         // take it (served.rs).
         self.places.clear();
@@ -251,7 +261,11 @@ impl Making {
         let Some(quest) = self.quest(id) else {
             return false;
         };
-        let row = served::row_alone(quest, self.quest(quest.parent()), &self.inputs());
+        let beside = Beside {
+            parts: &self.parts,
+            find: &|id| self.quest(id),
+        };
+        let row = served::row_alone(quest, &beside, &self.inputs());
         let was = self.rows.iter_mut().find(|was| was["key"] == row["key"]);
         let Some(was) = was else {
             let mut searched = self.searched.lock().unwrap_or_else(PoisonError::into_inner);
@@ -359,13 +373,33 @@ mod tests {
         assert!(!making.rows_owed, "which owes A's row and no other");
         let told = making.made(&Looked::new(), NOW);
         assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
-        assert_eq!(told.changed[0]["row"]["reads"], "Waiting on: the gate.");
+        assert_eq!(
+            told.changed[0]["row"]["reads"], "Waiting on: the gate. Parts: 1.",
+            "where it stands, then its parts: B is under it"
+        );
         let [now, afresh] = against_afresh(&making);
         assert_eq!(now, afresh, "as a making of every row reads");
         // Said again, spending more and standing where it stood.
         waits["presence"]["usage"] = json!({"turns": 9});
         making.sessions(&json!({"changed": [waits]}));
         assert!(making.rests(), "a line said again as it stood owes nothing");
+    }
+
+    #[test]
+    fn a_parts_holder_moved_tells_its_row_and_the_row_of_the_quest_above_it() {
+        let mut making = told();
+        let mut parked = session("T", "B", 1);
+        parked["standing"] = json!("parked");
+        making.sessions(&json!({"changed": [parked]}));
+        assert!(!making.rows_owed, "no quest's record moved");
+        let told = making.made(&Looked::new(), NOW);
+        assert_eq!(keys(&told), ["row:quests:A", "row:quests:B"], "{told:?}");
+        assert_eq!(
+            told.changed[0]["row"]["reads"], "Parts: 1, 1 held up.",
+            "A reads that the cell on its part is parked"
+        );
+        let [now, afresh] = against_afresh(&making);
+        assert_eq!(now, afresh, "as a making of every row reads");
     }
 
     #[test]

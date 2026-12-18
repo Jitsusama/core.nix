@@ -19,14 +19,17 @@ onLinux {
   # the newest, then A to Z with numbers as numbers; a row says its kind,
   # its priority or the day it ended, and the session holding it, running
   # before parked; an open one reads what its cell is for and where its
-  # session says it stands, its side saying that it waits or is parked;
+  # session says it stands, its side saying that it waits or is parked,
+  # then how many parts it has and how many of those are held up, the
+  # parts listed with those held up first, and who asked for it;
   # one open that no session works on comes last of those open, says so
   # with the day it last moved in place of its priority, and counts as
   # driving nothing; a quest in both lists is the open one; the
   # summary says how many are open and driving; a change tells a watch
   # only the rows that read differently; and a session said again makes
   # no row unless it moves who holds a quest or where its holder says it
-  # stands, and then the rows of the quests whose holder moved alone, as
+  # stands, and then the rows of the quests whose holder moved and of
+  # the quest each is a part of alone, as
   # an ask moved or a date come due makes only What Moved.
   the-launchers-hyphae-daemon-makes-its-rows = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the quests daemon, its tests included.
