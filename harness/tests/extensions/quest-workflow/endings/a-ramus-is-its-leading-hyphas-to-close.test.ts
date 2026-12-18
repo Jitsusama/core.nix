@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { automatedText } from "../../../../lib/internal/automated.ts";
 import { discoverQuests } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import {
@@ -154,7 +155,7 @@ describe("a ramus a session cuts off its own hypha in a run the person's line be
 		const said = succeeded(await regress(ramus.id)).message;
 
 		expect(said).toContain(
-			"«The Far Gate» was a ramus of the hypha this session extends, so it regressed on this session's word and no row was raised for the person. Where they asked for that piece in words, or you can't tell whether they did, say in your next reply to them that it was given up and why.",
+			"«The Far Gate» was a ramus of the hypha this session extends, which is that hypha's to close, so the person is told of its regress by nothing but you. Where they asked for that piece in words, or you can't tell whether they did, say in your next reply to them that it was given up and why.",
 		);
 		expect(puts, "the session was told by a message to itself").toEqual([]);
 	});
@@ -211,10 +212,10 @@ describe("a ramus a session cuts off another session's hypha in a run the person
 		expect(other.puts).toHaveLength(1);
 		expect(other.puts[0]?.to).toBe(questAddress(leads.own.id));
 		expect(other.puts[0]?.text).toBe(
-			`The ramus «The Far Gate» (${ramus.id}), which the hypha you extend leads, was regressed by the session that sends this: «${WHY}». No row was raised for the person, since a ramus is its leading hypha's to close. Where they asked for that piece in words, or you can't tell whether they did, say in your next reply to them that it was given up and why.`,
+			`The ramus «The Far Gate» (${ramus.id}), which the hypha you extend leads, was regressed by the session that sends this: «${WHY}». A ramus is its leading hypha's to close, so the person is told of its regress by nothing but you. Where they asked for that piece in words, or you can't tell whether they did, say in your next reply to them that it was given up and why.`,
 		);
 		expect(said).toContain(
-			`What was given up and why was said to ${questAddress(leads.own.id)}, the hypha that leads «The Far Gate» (ab12cd34): its session says it to the person where it is theirs to hear, so say nothing of it to them yourself.`,
+			`What was given up and why was said to ${questAddress(leads.own.id)}, the hypha that leads «The Far Gate» (ab12cd34): its session says it to the person where they asked for that piece or it can't tell.`,
 		);
 	});
 
@@ -226,7 +227,7 @@ describe("a ramus a session cuts off another session's hypha in a run the person
 		const said = succeeded(await other.regress(ramus.id)).message;
 
 		expect(said).toContain(
-			`What was given up was said to nobody: this session is off the mesh, so it has no road to ${questAddress(leads.own.id)}, the hypha that leads «The Far Gate». Say to ${questAddress(leads.own.id)} by its address that the ramus was regressed and why, before this session ends.`,
+			`What was given up was said to nobody: this session is off the mesh, so it has no road to ${questAddress(leads.own.id)}, the hypha that leads «The Far Gate». Say to ${questAddress(leads.own.id)} by its address that the ramus was regressed and why or, where no cell answers there, write it into that hypha's Journey (\`journal\` with the id ${questAddress(leads.own.id)}), before this session ends.`,
 		);
 	});
 
@@ -240,6 +241,35 @@ describe("a ramus a session cuts off another session's hypha in a run the person
 		expect(said).toContain(
 			`What was given up was said to nobody: the mesh took it for ${questAddress(leads.own.id)}, the hypha that leads «The Far Gate», and reached no cell by that address.`,
 		);
+	});
+});
+
+describe("a ramus made by a session on no hypha that the person once typed to", () => {
+	it("names the hypha that leads it as its asker, in a run the harness began", async () => {
+		const leads = await aSession("Calm Water");
+		const { ctx, act } = theirSession(root, ["make it so"], true);
+		const log = ctx.sessionManager as SessionManager;
+		const keeps = (entry: object) =>
+			log.appendMessage({
+				...entry,
+				timestamp: Date.now(),
+			} as unknown as Parameters<SessionManager["appendMessage"]>[0]);
+		keeps({ ...CALLS, stopReason: "stop" });
+		keeps({
+			role: "user",
+			content: automatedText("a peer is asking", "And the gate?"),
+		});
+
+		const ramus = succeeded(
+			await act({
+				action: "create",
+				kind: "subquest",
+				title: "The Far Gate",
+				parent: leads.own.id,
+			}),
+		).details as unknown as Made;
+
+		expect(askerIn(ramus.path)).toBe(questAddress(leads.own.id));
 	});
 });
 
