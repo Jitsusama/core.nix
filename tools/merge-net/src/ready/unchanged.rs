@@ -21,6 +21,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use super::stamped::Stood;
 use crate::state::{State, short};
 
 /// What git says, run with `arguments` in the repository at `folder`,
@@ -153,6 +154,12 @@ fn judged(stands: &str, commit: &str, files: &[String], asks: &Asks) -> Judged {
     ))
 }
 
+/// What a head at `commit` that no run kept under `root` passed at
+/// is refused with, where GitHub was read to hold `stood` on it.
+fn ungated_as(root: &Path, commit: &str, _: &Stood) -> String {
+    super::passes::ungated(root, commit)
+}
+
 /// What `ready` answers for `commit`, which no run of its change is
 /// matched to: what `passes` makes of the line it is passed by where
 /// it changes no file, and else a refusal, of a head never gated
@@ -177,7 +184,8 @@ pub fn or_ungated(
         // No run of the head is kept here, so nothing is learnt of it:
         // another machine's may have passed.
         Judged::Ungated => {
-            super::stands::unjudged(super::passes::ungated(&State::from_env().root, commit))
+            let stood = super::stands::forewarn(commit);
+            super::stands::unjudged(ungated_as(&State::from_env().root, commit, &stood))
         }
     };
     eprintln!("merge-net: {refusal}");
@@ -375,6 +383,37 @@ mod tests {
         for (row, files, asks, holds) in rows {
             let judged = judged(stands, "abcdef0123456789", files, &asks);
             assert!(holds(&judged), "{row}: wrongly judged as {judged:?}");
+        }
+    }
+
+    #[test]
+    fn a_head_whose_yes_github_holds_isnt_told_to_bring_a_run_this_machine_lacks() {
+        const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
+        let root = Path::new("/state");
+        assert_eq!(
+            ungated_as(root, HEAD, &Stood::Yes(None)),
+            format!(
+                "this machine keeps no changed-checks run of 0123456789ab, whose yes GitHub \
+                 holds, so nothing of it is weighed again here and that yes is left as it \
+                 stands; ask the keeper of main, by a question that names the head whole, \
+                 {HEAD}, to weigh and merge it where its run is kept, or take origin's \
+                 main in, pass its gate at that head and merge at that yes"
+            ),
+            "a head whose yes GitHub holds, with no run of it kept here, is told to run \
+             it or to carry a record over by hand, or isn't told whom to ask and with \
+             which name"
+        );
+        for stood in [
+            Stood::Unsent,
+            Stood::Nothing,
+            Stood::Unread("gh api: HTTP 502".to_owned()),
+        ] {
+            assert_eq!(
+                ungated_as(root, HEAD, &stood),
+                crate::ready::passes::ungated(root, HEAD),
+                "a head with no yes read at GitHub ({stood:?}) and no run kept here isn't \
+                 told how a run is made or brought"
+            );
         }
     }
 }
