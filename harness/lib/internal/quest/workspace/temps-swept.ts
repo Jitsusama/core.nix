@@ -24,9 +24,10 @@
  *   parked, by the session records of every realm here and by a
  *   park's marker of any boot, and its node says of none of them
  *   that it runs or is parked;
- * - nothing stands in a tree its record names on this machine, by
- *   the machine's records, hosts and processes, as a tree's release
- *   asks before a provider is told its work has ended;
+ * - nothing stands in a tree its record names whose folder is on
+ *   this machine, whichever machine the record says, by the
+ *   machine's records, hosts and processes, as a tree's release asks
+ *   before a provider is told its work has ended;
  * - no carry of a session of it from this machine is owed a settle,
  *   whose done file its scratch holds and which reads what the carry
  *   left (`lib/internal/carry/left-unsettled.ts`);
@@ -37,14 +38,19 @@
  *   a file open there, and its going is written in the machine's
  *   record first.
  *
- * A machine's first pass that would take one lists each with its
- * bytes and takes none ({@link SWEPT_LISTED}); the pass after takes
- * what reads the same then.
+ * Each folder is judged just before it goes, never all before any,
+ * and what stands the sweep down is asked before each. A machine's
+ * first pass that would take one lists each with its bytes and takes
+ * none ({@link SWEPT_LISTED}); the pass after takes what reads the
+ * same then. A first pass that stood down before it judged every
+ * folder lists again.
  *
  * A folder of a hypha that is not sealed is never taken, however
  * old, and neither is one whose hypha has no record here. Where the
- * hyphae can't all be read, a realm may go unnamed or the node gives
- * no word of how sessions stand, the pass takes nothing and says so.
+ * hyphae can't all be read, a realm may go unnamed, the run is told
+ * no store the scratches lie in, where a carry's record is read, or
+ * the node gives no word of how sessions stand, the pass takes
+ * nothing and says so.
  * The node is asked of one id no session bears beside the rest, so a
  * node that says nothing is told from one with nothing to say.
  *
@@ -69,7 +75,11 @@
  * removal finds its temporary folder gone, and has it made again at
  * its next command; a process of another account is not seen working
  * in one; a folder that can't be read through in five minutes stays
- * for good, said at every pass; a write is read by the date its file
+ * for good, said at every pass, and the pass has no bound of its own
+ * over them all; an ask only to list doesn't ask what works in a
+ * folder, which the taking asks as it goes, so it may list one a
+ * taking pass keeps; a session a node says is unknown to it is read
+ * by this machine's records alone; a write is read by the date its file
  * bears, so one that sets its date back, as an unpacking does, is
  * seen only by the folder it landed in, and a file dated ahead of the
  * clock keeps its folder until a day past that date; and whoever can
@@ -102,7 +112,11 @@ import { parkedSessionsRead } from "../../session/park.ts";
 import { isHyphaId } from "../creation/id.ts";
 import { parseSessionRecord } from "../sessions/session-registry.ts";
 import { isSealedStatus } from "../status.ts";
-import { cacheWorkspacesRoot, questWorkspacesRoot } from "./workspace-root.ts";
+import {
+	cacheWorkspacesRoot,
+	questTempsRoot,
+	questWorkspacesRoot,
+} from "./workspace-root.ts";
 
 /**
  * How long nothing in a sealed hypha's temporary folder may have been
@@ -137,7 +151,7 @@ export interface HyphaRead {
 	readonly status: string;
 	/** The store its record lies in, under its id. */
 	readonly records: string;
-	/** The trees its record says stand on this machine. */
+	/** The trees its record names, on whichever machine it says. */
 	readonly trees: readonly string[];
 }
 
@@ -149,8 +163,13 @@ export interface TempsSight {
 	readonly runs?: Seats["runs"];
 	/** The sessions a park's marker names, or nothing where they can't be listed. */
 	readonly parked?: () => readonly string[] | undefined;
-	/** The roots this machine keeps scratches under, its node's first. */
+	/**
+	 * The roots this machine keeps scratches under, its node's first;
+	 * none where this run is told no store they lie in.
+	 */
 	readonly roots?: readonly string[];
+	/** Why this machine's realms can't all be listed, or nothing. */
+	readonly realms?: () => string | undefined;
 	/** The carries from this machine that a hypha's scratch under a root is kept for. */
 	readonly owed?: (workspaces: string, hypha: string) => LeftRead;
 	/** The folder of the machine's record of what was taken of ended hyphae. */
@@ -290,11 +309,15 @@ async function lookedThrough(
 
 /** This pass's readings of the machine, each the machine's own where not given. */
 function readings(sight: TempsSight) {
-	const parked = (sight.parked ?? parkedSessionsRead)();
 	const seats: Seats = {
 		runs: sight.runs ?? runsNow,
-		// Markers that can't be listed may name any session.
-		parked: (id) => parked === undefined || parked.includes(id),
+		// Listed at each ask, so a park since the pass began is seen as
+		// a folder goes. Markers that can't be listed may name any
+		// session.
+		parked: (id) => {
+			const parked = (sight.parked ?? parkedSessionsRead)();
+			return parked === undefined || parked.includes(id);
+		},
 		// One that only rests keeps nothing of a hypha that has ended.
 		away: () => true,
 	};
@@ -305,8 +328,16 @@ function readings(sight: TempsSight) {
 			everyRealmsDir("state", "quest-workflow").map((dir) =>
 				join(dir, "sessions"),
 			),
+		// Temporary folders lie apart only where the scratches lie in a
+		// store this run is told of: told of none, it can read no
+		// carry's record, and names none.
 		roots: [
-			...new Set(sight.roots ?? [questWorkspacesRoot(), cacheWorkspacesRoot()]),
+			...new Set(
+				sight.roots ??
+					(questTempsRoot() === undefined
+						? []
+						: [questWorkspacesRoot(), cacheWorkspacesRoot()]),
+			),
 		],
 		owed:
 			sight.owed ??
@@ -507,9 +538,19 @@ export async function tempsSweptPass(asking: TempsSweptAsking): Promise<void> {
 	}
 	const read = await asking.hyphae();
 	if ("unread" in read) return none(read.unread, "that is mended");
-	const unlisted =
-		sight.registries === undefined ? whyRealmsUnlisted("state") : undefined;
+	const unlisted = sight.realms
+		? sight.realms()
+		: sight.registries === undefined
+			? whyRealmsUnlisted("state")
+			: undefined;
 	if (unlisted !== undefined) return none(unlisted, "that is mended");
+	const here = readings(sight);
+	if (here.roots.length === 0) {
+		return none(
+			"this run is told no store its hyphae's scratch folders lie in, so no record of a carry from this machine can be read",
+			"its run is told that store",
+		);
+	}
 	let found: Sorted;
 	try {
 		found = sorted(folder, read);
@@ -520,7 +561,6 @@ export async function tempsSweptPass(asking: TempsSweptAsking): Promise<void> {
 		tell(counted(folder, found, { folders: 0, bytes: 0 }));
 		return;
 	}
-	const here = readings(sight);
 	const sessions = sessionsNaming(
 		here.registries,
 		new Set(found.sealed.map((row) => row.hypha)),
@@ -536,41 +576,46 @@ export async function tempsSweptPass(asking: TempsSweptAsking): Promise<void> {
 		);
 	}
 	const all: Read = { ...here, asking, sessions, stands };
-	const rows: Row[] = [];
-	for (const row of found.sealed) rows.push(await judged(all, row));
-	for (const row of rows.filter((one) => one.stays !== undefined)) {
-		tell(`${named(row)}: stays. ${row.stays}`);
-	}
-	const would = rows.filter((one) => one.stays === undefined);
-	if (asking.listOnly) {
-		for (const row of would) {
-			tell(`${named(row)}: would be taken, ${row.bytes ?? 0} bytes.`);
-		}
-		const bytes = would.reduce((sum, row) => sum + (row.bytes ?? 0), 0);
-		tell(counted(folder, found, { folders: would.length, bytes }, true));
-		return;
-	}
 	const took = { folders: 0, bytes: 0 };
 	const mark = join(here.state, SWEPT_LISTED);
 	const before = existsSync(mark);
 	let listed = false;
-	for (const [at, row] of would.entries()) {
+	let whole = true;
+	let takes = 0;
+	// Each is judged just before it goes, never all before any: what
+	// was read of one is then as old as its own taking, not the pass.
+	for (const [at, sealed] of found.sealed.entries()) {
 		const down = await asking.standsDownFor?.();
 		if (down !== undefined) {
-			const left = would.length - at;
+			const left = found.sealed.length - at;
 			tell(
-				`${HEAD} this machine stood down for ${down} with ${left} ${left === 1 ? "folder" : "folders"} still to take; a pass after it takes the rest.`,
+				`${HEAD} this machine stood down for ${down} with ${left} ${left === 1 ? "folder" : "folders"} still to judge; a pass after it judges the rest.`,
 			);
+			whole = false;
 			break;
 		}
-		if (at > 0) await asking.between?.();
+		const row = await judged(all, sealed);
+		if (row.stays !== undefined) {
+			tell(`${named(row)}: stays. ${row.stays}`);
+			continue;
+		}
+		if (asking.listOnly) {
+			tell(`${named(row)}: would be taken, ${row.bytes ?? 0} bytes.`);
+			took.folders += 1;
+			took.bytes += row.bytes ?? 0;
+			continue;
+		}
+		if (takes > 0) await asking.between?.();
+		takes += 1;
 		const bytes = await taken(all, row, before, log, tell);
 		if (bytes === "listed") listed = true;
 		if (typeof bytes !== "number") continue;
 		took.folders += 1;
 		took.bytes += bytes;
 	}
-	if (listed) {
+	// Only a pass that judged every folder has listed the machine's
+	// first: one that stood down part-way lists again.
+	if (listed && whole) {
 		try {
 			mkdirSync(here.state, { recursive: true });
 			writeFileSync(mark, "");
@@ -578,7 +623,7 @@ export async function tempsSweptPass(asking: TempsSweptAsking): Promise<void> {
 			// No mark: the pass after this one lists again and takes nothing.
 		}
 	}
-	tell(counted(folder, found, took));
+	tell(counted(folder, found, took, asking.listOnly));
 }
 
 /**

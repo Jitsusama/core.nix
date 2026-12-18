@@ -38,12 +38,12 @@ import { callLook } from "../extensions/work-integration/sweep-passes.ts";
 import { armedAct } from "../lib/core/work/sweep-armed.ts";
 import { whyRealmsUnlisted } from "../lib/internal/paths.ts";
 import { discoverQuests } from "../lib/internal/quest/discovery/discovery.ts";
+import { isSealedStatus } from "../lib/internal/quest/status.ts";
 import {
 	type HyphaRead,
 	type TempsSweptAsking,
 	tempsSweptPass,
 } from "../lib/internal/quest/workspace/temps-swept.ts";
-import { treesHere } from "../lib/internal/quest/workspace/tree-place.ts";
 import { questTempsApart } from "../lib/internal/quest/workspace/workspace-root.ts";
 
 /** The argument that asks for this pass alone. */
@@ -53,7 +53,8 @@ const ALONE = "--temp-folders";
  * Whether `args` ask the sweeper for this pass alone, and whether only
  * to list; nothing where they ask for a sweep. `--temp-folders=list`
  * asks for the list, and so does the flag with anything else after its
- * equals sign, since a mistyped ask to list must take nothing.
+ * equals sign, or with a word that is no flag after it, since a
+ * mistyped ask to list must take nothing.
  */
 export function tempsAsked(
 	args: readonly string[],
@@ -61,7 +62,10 @@ export function tempsAsked(
 	if (args.some((arg) => arg.startsWith(`${ALONE}=`))) {
 		return { listOnly: true };
 	}
-	return args.includes(ALONE) ? { listOnly: false } : undefined;
+	const at = args.indexOf(ALONE);
+	if (at < 0) return undefined;
+	const after = args[at + 1];
+	return { listOnly: after !== undefined && !after.startsWith("--") };
 }
 
 /**
@@ -82,9 +86,12 @@ export async function questStatusesNow(): Promise<
 
 /**
  * Every hypha's record under `questsRoot` and every other realm's
- * store, by its id, the first store to hold an id saying it: its
- * status, the store it lies in and the trees it names on this
- * machine. Why they can't all be read, where they can't: a hypha left
+ * store, by its id: its status, the store it lies in and the trees
+ * it names, on whichever machine, since a tree moved here keeps the
+ * record of the machine it left. The first store to hold an id says
+ * it, unless that one says it is sealed and a later one that it is
+ * under way, which then says it, so no copy under way is read as
+ * sealed. Why they can't all be read, where they can't: a hypha left
  * out would read as one with no record, and one read from a store
  * that isn't whole may be sealed in a copy that was undone.
  */
@@ -96,12 +103,18 @@ export function hyphaeRead(
 	const hyphae = new Map<string, HyphaRead>();
 	for (const store of storesOf(questsRoot)) {
 		for (const [id, entry] of discoverQuests(store).index.quests) {
-			if (hyphae.has(id)) continue;
 			const { status, trees } = entry.doc.frontMatter;
+			const held = hyphae.get(id);
+			if (
+				held !== undefined &&
+				(isSealedStatus(status) || !isSealedStatus(held.status))
+			) {
+				continue;
+			}
 			hyphae.set(id, {
 				status,
 				records: dirname(entry.dir),
-				trees: treesHere(trees ?? []).map((tree) => tree.path),
+				trees: (trees ?? []).map((tree) => tree.path),
 			});
 		}
 	}
