@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_MS",
+	"where": "lib/internal/fence/fence-begun.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How far ahead of now the time on a hypha's listing may read and still be taken as this start's: what the drift between two clocks comes to. One dated further ahead is read as nothing, since it would otherwise speak until that time came."
+}

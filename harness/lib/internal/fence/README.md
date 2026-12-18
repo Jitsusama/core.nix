@@ -196,7 +196,10 @@ would miss what another binds over it.
   It holds what a fenced session there is refused, as each tool that
   starts one says it, and what a refusal ends on in a session begun
   fenced by default: its starter's address and how that cell begins
-  it again with none.
+  it again with none. A hypha's listing speaks only for the start it
+  was written for, within minutes of it, and the next start there
+  that says no none takes it off, so a none said once lifts no fence
+  declared later.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
