@@ -14,7 +14,9 @@ What `../acted.rs` keeps apart from itself:
   saw the person write to within the row's seconds, by what
   `../marks/written.rs` keeps; the person at the node's own socket
   is held to no line, and a strictly fenced asker and an ask that
-  names no session are refused whatever is kept. Where the node is
+  names no session are refused whatever is kept. The record of a
+  run a line let keeps the time of day the node saw that line
+  (`typed_at`), from the look that judged its age. Where the node is
   told the file that says whether the person is at its machine, the
   seconds end as that file says `away`: a line no newer than the
   file's last write lets nothing, and nothing is kept to run at

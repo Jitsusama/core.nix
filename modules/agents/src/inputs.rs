@@ -303,6 +303,9 @@ pub struct Inputs {
     /// began again, is told from one its session took back (its
     /// `keep_wants`).
     pub want_askers: HashMap<String, Vec<String>>,
+    /// What rehearsals ask, kept by the same keep over a file of its
+    /// own, none of it his (wants/rehearsed.rs).
+    pub rehearsals: wants::rehearsed::Rehearsals,
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,
@@ -1003,8 +1006,8 @@ impl Inputs {
     /// Whether a time the rows wait for came due by `ms` on the wall's
     /// clock: the day they were made on ended, a landing left its day, a
     /// want's hour put off ended, an ask kept through its session's
-    /// silence is let go (wants/kept.rs), or a minute passed since they
-    /// were made.
+    /// silence is let go (wants/kept.rs), his or a rehearsal's, or a
+    /// minute passed since they were made.
     /// Reopen and Closed read whether a folder is still there, and a
     /// window its terminal's pid, from the disk, which no source says
     /// moved, so those are at most a minute old.
@@ -1015,6 +1018,7 @@ impl Inputs {
             || self.landed_due(ms) == Some(Duration::ZERO)
             || self.put_off.ended_between(wall(self.made_at), wall(ms))
             || self.kept_wants.wait(ms) == Some(Duration::ZERO)
+            || self.rehearsals.wait(ms) == Some(Duration::ZERO)
             || self.ride_ended(ms)
             || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
     }
@@ -1451,9 +1455,14 @@ impl Inputs {
             wants::records(&asking, joel_can, (&self.put_off, now_ms)),
             self.kept_wants.records(),
         );
+        let mut wants = self.kept_wants.served_with_held(wants);
+        // What rehearsals ask is served beside them, each a record of
+        // a kind of its own that no list of his reads.
+        let rehearsed = wants::rehearsed::records(&asking, now_ms);
+        wants.extend(self.rehearsals.served(rehearsed));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
-            .with_wants(self.kept_wants.served_with_held(wants))
+            .with_wants(wants)
             .with_starts(self.starts.records())
     }
 

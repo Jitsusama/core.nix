@@ -142,10 +142,131 @@ pub fn holds_now(workspace: &Path, here: &Here) -> bool {
     holds(workspace, here) || here.anew().is_some_and(|now| holds(workspace, &now))
 }
 
+/// The endings among [`MARKS`] that name a done file, which alone says
+/// what trees its carry left. One renamed stays here beside the new
+/// one, as it does there.
+const DONE_FILES: [&str; 1] = [MARKS[1]];
+
+/// The most of a done file that's read, in bytes. Its writer allows one
+/// sixty-four times this, with notes and a quest's pages in it; one
+/// past this holds as one unread does, for as long as any holds.
+const DONE: u64 = 1 << 20;
+
+/// Whether a carry that left this machine has trees standing here
+/// still at `now`, in wall seconds, as the done file its session wrote
+/// in the quest's `workspace` names them, in a folder of handovers that
+/// is this machine's as `here` names it: what holds the workspace of a
+/// quest that's over. The node reads that file to take those trees
+/// away, a day and more after the carry arrived, so with the workspace
+/// taken whole first they stood for good, a carry's to nothing. The
+/// hold ends as the trees go, by the node or by any hand, and when the
+/// file is [`OLD`]: the node looks at a carry for a week, and a tree it
+/// leaves for good, as one a session came back to or one holding work
+/// nobody pushed, would else hold the workspace for good, since nothing
+/// takes a mark away. A tree is one that stands as a folder, through
+/// any link, and lies outside the workspace by where both truly are:
+/// one inside goes with the workspace, which prunes it. A `.going`
+/// alone holds nothing of a quest that's over, as it names no tree.
+/// What can't be read holds, as for [`holds`], and so does a done file
+/// of no age it can tell or that won't read as one: over a mebibyte,
+/// no JSON object, its `trees` no list, a tree's `path` no text or
+/// relative, one under `~` where no home is known, or a tree that
+/// can't be looked at. The home is the one the guard runs with, known
+/// only where it's a folder of the account that owns the workspace: a
+/// pass under another account's would read every tree under `~` as
+/// gone.
+#[must_use]
+pub fn leaves_trees(workspace: &Path, here: &Here, now: f64) -> bool {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    leaves_trees_from(workspace, here, (home.as_deref(), now))
+}
+
+/// As [`leaves_trees`], with a tree's path under `~` read under `home`.
+#[must_use]
+pub fn leaves_trees_from(workspace: &Path, here: &Here, (home, now): (Option<&Path>, f64)) -> bool {
+    let found = marks(workspace, here);
+    let home = home.filter(|home| owned_alike(home, workspace));
+    let done = |mark: &Path| {
+        let name = mark.as_os_str().as_encoded_bytes();
+        DONE_FILES
+            .iter()
+            .any(|ending| name.ends_with(ending.as_bytes()))
+    };
+    let young = |written: Option<f64>| written.is_none_or(|written| now - written <= OLD);
+    let left = |(mark, written): &(PathBuf, Option<f64>)| {
+        done(mark) && young(*written) && stands(mark, workspace, home).unwrap_or(true)
+    };
+    !found.untold.is_empty() || found.stand.iter().any(left)
+}
+
+/// As [`leaves_trees`] at a pass, by the clock as it reads then and by
+/// the names its survey read, `here`, or this machine's as they read
+/// now where those differ. A clock set before any file's time reads
+/// every done file as young, which keeps more.
+#[must_use]
+pub fn leaves_trees_now(workspace: &Path, here: &Here) -> bool {
+    let since = std::time::SystemTime::now().duration_since(UNIX_EPOCH);
+    let now = since.map_or(0.0, |since| since.as_secs_f64());
+    leaves_trees(workspace, here, now)
+        || here
+            .anew()
+            .is_some_and(|here| leaves_trees(workspace, &here, now))
+}
+
+/// Whether `home` is a folder of the account that owns `workspace`.
+fn owned_alike(home: &Path, workspace: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let owner = |path: &Path| {
+        let meta = fs::metadata(path).ok()?;
+        meta.is_dir().then(|| meta.uid())
+    };
+    owner(home).is_some_and(|account| owner(workspace) == Some(account))
+}
+
+/// Whether a tree the done file `mark` names stands as a folder outside
+/// `workspace`, or none where the file won't read as a done file.
+fn stands(mark: &Path, workspace: &Path, home: Option<&Path>) -> Option<bool> {
+    let text = crate::parks::small(mark, DONE).ok()?;
+    let said: serde_json::Value = serde_json::from_slice(&text).ok()?;
+    let trees = said.as_object()?.get("trees")?.as_array()?;
+    let within = fs::canonicalize(workspace).ok();
+    let mut any = false;
+    for tree in trees {
+        let named = tree.get("path")?.as_str()?;
+        let path = match (named, named.strip_prefix("~/")) {
+            ("~", _) => home?.to_owned(),
+            (_, Some(rest)) => home?.join(rest),
+            _ => PathBuf::from(named),
+        };
+        if !path.is_absolute() {
+            return None;
+        }
+        let stood = match fs::metadata(&path) {
+            Ok(meta) => meta.is_dir(),
+            Err(error) if absent(&error) => false,
+            Err(_) => return None,
+        };
+        any |= stood && !inside(&path, workspace, within.as_deref());
+    }
+    Some(any)
+}
+
+/// Whether the tree at `path`, which stands, lies in `workspace`: by
+/// where each truly is, `within` being the workspace's, since a link on
+/// the way to either or a `..` in the path says otherwise by name; and
+/// by their names where that can't be told.
+fn inside(path: &Path, workspace: &Path, within: Option<&Path>) -> bool {
+    match (fs::canonicalize(path), within) {
+        (Ok(tree), Some(within)) => tree.starts_with(within),
+        _ => path.starts_with(workspace),
+    }
+}
+
 /// How old a mark is before a survey names it, in seconds: fourteen
-/// days. A mark holds however old it is, and one this old is a carry
-/// that came back or ended with nobody taking its mark away, or one
-/// forgotten, for whoever carried it to see.
+/// days. A mark holds a quest at work however old it is, and one this
+/// old is a carry that came back or ended with nobody taking its mark
+/// away, or one forgotten, for whoever carried it to see. A done file
+/// this old holds no workspace of a quest that's over ([`leaves_trees`]).
 pub const OLD: f64 = 14.0 * 86400.0;
 
 /// The marks of a carry in one quest's workspace, in the folders of

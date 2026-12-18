@@ -1526,6 +1526,11 @@ def asked_again_its_letter_is_back(desktop: Desktop, talk: str) -> None:
     desktop.as_account(
         f"mkdir -p {INBOX}/replies && printf '%s\\n' '{taken}' > {INBOX}/replies/{talk}.jsonl"
     )
+    # Its presence written again after the receipt, as a session writes one once it has
+    # taken an answer: the daemon says the ask answered until it hears a presence written
+    # after the taking (modules/agents/src/wants/kept/answer_held.rs), so with none the
+    # letter never came back (2026-12-18, twice at main 2b1254462965).
+    desktop.presence_says(said := {**said, "at": machine.succeed("date -u +%FT%T.%3NZ").strip()})
     back = its_letter(desktop, there=True)
     waited = int(machine.succeed("date +%s")) - since
     assert waited >= HELD_OUT, f"its letter was back {waited} s after its answer was taken"

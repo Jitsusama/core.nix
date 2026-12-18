@@ -134,7 +134,22 @@ fn run(context: &Context) -> Result<(), Failure> {
 /// and tells the journal of each act it makes with who typed it
 /// (home/told.rs).
 fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
-    let ended = run_home_untold(context, words);
+    let ended = match words {
+        // An act this process can't make, as in a fenced session, is
+        // asked of the daemon (home/through.rs).
+        ["devices" | "device", name, act @ ..]
+            if home::through::asked(act, "").is_some() && !home::through::reaches_devices() =>
+        {
+            record().and_then(|network| {
+                let id = home::locks::named(&network, name)
+                    .map(|lock| lock.id.clone())
+                    .map_or_else(|| named(&network, name).map(|device| device.id.clone()), Ok)?;
+                let ask = home::through::asked(act, &id).unwrap_or_default();
+                home::through::act(context, ask, act, name)
+            })
+        }
+        _ => run_home_untold(context, words),
+    };
     home::told::typed(words, &ended);
     ended
 }
