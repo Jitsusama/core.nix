@@ -593,3 +593,50 @@ async fn a_hello_that_came_late_says_how_long_after_its_dial_it_came() {
         "wanted the hello that came twelve seconds after the dial to say so"
     );
 }
+
+/// The lines the log holds of how long a dial took, each whole.
+fn said_how_long() -> Vec<String> {
+    let said = crate::lines::said().into_iter();
+    said.filter(|line| line.contains(" before it failed") || line.contains(" said hello "))
+        .collect()
+}
+
+// A dial that fails as it is made says no such thing, so a line
+// unsaid reads as under a second.
+#[tokio::test(start_paused = true)]
+async fn a_dial_that_failed_as_it_was_made_says_nothing_of_how_long_it_took() {
+    let _way = failing(Memory::default());
+    // Four dials fail meanwhile, each as it is made.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+
+    assert_eq!(
+        said_how_long(),
+        Vec::<String>::new(),
+        "wanted no dial that failed as it was made to say how long that took"
+    );
+}
+
+// Nor does a hello that came as its link was dialled, nor a link
+// that stood and then failed, whose hello was its dial's one line.
+#[tokio::test(start_paused = true)]
+async fn a_link_greeted_at_once_that_stood_and_dropped_says_nothing_of_how_long() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (_kept, (drops, _asks)) = greeted(Duration::ZERO, &store, dir.path());
+    // The link comes up and stands meanwhile.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert!(
+        store.admitted_at("wren").is_some(),
+        "wanted wren's link up before it drops"
+    );
+
+    drops.notify_one();
+    // It drops, and the next dial of its way fails, meanwhile.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    assert_eq!(
+        said_how_long(),
+        Vec::<String>::new(),
+        "wanted neither the hello that came at once nor the link that stood to say how long"
+    );
+}
