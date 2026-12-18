@@ -75,7 +75,12 @@ session's cell until it has begun one again, and then that the sessions are
 begun: every watch of cells still open is told each cell, all at once,
 which a node that begins them one at a time isn't held to. By one more
 such ask it says that the cell that needs him wants its page seen again,
-as a session raises a want anew once he has answered it. It serves until
+as a session raises a want anew once he has answered it. A line that is
+the node's own `Sprout`, which the window writes on the socket where no
+agents daemon is there to ask, is answered as a node answers one, by what
+the stand-in for the node's command answers the same work asked in that
+command's words, so one program holds what becomes of each work; one that
+doesn't say the window asks is refused, and nothing starts. It serves until
 it's ended. Long because it is the one node of one walk, whose every answer
 is read against the cells, sessions and looks the others are made from.
 """
@@ -85,6 +90,7 @@ import datetime as dt
 import hashlib
 import json
 import socket
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -754,6 +760,20 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
     return {"error": "not here"}
 
 
+def begun(sprout: object, realm: str) -> dict[str, object]:
+    """Give the node's answer to its own `Sprout`, as its command's stand-in answers that work."""
+    asked = sprout if isinstance(sprout, dict) else {}
+    if asked.get("surface") != "portal":
+        return {"Err": "the stand-in node takes a sprout on its socket of the window alone"}
+    words = ["--realm", realm, "sprout", "-o", "json"]
+    words += ["--need=cloud"] if asked.get("needs") == ["cloud"] else []
+    words += [f"--in={asked['folder']}"] if "folder" in asked else []
+    work = asked.get("words")
+    words += ["--", *(work if isinstance(work, list) else [])]
+    ran = subprocess.run(["mycelium", *words], capture_output=True, text=True, check=False)
+    return json.loads(ran.stdout)
+
+
 def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[str, object]:
     """Give the node's answer to one thing asked of it, none needing Joel once `quiet` is there."""
     said: dict[str, object] = {"id": asked.get("id")}
@@ -844,7 +864,8 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
     with stream, stream.makefile("r") as lines:
         for line in lines:
             asked = json.loads(line)
-            said = answered(asked, command, quiet)
+            itself = asked.get("Sprout")
+            said = begun(itself, quiet.stem) if itself else answered(asked, command, quiet)
             stream.sendall((json.dumps(said) + "\n").encode())
             if (asked.get("ask"), asked.get("kind")) == ("watch", "session"):
                 later = threading.Timer(MOVES, moved, args=(stream, asked))
