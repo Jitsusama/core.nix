@@ -3013,9 +3013,12 @@ say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a
-deletion aren't waited on. It looks four times a second, as long as
-`--within` says, and prints one JSON line, as the harness's spawn
-reads it. Told no `--within`, it is given 120 seconds, and 120 more
+deletion aren't waited on. It looks as a ledger it reads moves on
+this machine, the quest's own or that of a quest above it, and a
+quarter of a second after its last look where none does or its
+watch of them can't be made, as long as `--within` says, and prints
+one JSON line, as the harness's spawn reads it. Told no
+`--within`, it is given 120 seconds, and 120 more
 past each look that finds fewer files lacked than any look before
 it: it goes on while files land, and ends `behind` 120 seconds
 after the last look that found fewer. It is judged by the fewest

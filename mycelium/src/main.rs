@@ -7422,7 +7422,7 @@ fn shared_within(
             });
         let left = wait.left_after(began.elapsed());
         let reached = given.and_then(|()| {
-            let mut node = reached::Node::new(socket);
+            let mut node = reached::Node::woken_by(socket, &shares, &quest, &to);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
         });
         // Nobody hears it once the wait for it ended.

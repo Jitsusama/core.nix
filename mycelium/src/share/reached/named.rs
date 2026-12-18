@@ -35,7 +35,7 @@ pub struct Cut {
 /// file's size; one it holds is counted as any it holds.
 fn unspent(places: &Places, quest: &str, to: &str, lacks: Vec<String>) -> io::Result<Vec<String>> {
     // Looked at, not held: this changes nothing, and a wait looks
-    // four times a second.
+    // as often as its ledgers move.
     let ledger = places.ledgers().look(quest)?;
     let shared = places.quest(quest, &ledger);
     let mut carries = Carries::default();

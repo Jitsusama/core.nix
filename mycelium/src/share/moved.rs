@@ -66,7 +66,7 @@ pub(super) use remembered::{
 pub(super) const MOST: usize = 4096;
 
 /// The folder of a state that holds its ledgers.
-const LEDGERS: &str = "shared";
+pub(super) const LEDGERS: &str = "shared";
 
 /// The folders of a state that hold the marks a look reads: who was
 /// given what, what a worker began, what two workers hold between
@@ -451,7 +451,7 @@ impl Told {
 /// either of `state`, and whether it is a folder the watch should
 /// hear: none for a lock, which every look takes, and for what
 /// holds neither a ledger nor a mark nor a file a look reads.
-fn placed(state: &[PathBuf; 2], path: &Path) -> Option<(What, bool)> {
+pub(super) fn placed(state: &[PathBuf; 2], path: &Path) -> Option<(What, bool)> {
     let under = state.iter().find_map(|state| path.strip_prefix(state).ok());
     let Some(under) = under.and_then(Path::to_str) else {
         return Some((What::Anything, false));
