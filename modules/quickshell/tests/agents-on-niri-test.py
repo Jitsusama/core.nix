@@ -2802,7 +2802,8 @@ def test_an_answered_talk_is_counted_at_home_until_a_key_of_joels_reads_it(
     when a sessions answers a talk?"), and kept on its row however long it marks nothing: the
     selection resting on a row is no act of his (Joel, 2026-12-18: "some just hovering over
     them marks them as read"). His Talk on its page shows the answer under the field, which
-    reads it, as the daemon says in the talk's own file, so the count goes.
+    reads nothing either: his Return on it there does, under a foot that says so, as the
+    daemon says in the talk's own file, so the count goes.
     """
     asked, answer = "is the harbour light lit?", "Yes, since nine, and the fog has lifted."
     replies = STEER / "LISTEN" / "replies"
@@ -2840,12 +2841,9 @@ def test_an_answered_talk_is_counted_at_home_until_a_key_of_joels_reads_it(
         )
         assert shell.showing()["drawer"]["values"][:2] == [asked, answered], shell.showing()
         shell.close_launcher()
-        # His Talk on its page shows it under the field, and that reads it.
+        # His Talk on its page shows it under the field, and his Return on it there hears it.
         talk_opened(shell)
-        deadline = time.monotonic() + 60
-        while '"stage":"read"' not in talk.read_text():
-            assert time.monotonic() < deadline, talk.read_text()
-            time.sleep(0.1)
+        heard_by_return_alone(shell, talk)
         shell.close_launcher()
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
