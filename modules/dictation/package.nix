@@ -1,12 +1,16 @@
-# dictation, call-transcripts, screen-text, noise-cancelled and meaning, built
+# call-transcripts, screen-text, noise-cancelled and meaning, built
 # from this directory's crate with its tests run as it builds, linked to
 # OpenVINO's C API and GenAI's, and PipeWire's. It takes what counts as
 # a call from modules/calls' crate, its shape from the terminal kit
-# (../terminal-kit) and how its receptor is said from receptor-say, so the
+# (../terminal-kit), how its receptor is said from receptor-say and
+# OpenVINO's calls from dictation's own crate (service), so the
 # source holds them all, from modules, and the
 # build runs in this one. OpenVINO and its tokenizers are
 # nixpkgs', from the cache, and GenAI is patched here (openvino-genai.nix
 # says why); the services name the same tokenizers, from passthru.
+#
+# Dictation itself is service/package.nix, built from that crate alone, so
+# a change here moves these four programs and never dictation's service.
 {
   callPackage,
   lib,
@@ -23,6 +27,7 @@ let
   src = import ../crate-source lib {
     manifest = ./Cargo.toml;
     beside = [
+      ./service/Cargo.toml
       ../calls/Cargo.toml
       ../daemon-serve/Cargo.toml
       ../receptor-say/Cargo.toml
@@ -50,9 +55,9 @@ rustPlatform.buildRustPackage {
     pipewire
   ];
   # What compiles the models names the folder they're kept in
-  # (src/cache.rs), so a change to another program in this crate keeps
-  # Whisper's and the summarizer's compiled models rather than paying
-  # their NPU compile again.
+  # (service/src/cache.rs), so a change to one program in this crate keeps
+  # the others' compiled models, the summarizer's among them, rather than
+  # paying their NPU compile again.
   env.DICTATION_COMPILED_WITH = "${openvino} ${openvino-genai}";
   # The tests split Parakeet's own vocabulary into words, since one written
   # by hand once spaced words otherwise and hid that no take was split.
@@ -61,9 +66,8 @@ rustPlatform.buildRustPackage {
   env.PARAKEET_VOCAB = parakeet.vocab;
   passthru = { inherit openvino openvino-genai openvino-tokenizers; };
   meta = {
-    description = "Dictation, call transcripts, screenshot text and noise-cancelled microphones";
+    description = "Call transcripts, screenshot text, meaning and noise-cancelled microphones";
     license = lib.licenses.mit;
-    mainProgram = "dictation";
     platforms = lib.platforms.linux;
   };
 }

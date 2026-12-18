@@ -43,6 +43,10 @@ let
   ++ pkgs.lib.optional (config.jitsusama.camera.device != null) "${pictures}/Camera";
 in
 {
+  # meaning on the path, to be typed in a terminal. Its package holds
+  # the crate's other programs too, which their modules put there the same.
+  home.packages = [ dictation ];
+
   systemd.user.services.meaning = {
     Unit = {
       Description = "Finds the launcher's things by their meaning";

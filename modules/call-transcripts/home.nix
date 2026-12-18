@@ -185,6 +185,10 @@ in
     '';
   };
 
+  # call-transcripts on the path, to be typed in a terminal. Its package holds
+  # the crate's other programs too, which their modules put there the same.
+  config.home.packages = [ dictation ];
+
   config.xdg.configFile = {
     "quickshell/Transcripts.qml".source = ./Transcripts.qml;
     "quickshell/Transcripts.js".source = ./Transcripts.js;

@@ -1,5 +1,7 @@
-# dictation: types what's said into the focused window, Whisper's encoder
-# on the NPU (src/main.rs says how).
+# The programs that hear calls, read screenshots, find things by what they
+# mean and cancel a microphone's noise (src/lib.rs names each). Dictation
+# itself is the crate in service/, apart so that its service is built
+# from only what it runs; this one keeps the name its programs call it by.
 [package]
 name = "dictation"
 version = "0.1.0"
@@ -11,6 +13,9 @@ publish = false
 # What counts as a call, and when one starts and ends, kept in one place
 # for everything that follows calls; call-transcripts is one.
 calls = { path = "../calls" }
+# OpenVINO's calls, the cache of what's compiled, the spectrogram and the
+# microphone Joel picked, which dictation's own crate holds (src/lib.rs).
+dictation-service = { path = "service" }
 # The calls receptor counts the calls since local midnight, the day as
 # Joel's clock has it, as google's daemon reads its meetings.
 jiff = "0.2"

@@ -9,7 +9,7 @@
 //! the cache goes.
 //!
 //! The folder follows the OpenVINO and `GenAI` that compile, not this build.
-//! Five programs share this crate, so keyed on its own path, a change to
+//! Five programs load through this, so keyed on a build's own path, a change to
 //! noise cancelling or a call's transcript threw Whisper's models away, and
 //! dictation then spent 45 to 112 s compiling them again after six
 //! switches in five hours, its first take waiting. What our code asks
