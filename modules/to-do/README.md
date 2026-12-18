@@ -486,6 +486,10 @@ finds unspent and remembers nothing. A rising is a to-do coming to
   and with `again` where it was renamed under his word.
 - `spent`: true once a surface said the rising noticed, and on every
   `renamed`; absent otherwise.
+- `untold`: true on an `again` of the folder's, raised anew after his
+  done, where nobody could tell its session that done
+  ([`src/rose/untold.rs`][untold]); absent otherwise. The row is back
+  for a thing he did, and this says why.
 
 | `why`        | The to-do                                             |
 | ------------ | ----------------------------------------------------- |
@@ -507,6 +511,9 @@ the key it had. `back` is also a far to-do he put off that its session
 says again under another count, raised when it was and asking the
 same, since his put-off is told only of the saying it was given on; a
 start that forgets that put-off is no rising, as below.
+An `again` that says `untold` is told the journal too, one line for
+each such return, which opens `the to-do <id> of <hypha> waits on the
+person again though the person marked it done`.
 `turnedBack` is said as its session turns a done back, each time, and
 never for the mark of an earlier turning that still stands on the
 record. `rose` does not move while the row stays under now, whatever
@@ -899,4 +906,5 @@ What it does not do:
 [laid]: src/laid.rs
 [rose]: src/rose.rs
 [start]: src/rose/start.rs
+[untold]: src/rose/untold.rs
 [left]: src/history/left.rs
