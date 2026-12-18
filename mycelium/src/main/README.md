@@ -61,8 +61,9 @@ than fewer, longer ones.
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
   what it serves: its probing, its ways, its counting of itself and,
-  built for x86_64 Linux with glibc, the allocator whose thread gives the
-  memory it frees back to its machine.
+  built for x86_64 Linux, with glibc or linked whole against musl, the
+  allocator whose thread gives the memory it frees back to its
+  machine, and which takes no lock for most of what a thread asks.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
   worker socket it was told, and the holder a node starts for a

@@ -12,4 +12,5 @@ The parts of `../outcome.rs` kept apart from it:
 - `unstarted.rs`: what a holder tried when a start of its program
   failed, kept as `<id>.unstarted` by an outcome's rules: the program,
   how many words, the system's error and which of the program or the
-  folder failed, never the words.
+  folder failed, never the words; the holds that keep one, and where
+  a node marks that it told one.
