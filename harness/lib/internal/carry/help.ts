@@ -71,7 +71,7 @@ Usage:
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID [--tree PATH | --landed]
-  pi-carry settle QUEST --retire ID [--parked-at MOMENT]
+  pi-carry settle QUEST --retire ID [--claimed-at MOMENT]
   pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
@@ -123,9 +123,10 @@ Forms:
            carry and timed wake, and says one line of kind park,
            retired, or kept and why, exiting 0 for either and 1
            where a park stands that it could neither retire nor
-           tell from the one that was packed; --parked-at says
-           when that park was made, as the node holds it, and
-           without it the session's done file here is read
+           tell from the one that was packed; --claimed-at says
+           when its node laid its claim on that park, so the park
+           made by then is retired and one made since is kept,
+           and without it the session's done file here is read
   lands    say what this machine's arrival would refuse of a
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one
@@ -258,7 +259,7 @@ const FLAGS = {
 	parked: { type: "boolean" },
 	hypha: { type: "boolean" },
 	retire: { type: "string", multiple: true },
-	"parked-at": { type: "string" },
+	"claimed-at": { type: "string" },
 	say: { type: "string", multiple: true },
 } as const;
 

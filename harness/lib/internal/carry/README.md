@@ -27,7 +27,7 @@ what the done file says of it, `pack-parked-asked.ts` for the two
 words that ask the pack, `--parked` and `--hypha`, and
 `park-retired.ts` for the park it left here retired once it stands
 where it went, by `settle --retire`, the last program of its hold,
-which its node tells the park's moment with `--parked-at`,
+which its node tells when it claimed the park with `--claimed-at`,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,

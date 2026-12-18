@@ -11,7 +11,7 @@
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
- *   node scripts/pi-carry.ts settle <quest> --retire <id> [--parked-at <moment>]
+ *   node scripts/pi-carry.ts settle <quest> --retire <id> [--claimed-at <moment>]
  *       (the park a packed session left here, retired: lib/internal/carry/park-retired.ts)
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
