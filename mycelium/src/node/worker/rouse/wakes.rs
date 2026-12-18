@@ -85,8 +85,8 @@ impl<S: Store> Shared<S> {
         let file = Path::new(wake);
         if let Some(woken) = kept.woken.get_mut(session) {
             if woken.written.is_some() {
-                let room = OWED_MOST.saturating_sub(woken.askers.len());
-                woken.askers.extend(asking.into_iter().take(room));
+                let more = OWED_MOST.saturating_sub(woken.askers.len());
+                woken.askers.extend(asking.into_iter().take(more));
             }
             kept.told.unwoken.remove(session);
             return Woke::Now;
