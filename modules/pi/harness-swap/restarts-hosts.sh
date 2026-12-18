@@ -13,9 +13,22 @@
 # makes it. On 16 December a swap judged by the files under host/ alone
 # restarted both hosts, by a module of lib/ their program imports.
 #
-#   restarts-hosts.sh NODE
+# Where the hosts hold their own restart until nobody is at the machine
+# (home.nix), such a swap restarts nothing its person meets, which is
+# what its asker asks: each conversation follows the install and runs
+# on in a host of the version before until its person leaves. So it
+# answers 1 there too, saying so, unless the version built says its
+# conversations can't run in that host: a version names its host
+# generation, a whole number, in host/generation, and a change that
+# breaks them in the host before it raises the number. Two versions
+# that name different numbers, or one that names none, as every version
+# from before the file does, answer 0, as a swap that changed host code
+# always did.
 #
-# NODE runs the walk. The swap is read from PI_PACKAGES_FROM and
+#   restarts-hosts.sh NODE [hosts-wait]
+#
+# NODE runs the walk, and `hosts-wait` says the hosts hold their own
+# restart for their person. The swap is read from PI_PACKAGES_FROM and
 # PI_PACKAGES_TO, the two versions' folders.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -40,6 +53,8 @@ untold() {
 }
 
 node=$1
+waits=${2:-}
+[[ -z ${waits} || ${waits} == hosts-wait ]] || untold "say hosts-wait or nothing, not ${waits}"
 from=${PI_PACKAGES_FROM:?"the version installed isn't named"}
 to=${PI_PACKAGES_TO:?"the version built isn't named"}
 walk=${from}/scripts/host-reach.ts
@@ -72,5 +87,26 @@ if cmp -s "${scratch}/from" "${scratch}/to"; then
 fi
 differs=$(diff "${scratch}/from" "${scratch}/to" | grep -c '^[<>]' || true)
 first=$(diff "${scratch}/from" "${scratch}/to" | sed -n 's/^[<>] [^ ]* //p' | head -n 1 || true)
-echo "the hosts' own code differs in ${differs} lines, ${first} among them" >&2
+differ="the hosts' own code differs in ${differs} lines, ${first} among them"
+
+# The host generation a version names, or nothing where it names none
+# that reads as a number.
+generation() {
+  local named=
+  [[ ! -f $1/host/generation ]] || named=$(< "$1/host/generation")
+  [[ ${named} =~ ^[0-9]+$ ]] || named=
+  printf '%s' "${named}"
+}
+
+if [[ -n ${waits} ]]; then
+  before=$(generation "${from}")
+  built=$(generation "${to}")
+  if [[ -n ${before} && ${before} == "${built}" ]]; then
+    echo "${differ}; each host restarts once nobody is at the machine" >&2
+    same
+  fi
+  echo "${differ}, and its conversations need a host of generation ${built:-unnamed}, not ${before:-unnamed}" >&2
+  exit 0
+fi
+echo "${differ}" >&2
 exit 0

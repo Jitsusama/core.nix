@@ -44,6 +44,7 @@ import { appendJourneyByPath } from "../../../../lib/internal/quest/documents/ap
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { questJourneyLines } from "../../../../lib/internal/quest/documents/journey.ts";
 import { KEPT_SEED } from "../../../../lib/internal/quest/sessions/kept-seed.ts";
+import { sayLine } from "../../../../lib/internal/quest/sessions/lines-said.ts";
 import { markSignalled } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
 import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
@@ -429,6 +430,16 @@ it("leaves it where another session is on it", async () => {
 	await made.ends();
 
 	expect(made.status()).toBe("active");
+});
+
+it("goes still where its session's harness said its word of the person's lines", async () => {
+	await nodeSays(cellAsked);
+	const made = await sprout();
+	sayLine(made.dir, { id: SESSION, instance: "p1", word: "never" });
+
+	await made.ends();
+
+	expect(made.status()).toBe("retired");
 });
 
 it("goes still where it holds only its scratch folder's empty folders and the link its seed named", async () => {

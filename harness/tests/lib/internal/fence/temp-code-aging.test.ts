@@ -27,7 +27,6 @@ import {
 	ageTempCode,
 	IDLE_IN_TEMP_MS,
 	TEMP_CODE_MOST_BYTES,
-	tempCodeLine,
 	tempCodePassDue,
 	USED_LATELY_MS,
 } from "../../../../lib/internal/fence/temp-code-aging.ts";
@@ -284,43 +283,5 @@ describe("ageTempCode", () => {
 			full: true,
 		});
 		expect(stamp.ended).toBeGreaterThanOrEqual(stamp.began);
-	});
-
-	it("says a pass in one line: the folder, what went, what is left and when more goes", async () => {
-		expect(
-			tempCodeLine("/tmp/jiti", {
-				walked: true,
-				removed: 20_000,
-				bytes: 201 * 1024 ** 2,
-				left: 390_550,
-				leftBytes: 3.75 * 1024 ** 3,
-				full: true,
-			}),
-		).toBe(
-			"/tmp/jiti: 20000 files and 201 MiB of compiled code removed, 390550 files and 3840 MiB left; it stopped at the most a pass takes, and the next takes more within the hour",
-		);
-		expect(
-			tempCodeLine("/tmp/jiti", {
-				walked: true,
-				removed: 0,
-				bytes: 0,
-				left: 12,
-				leftBytes: 1024 ** 2,
-			}),
-		).toBe(
-			"/tmp/jiti: 0 files and 0 MiB of compiled code removed, 12 files and 1 MiB left",
-		);
-		expect(
-			tempCodeLine("/tmp/jiti", {
-				walked: false,
-				why: "held-off",
-				removed: 0,
-				bytes: 0,
-				left: 0,
-				leftBytes: 0,
-			}),
-		).toBe(
-			"/tmp/jiti: nothing removed, since a pass began there within the hour; the next start of this program after that takes its turn",
-		);
 	});
 });

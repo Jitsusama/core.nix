@@ -83,14 +83,20 @@ rec {
 
   # What a host's own restart waits out in the account `home` (the harness's
   # host/service/quiet.ts), as JSON: each probe's words and its command,
-  # which exits 0 while its reason holds and 1 while it doesn't.
+  # which exits 0 while its reason holds and 1 while it doesn't. A probe
+  # that holds every restart says nothing more, so a unit from before
+  # `holds` reads the same, and its host isn't restarted for nothing.
   restartWaitsOn =
     home:
     builtins.toJSON (
-      map (probe: {
-        "while" = probe.why;
-        run = probe.command;
-      }) home.jitsusama.pi.hostRestartWaitsWhile
+      map (
+        probe:
+        {
+          "while" = probe.why;
+          run = probe.command;
+        }
+        // lib.optionalAttrs (probe.holds != "every") { inherit (probe) holds; }
+      ) home.jitsusama.pi.hostRestartWaitsWhile
     );
 
   # The words after node, up to the harness's program, which comes next: for

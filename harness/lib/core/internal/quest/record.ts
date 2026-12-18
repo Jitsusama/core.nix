@@ -63,6 +63,17 @@ export const SEAT_SESSIONS_ATTACHMENT =
 	/^attachments\/sessions-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
 
 /**
+ * What a machine says of the lines the person typed to a quest's
+ * sessions whose logs it keeps, by its quest-relative path
+ * (`lib/internal/quest/sessions/lines-said.ts`): one word a session,
+ * for a close on a machine that lacks the log. The harness writes one
+ * for each machine a session of the quest ran on, and no document
+ * need cite it.
+ */
+export const LINES_SAID_ATTACHMENT =
+	/^attachments\/lines-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
+
+/**
  * What a machine keeps of the changes a quest's sessions proposed on
  * it and how each stands, for the others the quest is shared with, by
  * its quest-relative path (`lib/internal/carry/shared-changes.ts`).
@@ -98,6 +109,7 @@ const OWN_ATTACHMENTS: readonly RegExp[] = [
 	SHARED_RUNS_ATTACHMENT,
 	SHARED_CHANGES_ATTACHMENT,
 	SEAT_SESSIONS_ATTACHMENT,
+	LINES_SAID_ATTACHMENT,
 	OVERLAPS_ATTACHMENT,
 ];
 

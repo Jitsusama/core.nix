@@ -1466,6 +1466,33 @@ reading again. The list that finds none so young has the next made
 and waits a quarter of a second for it at the most: one that takes
 longer is said by a later list, and the last is said until then.
 
+The kernel counts nothing of a scope's network, so `uses` says of it
+what the machine's firewall counted, where the machine has it count:
+`traffic`, as `{"since", "received", "sent", "received_here",
+"sent_here"}`. The four counts are whole numbers of bytes, of IP
+packets: what the scope's sockets received and sent on links that
+leave the machine, and, apart, on links that never leave it, as
+loopback is, where a session's model calls go to a relay on its own
+machine. A kind the scope has none of is 0. They run from `since`,
+an RFC 3339 time to the second, the scope's first packet the firewall
+counted: that is the scope's own beginning where the firewall's table
+stood before it, and later where the table was made afresh under it,
+so a rate is made of the counts and their own `since`, never the
+hold's. The machine writes every standing control group's counts to
+one file each half minute (`/run/slice-tally/counters.json`, by the
+group's path), and the node reads that file as it reads the scope's
+own, when the reading is made, and keeps no count of its own. Where
+it says no `traffic` it says `traffic_unsaid`, why, in one word, and
+never a nought in a count's place: `uncounted`, the machine writes no
+such file, as one whose firewall counts nothing; `unread`, the file,
+or what it holds of this scope, is in no shape the node knows;
+`stale`, the file was written over two minutes before the reading,
+so its writer has stopped; `unseen`, the file holds no count of this
+scope, which had sent and received nothing when the file was last
+written. Not counted: a packet with no socket on the
+machine, as one forwarded for a container is. A node from before this
+says neither key, and a reader from before this drops both.
+
 A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
