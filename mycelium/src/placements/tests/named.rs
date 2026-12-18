@@ -125,3 +125,76 @@ fn a_placement_kept_naming_its_machine_replays_as_it_did_whole() {
         );
     }
 }
+
+/// The names of `machines`, in their order.
+fn names(machines: &[Machine]) -> Vec<&str> {
+    (machines.iter())
+        .map(|machine| machine.name.as_str())
+        .collect()
+}
+
+#[test]
+fn a_run_that_names_its_machine_is_kept_saying_that_machine_alone() {
+    // A node that runs work where its asker names keeps a line each
+    // time. Whole, each says every machine's facts, though no other
+    // machine could be given the work whatever weighs them.
+    let whole = weighed(naming_tern(), false, realm());
+    let tern = (whole.decision.judged.iter())
+        .find(|judged| judged.machine == "tern")
+        .expect("tern was judged");
+    let kept = read_back(&whole).0;
+    assert_eq!(
+        names(&kept.machines),
+        ["tern"],
+        "the line says the facts of the machine named alone"
+    );
+    assert_eq!(
+        kept.loads.keys().collect::<Vec<_>>(),
+        ["tern"],
+        "and the load of that machine alone"
+    );
+    assert_eq!(
+        kept.decision.judged,
+        std::slice::from_ref(tern),
+        "and how that machine alone was judged, as it was"
+    );
+    assert_eq!(
+        kept.decision.placement,
+        crate::placement::Placement::Placed {
+            machine: "tern".to_owned(),
+            passed: Vec::new(),
+        },
+        "it went to tern, and no machine passed for not being tern is said"
+    );
+}
+
+#[test]
+fn a_start_that_names_its_machine_keeps_how_every_machine_was_judged() {
+    let whole = weighed(naming_tern(), true, realm());
+    let kept = read_back(&whole).0;
+    assert_eq!(
+        names(&kept.machines),
+        ["tern"],
+        "the line says the facts of the machine named alone"
+    );
+    assert_eq!(
+        kept.decision, whole.decision,
+        "how skiff and wren were judged stays, which hindsight reads of a start"
+    );
+}
+
+#[test]
+fn a_line_that_names_its_machine_is_no_longer_for_the_machines_beside_it() {
+    // The one tern in both, so the machines beside are all that differs.
+    let realm = realm();
+    let among = |beside: usize| {
+        let mut machines = realm.clone();
+        machines.extend((0..beside).map(|n| machine(&format!("heron-{n}"), "linux", 16, &[])));
+        read_back(&weighed(naming_tern(), false, machines)).1
+    };
+    assert_eq!(
+        among(40),
+        among(0),
+        "forty more machines in the realm add no byte to the line of a run that names tern"
+    );
+}
