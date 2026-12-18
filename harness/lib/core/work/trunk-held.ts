@@ -23,10 +23,11 @@
  * A checkout whose fetches its owner rules (`fetch-rules.ts`) is left
  * as it is: its trunk is heavy to fetch and moves under every push,
  * so a refusal there would cost a fetch each time and mend nothing.
+ * So is one whose rules can't be read, since a rule can't be ruled
+ * out there.
  */
 
 import type { Exec, ExecResult } from "../exec/index.ts";
-import type { FetchRules } from "./fetch-rules.ts";
 import { ask, ONE_REF } from "./tree-git.ts";
 
 /**
@@ -43,12 +44,18 @@ export type BringsTrunk = (
 /** What bringing a trunk in runs. */
 export interface TrunkDeps {
 	readonly exec: Exec;
-	/** The fetch rule of the checkout whose common git folder is given. */
-	readonly rules?: FetchRules;
+	/**
+	 * Whether the checkout whose common git folder is given has its
+	 * fetches ruled, or may have (`fetchesMayBeRuled`).
+	 */
+	readonly ruled?: (gitDir: string) => Promise<boolean>;
 }
 
 /** What git says of a ref the remote itself turned down, a stale lease too. */
 const REMOTE_REJECTED = /\[(?:remote )?rejected\]/;
+
+/** How git opens a line saying it gave up itself, as on a link that dropped. */
+const GIT_GAVE_UP = /^fatal: /m;
 
 /** What git says last of a push that sent less than it was asked to. */
 const SOME_REFS_FAILED = "failed to push some refs";
@@ -57,48 +64,57 @@ const SOME_REFS_FAILED = "failed to push some refs";
  * Whether a push was stopped on this machine, as a hook run before it
  * stops one: git says its refs failed and names none the remote
  * rejected. A remote never reached, a sign-in it refused and a
- * machine its host refuses end otherwise, with no such line, so none
- * of them is taken for this.
+ * machine its host refuses end otherwise, with no such line, and a
+ * remote that hung up part-way ends with a line of git's own opening
+ * `fatal:`, so none of them is taken for this. A hook that fails for
+ * a reason of its own is, and costs one fetch and one more run of the
+ * hook only where the tree lacked the trunk's tip.
  */
 export function stoppedHere(result: ExecResult): boolean {
 	const said = `${result.stderr}\n${result.stdout}`;
 	return (
 		result.code !== 0 &&
 		said.includes(SOME_REFS_FAILED) &&
-		!REMOTE_REJECTED.test(said)
+		!REMOTE_REJECTED.test(said) &&
+		!GIT_GAVE_UP.test(said)
 	);
 }
 
 /** Where a remote's own branches are named. */
 const HEADS = "refs/heads/";
 
-/** The branch a remote's HEAD names, as `ls-remote --symref` says it. */
-const NAMED = /^ref: refs\/heads\/(\S+)\tHEAD$/;
+/**
+ * The branch a remote's HEAD names, as `ls-remote --symref` says it.
+ * The name is the remote's word, put into a refspec and into the
+ * push's answer, so only one of letters, digits, dots, dashes,
+ * underscores and slashes is taken, opening with none of the marks.
+ */
+const NAMED = /^ref: refs\/heads\/(\w[\w./-]*)\tHEAD$/;
 
 /** The commit a remote's HEAD is at, as `ls-remote` says it. */
 const TIP = /^([0-9a-f]{40,64})\tHEAD$/;
 
 /** Whether the checkout of the tree at `treePath` has its fetches ruled. */
-async function ruled(
+async function fetchesRuled(
 	exec: Exec,
-	rules: FetchRules | undefined,
+	ruled: TrunkDeps["ruled"],
 	treePath: string,
 ): Promise<boolean> {
-	if (rules === undefined) return false;
+	if (ruled === undefined) return false;
 	const gitDir = await ask(exec, treePath, [
 		"rev-parse",
 		"--path-format=absolute",
 		"--git-common-dir",
 	]);
 	// A checkout git can't place is fetched by nobody's leave.
-	return gitDir === undefined || (await rules(gitDir)) !== undefined;
+	return gitDir === undefined || (await ruled(gitDir));
 }
 
 /** One that brings a remote's trunk into a tree lacking its tip. */
 export function createTrunkBringer(deps: TrunkDeps): BringsTrunk {
-	const { exec, rules } = deps;
+	const { exec, ruled } = deps;
 	return async (treePath, remote) => {
-		if (await ruled(exec, rules, treePath)) return undefined;
+		if (await fetchesRuled(exec, ruled, treePath)) return undefined;
 		const asked = await exec("git", [
 			"-C",
 			treePath,
@@ -114,9 +130,12 @@ export function createTrunkBringer(deps: TrunkDeps): BringsTrunk {
 		const trunk = lines.map((line) => NAMED.exec(line)?.[1]).find(Boolean);
 		const tip = lines.map((line) => TIP.exec(line)?.[1]).find(Boolean);
 		if (trunk === undefined || tip === undefined) return undefined;
+		// Asked of the tree's own store alone: a partial clone would fetch
+		// the commit to answer, and then read as having held it.
 		const held = await exec("git", [
 			"-C",
 			treePath,
+			"--no-lazy-fetch",
 			"cat-file",
 			"-e",
 			`${tip}^{commit}`,

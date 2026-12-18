@@ -25,9 +25,13 @@ const WENT: ExecResult = { code: 0, stdout: "", stderr: "To github.com\n" };
 /**
  * A tree on `topic`, never pushed, with an origin remote, whose pushes
  * end as `pushes` say, in order; answers the exec and each push's
- * words.
+ * words. Where `kept` is given, the tree keeps it as what origin
+ * holds of `topic`.
  */
-function pushing(pushes: readonly ExecResult[]): {
+function pushing(
+	pushes: readonly ExecResult[],
+	kept?: string,
+): {
 	exec: Exec;
 	pushed: string[];
 } {
@@ -40,6 +44,9 @@ function pushing(pushes: readonly ExecResult[]): {
 		});
 		if (args.includes("--abbrev-ref")) return said("topic\n");
 		if (args.includes("remote") && args.length === 3) return said("origin\n");
+		if (kept !== undefined && args.includes("refs/remotes/origin/topic")) {
+			return said(`${kept}\n`);
+		}
 		if (args.includes("push")) {
 			pushed.push(args.join(" "));
 			return pushes[pushed.length - 1] ?? WENT;
@@ -80,6 +87,19 @@ describe("publishing a branch whose push was stopped on this machine", () => {
 			tracked: true,
 			trunkBrought: "main",
 		});
+	});
+
+	it("names at the second try the lease a replace read before the first, which the trunk's fetch can't move", async () => {
+		const kept = "1111111111111111111111111111111111111111";
+		const { exec, pushed } = pushing([HOOK_REFUSED, WENT], kept);
+		const { trunk } = bringer("topic");
+
+		await createGitPublisher({ exec, trunk }).push(TREE, { replace: true });
+
+		expect(pushed[0]).toContain(" --force-with-lease ");
+		expect(pushed[1]).toContain(
+			` --force-with-lease=refs/heads/topic:${kept} `,
+		);
 	});
 
 	it("lets the refusal stand where the tree held the trunk's tip", async () => {
@@ -128,6 +148,10 @@ describe("publishing a branch whose push was stopped on this machine", () => {
 		[
 			"found its lease stale",
 			" ! [rejected] topic -> topic (stale info)\nerror: failed to push some refs to 'there'\n",
+		],
+		[
+			"hung up part-way",
+			"fatal: the remote end hung up unexpectedly\nerror: failed to push some refs to 'there'\n",
 		],
 		[
 			"was never reached",

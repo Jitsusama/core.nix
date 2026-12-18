@@ -656,10 +656,19 @@ export function createGitPublisher(deps: PublisherDeps): WorkPublisher {
 			// fetch has its own merges read as the branch's, and the push is
 			// refused for lines its writer never wrote (`trunk-held.ts`).
 			// Once, and only where the trunk's tip was lacking and is now held:
-			// with it held already the refusal is of the branch itself.
+			// with it held already the refusal is of the branch itself. The
+			// fetch moves the trunk's tracking ref, which a bare lease of a
+			// replace of the trunk itself would then read, so the second try
+			// names the lease read before the first, as after a failed road.
 			if (trunk !== undefined && stoppedHere(result)) {
 				trunkBrought = await trunk(treePath, remote);
-				if (trunkBrought !== undefined) result = await exec("git", args);
+				if (trunkBrought !== undefined) {
+					const named = `--force-with-lease=refs/heads/${branch}:${leased ?? ""}`;
+					result = await exec(
+						"git",
+						args.map((word) => (word === "--force-with-lease" ? named : word)),
+					);
+				}
 			}
 			let byHome: string | undefined;
 			if (home && result.code !== 0 && saidMachineRefused(result.stderr)) {

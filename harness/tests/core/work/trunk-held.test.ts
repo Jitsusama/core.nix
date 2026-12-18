@@ -45,6 +45,7 @@ describe("bringing a remote's trunk in", () => {
 		expect(calls.find((call) => call.args.includes("cat-file"))?.args).toEqual([
 			"-C",
 			TREE,
+			"--no-lazy-fetch",
 			"cat-file",
 			"-e",
 			`${TIP}^{commit}`,
@@ -91,6 +92,26 @@ describe("bringing a remote's trunk in", () => {
 		expect(ran(calls, "fetch")).toEqual([]);
 	});
 
+	it.each([
+		["opens with a dash", "-upload-pack=x"],
+		["holds a mark a branch's name has no need of", "main;echo"],
+		["holds a colon, as a refspec's two sides do", "main:refs/heads/else"],
+	])(
+		"fetches nothing where the name the remote gives %s",
+		async (_how, name) => {
+			const { exec, calls } = fakeExec([
+				headNames(name),
+				lacked,
+				{ when: ["fetch"] },
+			]);
+
+			const brought = await createTrunkBringer({ exec })(TREE, "origin");
+
+			expect(brought).toBeUndefined();
+			expect(ran(calls, "fetch")).toEqual([]);
+		},
+	);
+
 	it("answers nothing where the fetch fails", async () => {
 		const { exec } = fakeExec([
 			headNames("main"),
@@ -112,14 +133,31 @@ describe("bringing a remote's trunk in", () => {
 
 		const brought = await createTrunkBringer({
 			exec,
-			rules: async (gitDir) => {
+			ruled: async (gitDir) => {
 				asked.push(gitDir);
-				return { prefetched: true };
+				return true;
 			},
 		})(TREE, "origin");
 
 		expect(brought).toBeUndefined();
 		expect(asked).toEqual(["/src/heavy/.git"]);
+		expect(ran(calls, "ls-remote")).toEqual([]);
+	});
+
+	it("asks the remote nothing where git can't place the checkout to read its rule", async () => {
+		const { exec, calls } = fakeExec([
+			{ when: ["--git-common-dir"], code: 128 },
+			headNames("main"),
+			lacked,
+			{ when: ["fetch"] },
+		]);
+
+		const brought = await createTrunkBringer({
+			exec,
+			ruled: async () => false,
+		})(TREE, "origin");
+
+		expect(brought).toBeUndefined();
 		expect(ran(calls, "ls-remote")).toEqual([]);
 	});
 
@@ -133,7 +171,7 @@ describe("bringing a remote's trunk in", () => {
 
 		const brought = await createTrunkBringer({
 			exec,
-			rules: async () => undefined,
+			ruled: async () => false,
 		})(TREE, "origin");
 
 		expect(brought).toBe("main");

@@ -634,8 +634,11 @@ Where the tree holds the trunk's tip nothing is fetched and the
 refusal stands as git said it, since the hook then read the branch
 as it is. The same holds where the remote can't be read or names
 no branch as its HEAD. A remote never reached, a sign-in it refused
-and a ref it rejected are no such stop, and ask nothing. Nor is one
-asked in a checkout whose fetches the `work`
+a remote that hung up part-way and a ref it rejected are no such
+stop, and ask nothing. A replace's second try names the lease read
+before the first, since the fetch moves the trunk's tracking ref.
+Nor is the remote asked where the package config can't be read, or
+in a checkout whose fetches the `work`
 section rules (`fetches`): a trunk too heavy to fetch unasked moves
 under every push, so a fetch at each refusal there would cost much
 and mend nothing. A push that takes the trunk in by a merge is not

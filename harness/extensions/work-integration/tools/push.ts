@@ -13,7 +13,7 @@ import {
 } from "../../../lib/core/review/diff.ts";
 import { pushingHome } from "../../../lib/core/review/posting/home/push.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
-import { configuredFetchRule } from "../../../lib/core/work/fetch-rule-config.ts";
+import { fetchesMayBeRuled } from "../../../lib/core/work/fetch-rule-config.ts";
 import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { cautionsFrom, refusalFrom } from "../../../lib/core/work/objection.ts";
 import { createGitPublisher } from "../../../lib/core/work/publish.ts";
@@ -150,8 +150,8 @@ export async function publish(
 		// Where a hook stops the push on this machine and the tree lacks
 		// the tip of the remote's trunk, the trunk is fetched and
 		// the push tried once more; never in a checkout whose fetches are
-		// ruled, whose trunk is too heavy to fetch for a refusal.
-		trunk: createTrunkBringer({ exec, rules: configuredFetchRule }),
+		// ruled or may be, whose trunk is too heavy to fetch for a refusal.
+		trunk: createTrunkBringer({ exec, ruled: fetchesMayBeRuled }),
 	});
 	// The tip this tree keeps for the branch on each remote, read before
 	// the push moves the one it goes to, which only its outcome names.
