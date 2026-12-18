@@ -4,7 +4,9 @@
 //! order here, and no case reads it: a test of the library's may
 //! read no page. Where a refusal names its asker's process, a
 //! session, an address or this machine, the page writes `PID`,
-//! `SESSION`, `ADDRESS` or `HERE` in its place ([`naming`]).
+//! `SESSION`, `ADDRESS` or `HERE` in its place ([`naming`]); where
+//! one of a pick passed on names the machine the pick was made on
+//! or the machine its session lives on, `MACHINE` or `THERE`.
 
 /// A `Typed` that names less than its three words.
 pub(super) const TYPED_ALL: &str = "`Typed` names a session, a sha and a time, as {\"session\", \
@@ -129,8 +131,63 @@ pub(super) const UNPROVED_END: &str = "HERE marks a steer that crossed only for 
                                        link with the machine that made it, and this asker isn't \
                                        proved that end: deliver it unmarked";
 
+/// A `SteerPassed` that names less than its four words.
+pub(super) const PASSED_ALL: &str = "`SteerPassed` names where a pick was made, the address \
+                                     and the machine it is for, and the pick, and this \
+                                     doesn't: say all four";
+
+/// A `steer` that is no object, or is written in more than its
+/// bound.
+pub(super) const PASSED_STEER: &str = "`steer` is the pick as it was said, an object written \
+                                       in at most 16384 bytes, and this isn't one: say the pick \
+                                       the link's other end said";
+
+/// An `on` that is no machine's name.
+pub(super) const PASSED_ON: &str = "`on` is the machine a passed pick is for, by its name, and \
+                                    this is no machine's name: say the machine the session's \
+                                    stub names";
+
+/// A pick handed on by any asker but the end of the link with the
+/// machine it was made on.
+pub(super) const UNPROVED_PASSER: &str = "HERE passes a pick on only for the end of its own \
+                                          link with the machine it was made on, and this asker \
+                                          isn't proved that end: answer on THERE";
+
+/// A pick made on a machine this node didn't dial by a line that
+/// names it.
+pub(super) const UNDIALLED: &str = "HERE takes no pick from MACHINE, which it didn't dial \
+                                    itself by a line of its SSH file: answer on THERE";
+
+/// A pick the node of the machine it was made on didn't say it saw
+/// the person's own login make, or that is another writer's.
+pub(super) const UNSEEN: &str = "MACHINE's node didn't say it saw the person's own login make \
+                                 this pick, so HERE passes it on to nobody: answer on THERE";
+
+/// What is handed on as a pick and is none: words, an answer in
+/// words, or a word no pick says.
+pub(super) const NO_PICK: &str = "only the shown choices can be picked from here, and this is \
+                                  no pick of one: say it on THERE";
+
+/// A pick for a session this node holds none of on that machine.
+pub(super) const GONE: &str = "this changed since you saw it, and HERE holds no session going \
+                               by ADDRESS on THERE: look at what your desk shows now";
+
+/// A pick of an ask or a look its session shows no more, or shows
+/// anew.
+pub(super) const CHANGED: &str = "this changed since you saw it, and ADDRESS no longer asks \
+                                  what this pick answers: pick again from what it shows now";
+
+/// A pick of a choice its ask doesn't show, or of a look by any
+/// word but `seen`.
+pub(super) const UNSHOWN: &str = "only the shown choices can be picked from here, and ADDRESS \
+                                  shows no such choice: pick one it shows, or answer on THERE";
+
+/// A pick that answers an approval, or a call held for the person.
+pub(super) const APPROVAL: &str = "ADDRESS asks an approval, and HERE passes a yes on from no \
+                                   other machine: approve on THERE";
+
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 26] = [
+pub(super) const ALL: [&str; 37] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -157,6 +214,17 @@ pub(super) const ALL: [&str; 26] = [
     FROM,
     SURFACE,
     UNPROVED_END,
+    PASSED_ALL,
+    PASSED_STEER,
+    PASSED_ON,
+    UNPROVED_PASSER,
+    UNDIALLED,
+    UNSEEN,
+    NO_PICK,
+    GONE,
+    CHANGED,
+    UNSHOWN,
+    APPROVAL,
 ];
 
 /// `refusal` as a node says it of the process `pid` and of `named`,

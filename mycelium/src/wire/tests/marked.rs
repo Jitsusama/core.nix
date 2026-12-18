@@ -1,6 +1,10 @@
 //! The person's marks as the socket reads an ask of one and writes it
 //! back, an ask of the wrong shape still read as an ask, and an
 //! answer written with every word said, `null` where it holds none.
+//! And a pick passed on, which the same reader reads: the ask a
+//! link's end makes of its node, the pick kept as it was said, what
+//! is left out read as it is refused by, and each word held to its
+//! bound.
 
 use serde_json::{Value, json};
 
@@ -184,4 +188,129 @@ fn an_answer_that_leaves_out_what_may_be_null_is_read_as_saying_null() {
         Ok(said),
         "surface read as null"
     );
+}
+
+/// A pick of the choice `value`, as a desk says one.
+fn pick(value: &Value) -> Value {
+    json!({"act": "answer", "want": "question@2026-12-17T09:30:00.000Z", "raised": 3,
+           "value": value, "from": "person", "id": "p-1", "at": 7})
+}
+
+/// A passed pick of `steer` for `HERON1` on the machine `on`, made
+/// on `wren`, checked and dialled.
+fn passed(steer: &Value, on: &str) -> Value {
+    json!({"SteerPassed": {"from": "wren", "address": "HERON1", "steer": steer, "on": on,
+                           "checked": true, "dialled": true}})
+}
+
+/// `depth` lists, one inside another.
+fn nested(depth: usize) -> Value {
+    (0..depth).fold(json!("deep"), |held, _| json!([held]))
+}
+
+#[test]
+fn a_pick_passed_on_is_read_as_a_links_end_says_it_and_written_back_the_same() {
+    let said = passed(&pick(&json!("the blue one")), "heron");
+    assert_eq!(read_and_written(&said), Ok(said.clone()), "as it was said");
+    let mut surfaced = said;
+    surfaced["SteerPassed"]["surface"] = json!("launcher");
+    assert_eq!(
+        read_and_written(&surfaced),
+        Ok(surfaced),
+        "the surface its node proved beside it"
+    );
+}
+
+// The pick is the node's to read, so the socket keeps each word of
+// it, one this build knows none of among them, and gives it no
+// shape of its own.
+#[test]
+fn a_pick_passed_on_keeps_every_word_of_the_pick_as_it_was_said() {
+    let mut steer = pick(&json!({"label": "the blue one", "n": [1, 2.5, null]}));
+    steer["later"] = json!({"a word": ["no build", "knows"]});
+    let said = passed(&steer, "heron");
+    assert_eq!(read_and_written(&said), Ok(said), "the pick whole");
+}
+
+// The node refuses a pick that isn't said checked and dialled, in
+// its own words: so one that leaves either out, or says it as
+// anything but `true`, is read, and read as saying it false.
+#[test]
+fn a_pick_passed_on_that_does_not_say_it_was_checked_or_dialled_is_read_as_saying_neither() {
+    let steer = pick(&json!("the blue one"));
+    let read = json!({"SteerPassed": {"from": "wren", "address": "HERON1", "steer": steer,
+                                      "on": "heron", "checked": false, "dialled": false}});
+    let bare = json!({"SteerPassed": {"from": "wren", "address": "heron1", "steer": steer,
+                                      "on": "heron"}});
+    assert_eq!(read_and_written(&bare), Ok(read.clone()), "both left out");
+    let mut worded = bare;
+    worded["SteerPassed"]["checked"] = json!("yes");
+    worded["SteerPassed"]["dialled"] = json!(1);
+    assert_eq!(read_and_written(&worded), Ok(read), "neither said `true`");
+}
+
+// An older node refuses the word as no request, and that is how an
+// end tells one: so this build's reader refuses none of these for
+// its shape, and the node says why in words of its own.
+#[test]
+fn a_pick_passed_on_in_another_shape_is_still_read_as_that_ask() {
+    let steer = pick(&json!("the blue one"));
+    let without = |word: &str| {
+        let mut said = passed(&steer, "heron");
+        let _ = said["SteerPassed"]
+            .as_object_mut()
+            .and_then(|said| said.remove(word));
+        said
+    };
+    let with = |word: &str, value: Value| {
+        let mut said = passed(&steer, "heron");
+        said["SteerPassed"][word] = value;
+        said
+    };
+    for said in [
+        without("from"),
+        without("address"),
+        without("steer"),
+        without("on"),
+        with("from", json!("../wren")),
+        with("from", json!(7)),
+        with("address", json!("her on")),
+        with("steer", json!("the blue one")),
+        with("steer", json!([steer])),
+        with("steer", json!(null)),
+        with("on", json!("heron/..")),
+        with("on", json!(null)),
+        with("surface", json!("Launcher")),
+        with("surface", json!(7)),
+        json!({"SteerPassed": "HERON1"}),
+        json!({"SteerPassed": null}),
+    ] {
+        assert_eq!(
+            read_and_written(&said),
+            Ok(json!({"SteerPassed": null})),
+            "read as its ask, and written as one that had no shape: {said}"
+        );
+    }
+}
+
+// A word one byte past its bound is refused whole: none is cut to
+// fit. A pick is written in 16384 bytes at the most, and nests no
+// deeper than a record says again.
+#[test]
+fn a_pick_passed_on_with_a_word_past_its_bound_is_an_ask_of_no_shape() {
+    let none = Ok(json!({"SteerPassed": null}));
+    let steer = pick(&json!("the blue one"));
+    let fits = passed(&steer, &"m".repeat(255));
+    assert_eq!(read_and_written(&fits), Ok(fits.clone()), "255 bytes");
+    let past = passed(&steer, &"m".repeat(256));
+    assert_eq!(read_and_written(&past), none, "a machine of 256 bytes");
+    // `{"value":"` and `"}` are twelve bytes about the choice.
+    let fits = passed(&json!({"value": "c".repeat(16_372)}), "heron");
+    assert_eq!(read_and_written(&fits), Ok(fits.clone()), "16384 bytes");
+    let past = passed(&json!({"value": "c".repeat(16_373)}), "heron");
+    assert_eq!(read_and_written(&past), none, "a pick of 16385 bytes");
+    let fits = passed(&json!({"value": nested(63)}), "heron");
+    assert_eq!(read_and_written(&fits), Ok(fits.clone()), "64 deep");
+    let past = passed(&json!({"value": nested(64)}), "heron");
+    assert_eq!(read_and_written(&past), none, "a pick 65 deep");
 }

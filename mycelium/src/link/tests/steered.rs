@@ -29,8 +29,12 @@ const UNMARKED: &str = "it is delivered unmarked";
 enum Node {
     /// That the steer is marked.
     Marks,
+    /// That the pick it was handed is told on wren.
+    Passes,
     /// That it isn't, in these words.
     Refuses(&'static str),
+    /// A line that reads as no answer of a node's.
+    Garbles,
     /// Nothing, for as long as the test runs.
     Silent,
 }
@@ -92,7 +96,9 @@ fn node_in(kept: &std::path::Path, node: Node) -> Heard {
             let _ = heard.send((asked, lying(&kept)));
             let said = match node {
                 Node::Marks => json!({"Ok": "SteerCrossed"}),
+                Node::Passes => json!({"Ok": {"Steered": {"machine": "wren"}}}),
                 Node::Refuses(why) => json!({"Err": why}),
+                Node::Garbles => json!({"Neither": "of a reply's two"}),
                 Node::Silent => {
                     askers.push((lines, writing));
                     continue;

@@ -91,3 +91,8 @@ impl<S: Store> Shared<S> {
         self.sessions_made.records(shown, session_record)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    mod rows;
+}

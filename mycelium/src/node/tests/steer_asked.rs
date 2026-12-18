@@ -26,6 +26,7 @@ use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
 mod no_steer;
+mod passed;
 mod unreached;
 
 /// The address the one session on skiff goes by.
