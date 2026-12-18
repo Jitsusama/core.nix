@@ -15,6 +15,12 @@
 //!
 //! Each mark here is written as a node writes one, by hand, so the
 //! cases hold the holder to the mark's shape and not to a writer's.
+//! The calls a node lays, reads and lifts a mark by, and the wait
+//! that answers one, are held in the files under `claimed`.
+
+mod before;
+mod marked;
+pub(super) mod waited;
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;

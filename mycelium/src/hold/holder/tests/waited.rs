@@ -8,7 +8,7 @@
 //! The case here sets the looks an hour apart, so only the watch of
 //! the mark can have had the wait answer it.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU32;
 use std::time::Duration;
@@ -19,7 +19,7 @@ use super::super::super::watch as watched;
 use super::super::claimed::{self, Answer, Claim};
 use super::super::record::Record;
 use super::super::waking::{Wait, Woke};
-use super::super::{OUTPUT_BACKLOG, Shown, Terminal, WAKE_LOOK};
+use super::super::{OUTPUT_BACKLOG, Terminal, WAKE_LOOK};
 use super::{Held, PATIENCE, WINDOW, shown};
 
 /// The id the hold of these cases is held as.
@@ -58,50 +58,20 @@ fn parked_record(dir: &Path) -> Record {
     Record::write(dir, &held).expect("the record is written")
 }
 
-/// What the wait of a parked hold waits over, kept for as long as a
-/// case waits: its record, what its windows are shown, its terminal
-/// with the child end, and where its wake and its steers are said.
-struct Parked {
-    record: Record,
-    shown: Shown,
-    terminal: Terminal,
-    _pts: pty_process::Pts,
-    waking: PathBuf,
-    steering: PathBuf,
-}
-
-impl Parked {
-    /// A parked hold whose record is in `dir`.
-    fn held_in(dir: &Path) -> Self {
-        let (terminal, pts) = terminal();
-        Self {
-            record: parked_record(dir),
-            shown: shown(),
-            terminal,
-            _pts: pts,
-            waking: dir.join("waking"),
-            steering: dir.join("steering"),
-        }
-    }
-
-    /// Its wait, which looks each `look`.
-    fn wait(&self, look: Duration) -> Wait<'_> {
-        Wait {
-            record: &self.record,
-            shown: &self.shown,
-            terminal: &self.terminal,
-            waking: &self.waking,
-            steering: &self.steering,
-            look,
-        }
-    }
-}
-
 #[tokio::test]
 async fn a_key_typed_as_soon_as_its_window_is_told_it_parked_wakes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let held = Parked::held_in(dir.path());
-    let (wait, terminal) = (held.wait(WAKE_LOOK), &held.terminal);
+    let (terminal, _pts) = terminal();
+    let (record, shown) = (parked_record(dir.path()), shown());
+    let (waking, steering) = (dir.path().join("waking"), dir.path().join("steering"));
+    let wait = Wait {
+        record: &record,
+        shown: &shown,
+        terminal: &terminal,
+        waking: &waking,
+        steering: &steering,
+        look: WAKE_LOOK,
+    };
     // Parked before a window is told, the key it types once told, before
     // anything waits for one, is still the wake rather than the program's.
     let parked = terminal.parks();
@@ -125,9 +95,18 @@ async fn a_key_typed_as_soon_as_its_window_is_told_it_parked_wakes_it() {
 async fn a_mark_is_answered_as_it_lands_and_its_answer_goes_as_it_does_between_two_looks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_watching, mut changes) = watched(dir.path()).expect("the folder is watched");
-    let held = Parked::held_in(dir.path());
-    let wait = held.wait(Duration::from_secs(3600));
-    let waiting = wait.woken(held.terminal.parks(), None);
+    let (terminal, _pts) = terminal();
+    let (record, shown) = (parked_record(dir.path()), shown());
+    let (waking, steering) = (dir.path().join("waking"), dir.path().join("steering"));
+    let wait = Wait {
+        record: &record,
+        shown: &shown,
+        terminal: &terminal,
+        waking: &waking,
+        steering: &steering,
+        look: Duration::from_secs(3600),
+    };
+    let waiting = wait.woken(terminal.parks(), None);
     tokio::pin!(waiting);
     // Its first look is made as the wait begins, and the next is an
     // hour on: polled once, the wait has looked and found no mark.
