@@ -403,6 +403,9 @@ impl<'a> Past<'a> {
 mod counts;
 
 #[cfg(test)]
+mod manifests;
+
+#[cfg(test)]
 mod paths;
 
 #[cfg(test)]
