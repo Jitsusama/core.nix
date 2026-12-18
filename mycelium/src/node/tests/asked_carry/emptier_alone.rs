@@ -49,17 +49,6 @@ async fn takes_heron_as_its_emptier(skiff: &Shared<Memory>) {
     tokio::time::resume();
 }
 
-/// The carry of skiff's session to tern that [`UNIT`] on kestrel
-/// asks for `why`, said with `more` beside its words.
-fn asks_more(why: &str, more: &Value) -> Request {
-    let mut said =
-        json!({"quest": QUEST, "to": "tern", "from": "kestrel", "unit": UNIT, "why": why});
-    for (word, value) in more.as_object().expect("words beside the ask's own") {
-        said[word.as_str()] = value.clone();
-    }
-    serde_json::from_value(json!({"CarryAsked": said})).expect("a node of this build reads it")
-}
-
 // Every node that would empty a machine, or stop it, reads which
 // node the machine takes in the machine's own record, so its node
 // says it there: nothing while no node asks, and the asking node's
@@ -119,7 +108,7 @@ async fn an_order_is_taken_back_while_the_machine_names_another_node_its_emptier
     let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     takes_heron_as_its_emptier(&machine).await;
-    let back = answered(&end, Ok(asks_more("", &json!({"withdrawn": true})))).await;
+    let back = answered(&end, Ok(asks_with("", &json!({"withdrawn": true})))).await;
     stops(&machine);
     let Answer::Ok(Response::Carried(taken)) = &back else {
         panic!("wanted the taking back answered as one while skiff names heron: {back:?}");
