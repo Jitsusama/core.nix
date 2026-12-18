@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	type Entry,
 	rollOver,
 	writeRolled,
 } from "../../../lib/internal/session/rollover.ts";
@@ -36,6 +35,10 @@ beforeEach(() => {
 afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 });
+
+/** The session's branch, as a roll reads one. */
+const branchOf = (manager: SessionManager) =>
+	manager.getBranch() as unknown as Parameters<typeof rollOver>[0];
 
 const user = (text: string) => ({
 	role: "user" as const,
@@ -72,7 +75,7 @@ function rolledAfterItsMove() {
 	const later = manager.appendMessage(user("later"));
 	manager.appendCompaction("what happened later", later, 1000);
 	manager.appendMessage(user("after"));
-	const rolled = rollOver(manager.getBranch() as unknown as Entry[], {
+	const rolled = rollOver(branchOf(manager), {
 		parentSession: manager.getSessionFile() ?? "",
 		cwd: manager.getCwd(),
 		// Without it pi reads the fresh log as an old one, and names each

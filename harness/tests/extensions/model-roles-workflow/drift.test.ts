@@ -13,6 +13,7 @@ import {
 	FABLE,
 	FIND,
 	type Given,
+	held,
 	levelled,
 	NEON,
 	OPUS,
@@ -160,15 +161,6 @@ describe("a session started on a role whose summary names building", () => {
 /** What a session left where it is, with a reason to say, is told. */
 const stays = (why: string) =>
 	`This session's work has turned to building, and it is not moved onto what role/build runs on here: ${why}`;
-
-/** A wait a test ends when it likes. */
-function held() {
-	let end = () => {};
-	const wait = new Promise<void>((resolve) => {
-		end = resolve;
-	});
-	return { wait, end };
-}
 
 describe("a session nothing moves up", () => {
 	/** Name `kind` for a session and answer what became of it. */

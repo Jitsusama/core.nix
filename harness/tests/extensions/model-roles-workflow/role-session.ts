@@ -341,6 +341,15 @@ export function session(has: readonly Model[], given: Given = {}) {
 	};
 }
 
+/** A wait a test ends when it likes, as one of {@link Given.waits}. */
+export function held(): { wait: Promise<void>; end: () => void } {
+	let end = () => {};
+	const wait = new Promise<void>((resolve) => {
+		end = resolve;
+	});
+	return { wait, end };
+}
+
 /** An answer `model` gave, as a branch keeps it. */
 export const answer = (model: Model, stopReason = "stop") => ({
 	type: "message",

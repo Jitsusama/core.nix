@@ -12,18 +12,14 @@ import {
 	mkdtempSync,
 	rmSync,
 	statSync,
-	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { indexSessionLogs } from "../../../extensions/spend-workflow/indexer.ts";
 import { keepMoves } from "../../../extensions/spend-workflow/roles.ts";
-import {
-	openTurnStore,
-	type TurnStore,
-} from "../../../lib/core/observability/index.ts";
-import { numberLedger } from "../../../lib/core/observability/ledger/index.ts";
+import type { TurnStore } from "../../../lib/core/observability/index.ts";
+import { ledgerIn, spentBy } from "../../core/observability/ledger/shaped.ts";
 
 /** The time at `minute` past nine, `second` seconds in. */
 const at = (minute: number, second = 0) =>
@@ -131,11 +127,7 @@ describe.each(["first", "numbered"] as const)(
 		let store: TurnStore;
 
 		beforeEach(async () => {
-			const ledger = join(dir, "ledger.db");
-			const made = await openTurnStore(ledger);
-			await made.close();
-			if (shape === "numbered") await numberLedger(ledger);
-			store = await openTurnStore(ledger);
+			store = await ledgerIn(join(dir, "ledger.db"), shape);
 		});
 
 		afterEach(async () => {
@@ -145,12 +137,7 @@ describe.each(["first", "numbered"] as const)(
 		const pass = () =>
 			indexSessionLogs(store, join(dir, "watermarks.json"), root);
 
-		const byRole = async () =>
-			(await store.costBy("role")).map(({ key, cost, turns }) => [
-				key,
-				cost,
-				turns,
-			]);
+		const byRole = () => spentBy(store, "role");
 
 		it("books its turns from the move on to building, and those before to the role it was started under", async () => {
 			log("found.jsonl", [...FOUND, ...MOVED]);
@@ -421,10 +408,7 @@ describe("a log read for its session's move", () => {
 		const names = ["two.jsonl", "one.jsonl"];
 		for (const name of names) {
 			// Each line longer than one read of the file.
-			writeFileSync(
-				join(root, "work", name),
-				asLines([typed("x".repeat(100_000)), typed("y".repeat(100_000))]),
-			);
+			log(name, [typed("x".repeat(100_000)), typed("y".repeat(100_000))]);
 		}
 		const logs = names.map((name) => ({
 			path: join(root, "work", name),

@@ -6,9 +6,6 @@
  * from it on to the role it was moved to.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDb } from "../../../../lib/core/internal/sqlite/db.ts";
 import {
@@ -17,32 +14,23 @@ import {
 	type TurnStore,
 } from "../../../../lib/core/observability/ledger/index.ts";
 import { daysAgo, turnAged } from "./aged.ts";
+import { ledgerFolder, ledgerIn, spentBy } from "./shaped.ts";
 
-let dir: string;
 let path: string;
+let remove: () => void;
 let store: TurnStore;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "ledger-moves-"));
-	path = join(dir, "ledger.db");
+	({ path, remove } = ledgerFolder("ledger-moves-"));
 });
 
 afterEach(async () => {
 	await store.close();
-	rmSync(dir, { recursive: true, force: true });
+	remove();
 });
 
-/** A ledger in the shape named, opened as a session opens it. */
-async function ledgerIn(shape: "first" | "numbered"): Promise<TurnStore> {
-	const made = await openTurnStore(path);
-	await made.close();
-	if (shape === "numbered") await numberLedger(path);
-	return await openTurnStore(path);
-}
-
 /** Spend by a way, as a key and its cost and turns. */
-const spent = async (...by: Parameters<TurnStore["costBy"]>) =>
-	(await store.costBy(...by)).map(({ key, cost, turns }) => [key, cost, turns]);
+const spent = (...by: Parameters<TurnStore["costBy"]>) => spentBy(store, ...by);
 
 /** A session started on finding with a turn four, three, two and one days old. */
 async function found(sessionId = "finding"): Promise<void> {
@@ -59,7 +47,7 @@ describe.each(["first", "numbered"] as const)(
 	"a session's move up in a ledger of the %s shape",
 	(shape) => {
 		beforeEach(async () => {
-			store = await ledgerIn(shape);
+			store = await ledgerIn(path, shape);
 		});
 
 		it("books its turns before the move to the role it was started under, and those from it on to the one it was moved to", async () => {
@@ -206,7 +194,7 @@ describe("a session's move up, as a ledger changes shape", () => {
 		["numbered", false],
 		["put back in its first shape", true],
 	])("goes with its row into a ledger %s", async (_shape, back) => {
-		store = await ledgerIn(back ? "numbered" : "first");
+		store = await ledgerIn(path, back ? "numbered" : "first");
 		await found();
 		await store.recordMoves([
 			{ sessionId: "other", read: 77 },
