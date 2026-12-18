@@ -6055,7 +6055,15 @@ Three seams shape a link:
   another way that carries its machine, rests on a link that
   machine dialled, or waits on what its way in said. The count
   starts again at its next dial, and the time it stays down from
-  there is said once, as a stretch of its own. One a
+  there is said once, as a stretch of its own. No line says when a
+  dial begins, so a dial says how long it took: one that never
+  stood says, after the line that says it failed, `the link over
+  WAY was dialled N.N s before it failed`, and a link the node
+  dialled says as its hello is let in `MACHINE said hello N.N s
+  after its link was dialled`. Each is said only where those
+  seconds are 1 or more, so a line unsaid reads as under a second;
+  a dial says one of the two and never both, and a link that came
+  in says neither. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse, after an hour or what `--refused-again-after` names; and one
