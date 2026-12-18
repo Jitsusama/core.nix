@@ -282,7 +282,7 @@ describe("a scratch that left in parts, on the machine its session left", () => 
 		const { lines } = await asked(at, from);
 
 		expect(staysWhole(lines, scratch)).toBe(
-			`Part 2 of 2 parts, "bulk/kestrel/${partOf(2)}", is another, by its SHA-256, than the one this carry's done file names, so osprey laid another's.`,
+			`Part 2 of 2 parts, "bulk/kestrel/${partOf(2)}", isn't the part this carry's done file names, by its SHA-256, so the scratch stays whole here.`,
 		);
 		expect(standing(scratch)).toContain("runs");
 	});

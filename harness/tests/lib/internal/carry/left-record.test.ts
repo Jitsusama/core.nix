@@ -528,6 +528,18 @@ describe("the record of a session whose scratch was let go of", () => {
 		expect(said.taken).toEqual(TAKEN);
 	});
 
+	it("says whole of a scratch that crossed in parts where its landing took the parts this machine's own come to", () => {
+		const taken = { parts: 3, bytes: 30_720, sha256: "c".repeat(64) };
+		const said = record({
+			...CROSSED,
+			shed: { entries: [{ path: "/scratch/notes.md", did: "let go" }], taken },
+		});
+
+		expect(said.lacks).toEqual([]);
+		expect(said.whole, "one sum holds both ends and nothing stays").toBe(true);
+		expect(said.taken, "the parts, and no archive's name").toEqual(taken);
+	});
+
 	it("names each entry that stays here, and one whose removal didn't finish, with why", () => {
 		const said = record({
 			...CROSSED,
@@ -588,7 +600,7 @@ describe("the record of a session whose scratch was let go of", () => {
 		const said = record({ ...CROSSED, shed: { entries: [] } });
 
 		expect(said.lacks).toEqual([
-			"Its letting-go names no archive its landing took, so no sum holds what was laid against what left.",
+			"Its letting-go names no archive and no parts its landing took, so no sum holds what was laid against what left.",
 		]);
 	});
 

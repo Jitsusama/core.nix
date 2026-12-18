@@ -73,7 +73,14 @@ export interface OwnCopy {
 	readonly newer: readonly string[];
 }
 
-/** What a part is read within: its entries, and bytes without bound. */
+/**
+ * What a part is read within: its entries, and bytes without bound.
+ * A part is read in pieces and never whole, and `archiveBytes` bounds
+ * only what an archive that crossed zipped is unzipped to, which no
+ * part meets: a done file's part is named plainly, as
+ * `<session>.scratch.<n>.tar` (scratch-parts.ts). A part that one
+ * day crosses zipped must bring a bound of its own, not this one.
+ */
 const WITHIN: Bounds = {
 	...BOUNDS,
 	archiveBytes: Number.POSITIVE_INFINITY,
@@ -143,7 +150,7 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 			}
 			if (proof.archive.sha256 !== part.sha256) {
 				return {
-					why: `${nth} is another, by its SHA-256, than the one this carry's done file names, so ${on} laid another's.`,
+					why: `${nth} isn't the part this carry's done file names, by its SHA-256, so the scratch stays whole here.`,
 				};
 			}
 			newer.push(...proof.newer);

@@ -64,6 +64,22 @@ describe("what the asks of a carry said, kept by the machine left", () => {
 		expect(keptOf(state, HYPHA, SESSION, CARRY)).toEqual(KEPT);
 	});
 
+	it("reads back the parts a landing took, as one sum, where the scratch went in parts", () => {
+		const state = folder(made, "state");
+		const taken = { parts: 3, bytes: 30_720, sha256: "c".repeat(64) };
+		const inParts: LeftKept = {
+			carry: CARRY,
+			landed: {
+				handed: { on: "tern", arrival: { session: SESSION, whole: true } },
+				shed: { entries: [], taken },
+			},
+		};
+
+		keepLeft(state, HYPHA, SESSION, inParts);
+
+		expect(keptOf(state, HYPHA, SESSION, CARRY)).toEqual(inParts);
+	});
+
 	it("reads one ask's half where only that was kept", () => {
 		const state = folder(made, "state");
 
