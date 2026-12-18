@@ -38,7 +38,7 @@
 //!
 //! The line a reply ends on offers no answers, and is the commonest
 //! ask there is: unheard, it is served taking his own words, so more
-//! can be said to it than Put It Off. His words to one are never
+//! can be said to it than Save It for Later. His words to one are never
 //! steered as an answer, which the harness refuses for a want that
 //! offered none. Where its session says the line again they go as the
 //! talk they are, his words alone and dated when he gave them: the
@@ -4176,7 +4176,7 @@ mod tests {
 
     /// The line a reply ends on offers no answers, and is the commonest
     /// ask there is: with its session unheard nothing could be said to
-    /// it but Put It Off (a gap read on main, 2026-12-16). Unheard, it
+    /// it but to put it off (a gap read on main, 2026-12-16). Unheard, it
     /// is served taking his own words; heard, it stays as made, its row
     /// having a session to talk to.
     #[test]
