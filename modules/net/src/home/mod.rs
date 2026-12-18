@@ -33,10 +33,12 @@
 //! (`rows.rs`), each control's values and a TV's keys a row whose ask it
 //! takes (`act.rs`), in the launcher's own words (`words.rs`). A typed act
 //! this process can't make itself, as in a fenced session, is asked of the
-//! daemon as a row's is (`through.rs`).
+//! daemon as a row's is (`through.rs`); an unlock it takes only from
+//! beside it, never from inside a fence (`fence.rs`).
 
 pub mod act;
 mod commands;
+mod fence;
 pub mod locks;
 mod locks_history;
 pub mod rows;

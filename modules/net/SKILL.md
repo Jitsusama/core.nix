@@ -115,7 +115,8 @@ system's Bluetooth, so its typed acts go to net's daemon on its socket,
 as a launcher row's do, and answer `net.asked/1` (the device, the ask and
 `done`). The daemon takes a thermostat's settings, a TV's power and its
 remote's keys but power, a TV's app opened or closed, and a lock's bolt,
-whose unlock it refuses a session's command as the command line does.
+whose unlock it refuses a session's command as the command line does,
+and refuses any asker inside a sandbox, whatever it carries.
 A live `read`, a lock's history or settings, a pairing, forgetting one,
 a lock's code and a TV's apps listed are refused there with why; `home devices NAME` still says the
 last reading.
