@@ -1408,8 +1408,8 @@ impl Kept {
                 if let Some(lost) = self.lost(&address(&record), &record) {
                     lost.says_lost(&mut record);
                 }
-                self.says_turned(&mut record);
                 self.passed.says_used(&mut record);
+                self.says_turned(&mut record);
                 if quiet(&record) {
                     record["rings"] = json!(false);
                 }
@@ -1442,8 +1442,8 @@ impl Kept {
                 if let Some(lost) = lost {
                     lost.says_lost(&mut record);
                 }
-                self.says_turned(&mut record);
                 self.passed.says_used(&mut record);
+                self.says_turned(&mut record);
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
                 }
