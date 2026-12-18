@@ -283,12 +283,13 @@ impl Exchange {
 
     /// The renames this look says ahead of what it shares: one for
     /// each hypha among `shares` that was renamed here, to an end
-    /// that reads one and takes this end at its word, the end this
-    /// machine made or a peer ([`Self::beside_a_peer`]), once a
-    /// link.
+    /// that takes this end at its word, the end this machine made
+    /// or a peer ([`Self::beside_a_peer`]), once a link. An end
+    /// that reads none is owed none: no hypha renamed here is among
+    /// what a look shares with it ([`Self::unrenamed`]).
     pub(super) fn renames_owed(&mut self, shares: &BTreeMap<String, Told>) -> Vec<Say> {
         let taken = self.made == Made::ByThisEnd || self.beside_a_peer();
-        if self.rest.renamed.marks.done.is_empty() || !self.rest.renamed.reads || !taken {
+        if self.rest.renamed.marks.done.is_empty() || !taken {
             return Vec::new();
         }
         let Link { marks, said, .. } = &mut self.rest.renamed;
