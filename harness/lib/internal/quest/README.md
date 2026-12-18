@@ -24,7 +24,7 @@ what changes together:
 - `re-id/`: giving an ended hypha its new long id, `HYPH-` where it
   was `QEST-`, with every mention of it in its own record.
 
-Eight files stay at the top. `io.ts` (atomic writes and the hypha lock),
+Nine files stay at the top. `io.ts` (atomic writes and the hypha lock),
 `dates.ts` and `status.ts` serve most of the folders. `lock-folder.ts`
 names the hypha lock folder in the login's runtime folder and judges
 it, for the lock and for the fence, which binds it through.
@@ -37,4 +37,6 @@ machine that made the room, once, and reads what it answered: a create
 asks it of the hypha it made, and a look at a file of the hypha whose
 record keeps the file. `group-read.ts` gives a shared record's group its
 read of what a session's own shell laid under the attachments without
-it, which the record watch calls after each call.
+it, which the record watch calls after each call. `held-close-told.ts`
+says what a session is told of a close held for the person's word:
+that it stands on a row, or how many acts it waits behind.
