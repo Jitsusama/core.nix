@@ -59,8 +59,8 @@ QtObject {
             [Ledge.posed(loading), loading.every(on => on.stands.held !== null),
                 loading.map(on => on.stands.bag), leaves.done,
                 leaves.steps[leaves.steps.length - 1].rest],
-            [["puppyUnslingingB", "puppyUnslingingA", bearing.pose], true, [null, null, null],
-                Object.assign(Mail.bare(), { side: 1, puppy: bearing, seen: 2,
+            [Mail.DRAWN.unslings.concat(Rounds.SLINGS.both, [bearing.pose]), true,
+                [null, null, null, null, null, null, null], Object.assign(Mail.bare(), { side: 1, puppy: bearing, seen: 2,
                     held: Mail.jaws(44, Mail.CARRIED) }), true]);
         const going = by => {
             const goes = Posts.shows(leaves.done, away({ leaves: by }), Ledge.pace);
@@ -497,7 +497,7 @@ QtObject {
         expect("no coming's news is over 8.5 s wherever she sits: a long way along her top is run, "
             + "in at his gallop and out at it, and never a drop where her top reaches the edge",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),
-                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 5500,
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) <= 5700,
                 [0, 32].map(gap => [dropped(screened(gap, 32)),
                     dropped(screened(gap, 32, { ends: 688 }))]),
                 dropped(screened(384, 32, { ends: 688 })),
@@ -532,7 +532,7 @@ QtObject {
             [Ledge.beats(one), Math.round(one.ends), one.steps.some(step => step.rest),
                 rose.way.every(on => on.x === Mail.OVER && on.facing === -1),
                 rose.way[rose.way.length - 1].y, one.done],
-            [["packs", "sweeps", "loads", "goes"], 1917, false, true, 32,
+            [["packs", "sweeps", "loads", "goes"], 2150, false, true, 32,
                 Object.assign(Mail.bare(), { seen: 1 })]);
         expect("he hurries to his bag at his trot, a pixel a frame, and nothing jumps",
             [trots.map(frames).join(""), trots.every((on, step) => step === 0
@@ -543,7 +543,7 @@ QtObject {
         expect("the letter somebody waits on goes with him in his jaws, the rest raked in",
             [Ledge.beats(kept), Ledge.drawn(kept).every(on => on.stands.held !== null),
                 Math.round(kept.ends), kept.done],
-            [["packs", "sweeps", "loads", "goes"], true, 1717,
+            [["packs", "sweeps", "loads", "goes"], true, 1950,
                 Object.assign(Mail.bare(), { seen: 3 })]);
         const back = comes(1, false);
         const fell = back.steps[0].way;
@@ -570,15 +570,15 @@ QtObject {
             .filter(on => on.stands.puppy.pose === Mail.DRAWN.noses[0]).length;
         const tugs = showing => Ledge.drawn(showing)
             .filter(on => on.stands.puppy.pose === Mail.DRAWN.tugs[0]).length;
-        expect("come after her he lays the pile out again in one shove, inside 2.2 seconds",
+        expect("come after her he lays the pile out again in one shove, inside 2.4 seconds",
             [[1, 4].map(count => [tugs(comes(count, false)), shoves(comes(count, false)),
-                by(comes(count, false), "nudges") < 2200, comes(count, false).done.lie.length]),
+                by(comes(count, false), "nudges") < 2400, comes(count, false).done.lie.length]),
                 shoves(sat(1, false))],
             [[[1, 1, true, 1], [2, 1, true, 4]], 3]);
         const held = comes(3, true);
-        expect("the letter somebody waits on is held out again inside 2.2 seconds of her sitting",
+        expect("the letter somebody waits on is held out again inside 2.4 seconds of her sitting",
             [Ledge.beats(held), Ledge.drawn(held).every(on => on.stands.held !== null),
-                by(held, "sits") < 2200, by(comes(1, true), "sits") < 1850, held.done.offers,
+                by(held, "sits") < 2400, by(comes(1, true), "sits") < 2100, held.done.offers,
                 held.done.lie],
             [["comes", "hails", "unloads", "sweeps", "sits", "offers"], true, true, true, true,
                 [14, 19]]);

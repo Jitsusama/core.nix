@@ -321,8 +321,11 @@ halts with one wag, its hail, and lays the pile out again as ever. As
 she crouches back 110 ms before her first stride and stands 180 ms
 after her last, so does it on any way longer than a trot beside the
 pile (`Trots.SETS`): a crouch two pixels back for seven frames before
-its first stride from a stand, that stride drawn where it stood so
-nothing moves over two pixels; none out of a turn through a step or a
+its first stride from a stand, in its wind-up's own drawing (its eyes
+level, its rump down, its feet where they stood: `Rounds.ALOFT`'s
+`winds`; its jump's squat read as a dip of its head), that stride
+drawn where it stood so nothing moves over two pixels; none out of a
+turn through a step or a
 landing, which are their own ways in; and stood eleven frames after
 its last stride before its hail, on a coming too. It
 jumps each gap where she jumped it, in her shape and time: off the
