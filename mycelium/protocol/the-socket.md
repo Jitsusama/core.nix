@@ -5007,15 +5007,16 @@ facts are a line of their own in the same file, `{"hash", "facts"}`:
 `facts` a machine's facts as placing read them, and `hash` the first
 16 hex letters of the SHA-256 of them as JSON. A node writes a
 machine's facts before the first line of a day that names them, since
-a day's file is read alone, and again once what moved in them runs
-past 1024 bytes or, laid over them, would not read back as the very
-machine placing read, or once 1000 lines have named them, so facts
-lost to a torn write cost a machine no more lines than that. A reader
-lays each patch over the facts of its hash. A line that names a hash
-its file doesn't say before it is passed over, and `placements` says
-on its error output, once for the file, how many such lines it holds
-and which hashes they named. A line kept by a node from before this,
-which says each machine whole in `machines`, is read as it stands.
+a day's file is read alone. It writes them again once what moved in
+them runs past 1024 bytes or, laid over them, would not read back as
+the very machine placing read, and once 1000 lines have named them,
+so facts lost to a torn write cost a machine no more lines than that.
+A reader lays each patch over the facts of its hash. A line that names
+a hash its file doesn't say before it is passed over, and `placements`
+says on its error output, once for the file, how many such lines it
+holds and which hashes they named. A line kept by a node from before
+this, which says each machine whole in `machines`, is read as it
+stands.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
