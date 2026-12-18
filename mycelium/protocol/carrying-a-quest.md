@@ -3657,7 +3657,7 @@ node reads nothing else in the arrival, which is a claim: the
 harness holds it against the done file this machine's own carry
 wrote. The
 log says nothing of a refusal; it says each ask it honours, `FROM's
-node asks that the scratch ADDRESS's carry left here be taken, its
+node asks that the scratch ADDRESS's carry left here be taken: its
 session landed there`. KNOWN WRONG: a scratch whose session was
 carried on from `from`, or ended there, before the ask was honoured
 stays until its hypha ends.
@@ -3692,7 +3692,10 @@ ask as put, exiting CODE, so nothing of that scratch was taken; it
 is asked again once HERE runs a harness that holds this ask. It
 said: WHY`; and where it ended otherwise, `HERE's pi-carry ended
 with CODE and said nothing of that scratch, so nothing is known
-taken; it is asked again`. A node from before this word answers
+taken; it is asked again`. WHY, where a sentence here quotes what
+`pi-carry` or the launcher said, is those words with no control
+character as itself, cut to 240 characters with a mark where they
+were cut, and said last. A node from before this word answers
 `SettleLanded` as it answers any line it can't read, and takes
 nothing.
 

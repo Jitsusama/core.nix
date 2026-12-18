@@ -5236,8 +5236,8 @@ The lines are:
     its link proved and never a word of the frame, only where
     something proved which machine the other end is, the key its
     link came in by or its own dial of a line of its SSH file:
-    `HERE takes the scratch a carry left as asked only over a link
-    something proved the other end of, which this one isn't`. Nor
+    `HERE takes the scratch a carry left only when asked over a link
+    whose other end is proved, which this one isn't`. Nor
     does it hand on one that names no session or a session past 128
     bytes, or that hands no arrival, one that is no object or one
     past its bound: `HERE takes no ask to take a scratch that names
@@ -5247,10 +5247,12 @@ The lines are:
     left`; one whose node reads no such ask, `HERE's node is from
     before this ask, so it took no scratch; it is asked again once
     that node starts on a build that holds the ask`; one whose node
-    couldn't be asked, or went before it answered, says that some
-    of that scratch may be gone and the rest kept. Its log says
-    `OTHER asked that the scratch a carry left here be taken,
-    refused: WHY; said once a reason while this link stands`, each
+    couldn't be asked, or went before it answered, `HERE's node
+    couldn't be asked, or went before it answered, so some of that
+    scratch may be gone and the rest kept; it is asked again:
+    ERROR`. Its log says `OTHER asked that the scratch a carry left
+    here be taken and was refused, said once a reason while this
+    link stands: WHY`, each
     of the three reasons once a link, and says nothing of an ask it
     handed on and never an arrival. An end sends it only to one
     saying `settles_landed`; where the other end didn't say it, the

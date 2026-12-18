@@ -81,18 +81,20 @@ pub(super) fn link_from_before(machine: &str) -> String {
 }
 
 /// What may have become of a carry's trees where the node asked to
-/// let them go went unheard.
-const TREES_UNKNOWN: &str = "some trees may be gone and others kept";
+/// let them go went unheard, with the `error` of asking it.
+fn trees_unknown(error: &str) -> String {
+    format!("some trees may be gone and others kept: {error}; ask again")
+}
 
 /// Hands `asked`, the ask of the machine at the link's other end
 /// that the trees a carry left on `here` be let go now, or the
 /// scratch it left be taken, to this machine's node at `node`,
 /// which judges for itself who hands it and answers what became of
 /// each. A node that couldn't be reached, or went before it
-/// answered, is said so with `unknown`, what may have become of
-/// them: what it let go by then isn't known, and it may be asked
-/// again.
-async fn handed(node: PathBuf, here: String, asked: Request, unknown: &str) -> Reply {
+/// answered, is said so with what `unknown` says of the fault: what
+/// may have become of them, since what it let go by then isn't
+/// known, and that it may be asked again.
+async fn handed(node: PathBuf, here: String, asked: Request, unknown: fn(&str) -> String) -> Reply {
     let asking = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node)?;
         client.ask(&asked)
@@ -101,11 +103,12 @@ async fn handed(node: PathBuf, here: String, asked: Request, unknown: &str) -> R
     match asking {
         Ok(Ok(reply)) => reply,
         Ok(Err(error)) => Err(format!(
-            "{here}'s node couldn't be asked, or went before it answered, so {unknown}: \
-             {error}; ask again"
+            "{here}'s node couldn't be asked, or went before it answered, so {}",
+            unknown(&error.to_string())
         )),
         Err(error) => Err(format!(
-            "{here}'s ask of its node stopped, so {unknown}: {error}; ask again"
+            "{here}'s ask of its node stopped, so {}",
+            unknown(&error.to_string())
         )),
     }
 }
@@ -182,7 +185,7 @@ impl<S: Store> End<S> {
         });
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = handed(node, here, asked, TREES_UNKNOWN).await;
+            let reply = handed(node, here, asked, trees_unknown).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

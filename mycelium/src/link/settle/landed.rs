@@ -39,8 +39,10 @@ const NO_NODE: u8 = 2;
 const SAID_LONG: u8 = 4;
 
 /// What may have become of the scratch where the node asked to take
-/// it went unheard.
-const SCRATCH_UNKNOWN: &str = "some of that scratch may be gone and the rest kept";
+/// it went unheard, with the `error` of asking it.
+fn scratch_unknown(error: &str) -> String {
+    format!("some of that scratch may be gone and the rest kept; it is asked again: {error}")
+}
 
 /// What every refusal that says a node, an end or a link is from
 /// before this ask holds, by which its asker knows to ask again
@@ -151,8 +153,8 @@ impl<S: Store> End<S> {
             Err((
                 UNPROVED,
                 self.unproved(format!(
-                    "{here} takes the scratch a carry left as asked only over a link \
-                     something proved the other end of, which this one isn't"
+                    "{here} takes the scratch a carry left only when asked over a link whose \
+                     other end is proved, which this one isn't"
                 )),
             ))
         } else if let Some(arrival) = arrival {
@@ -180,8 +182,8 @@ impl<S: Store> End<S> {
                 if self.said_refused.settle_landed & reason == 0 {
                     self.said_refused.settle_landed |= reason;
                     said!(
-                        "{} asked that the scratch a carry left here be taken, refused: {why}; \
-                         said once a reason while this link stands",
+                        "{} asked that the scratch a carry left here be taken and was refused, \
+                         said once a reason while this link stands: {why}",
                         self.other
                     );
                 }
@@ -198,7 +200,7 @@ impl<S: Store> End<S> {
         });
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = match super::handed(node, here.clone(), asked, SCRATCH_UNKNOWN).await {
+            let reply = match super::handed(node, here.clone(), asked, scratch_unknown).await {
                 // Its node reads no such ask, so it did nothing of it.
                 Err(why) if why.starts_with(UNREAD) => Err(format!(
                     "{here}'s node is{FROM_BEFORE}it took no scratch; it is asked again once \

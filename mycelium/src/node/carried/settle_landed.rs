@@ -112,7 +112,7 @@ impl<S: Store> Shared<S> {
             }
         }
         said!(
-            "{}'s node asks that the scratch {}'s carry left here be taken, its session \
+            "{}'s node asks that the scratch {}'s carry left here be taken: its session \
              landed there",
             from.escape_debug(),
             carry.said("address").escape_debug(),
