@@ -630,16 +630,6 @@
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
-# A count that rests while all work waits on a disk reads the kernel's
-# own word of that. That the word reads as the count reads it on a
-# running kernel, that the timer's unit, under what it is denied, sees
-# the word change, rests at it and goes on once less work waits, and
-# that it stays starting through the rest, are the kernel's and
-# systemd's doing, which no case of the crate's can show; the rest's
-# own logic is in the crate's cases. VM tests' lines are held 23
-# higher, at 52206, what that test adds to
-# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
-# had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -656,7 +646,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52206;
+    vm-test-lines = 52183;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
