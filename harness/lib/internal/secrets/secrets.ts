@@ -667,16 +667,24 @@ export function scrubSecrets(
 	const dumped =
 		!options.environment && (options.partial === true || readsAsDump(text));
 	let scrubbed = text;
-	for (const { name, value } of known) {
-		if (!scrubbed.includes(value)) continue;
+	// Each credential and shape by its place: until this is compiled, a
+	// walk by `of` makes an object a step, 0.7 MB a minute where every
+	// presence laid anew has some fifteen of its texts scrubbed.
+	let at = 0;
+	while (at < known.length) {
+		const one = known[at++];
+		if (one === undefined || !scrubbed.includes(one.value)) continue;
+		const { name, value } = one;
 		const parts = scrubbed.split(value);
 		for (let found = 1; found < parts.length; found++) kinds.push(name);
 		scrubbed = parts.join(scrubbedMark(name));
 	}
-	for (const shape of SHAPES) {
+	at = 0;
+	while (at < SHAPES.length) {
+		const shape = SHAPES[at++];
 		// Asked first, which makes nothing: nearly no text holds a shape,
 		// and a replace that finds none still makes its list of finds.
-		if (scrubbed.search(shape.pattern) < 0) continue;
+		if (shape === undefined || scrubbed.search(shape.pattern) < 0) continue;
 		scrubbed = scrubbed.replace(shape.pattern, (...match: unknown[]) => {
 			kinds.push(shape.kind);
 			const [before = "", after = ""] = match
