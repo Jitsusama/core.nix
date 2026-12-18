@@ -60,6 +60,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::super::moved::{Moved, What};
+use super::caught_up::Awaited;
 use super::gifts_moved::Looks;
 use super::quest_looked::{Gathered, shares_said};
 use super::took_said::TookSaid;
@@ -199,6 +200,9 @@ pub(super) struct Rest {
     /// What this end keeps of the looks it is woken for
     /// ([`Exchange::woken`]).
     wake: Wake,
+    /// What this end awaits of the hyphae it said anew to its
+    /// worker ([`Exchange::keeps_read`]).
+    pub(super) awaited: Awaited,
 }
 
 impl Rest {
@@ -215,7 +219,14 @@ impl Rest {
             looks: Looks::default(),
             took: TookSaid::default(),
             wake: Wake::default(),
+            awaited: Awaited::default(),
         }
+    }
+
+    /// Whether this link's last whole look stood: until one has, a
+    /// look says every hypha anew, and none of them just given.
+    pub(super) const fn stands(&self) -> bool {
+        self.stood.is_some()
     }
 }
 

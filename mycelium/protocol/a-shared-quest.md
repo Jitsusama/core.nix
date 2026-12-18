@@ -134,7 +134,17 @@ once a quarter of a second has passed: one the link that made the
 change takes then, or one of any of its links, which each look a
 second after their last look ended; sooner with any other change, as a
 link ends, and as it
-stops. A look waits for no ledger another holds, and leaves that
+stops. One word of a worker's is written as it is heard, with
+what was held back of that ledger before it: the word that leaves
+the worker holding, as the copy said, every file a look said to it
+of a hypha that look said to it anew, as a hypha just given it is
+and the README of each hypha above that one, and never a hypha
+said before a whole look of its link stood. A link keeps no more
+than 1,024 files to be held so, of a hypha of more than that
+none, and lets go every hypha kept where one newly said doesn't
+fit beside them; a hypha let go, and one whose worker never
+says it holds every copy said, is written as any other word is.
+A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
 made again, and the record of a copy sent it. A worker's late word

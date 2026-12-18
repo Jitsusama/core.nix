@@ -54,6 +54,7 @@ mod beside_marks;
 mod beside_record;
 pub mod carried_beside;
 mod carry_named;
+mod caught_up;
 mod emptied;
 mod ended_carried;
 mod ended_given;
@@ -6579,17 +6580,7 @@ impl Exchange {
             self.hold_journey(id, &looked.ledger, &files);
         }
         self.sent_before(id, &looked.ledger, &files);
-        if !looked.ledger.would_read_by(&self.other, &files) {
-            return Ok(());
-        }
-        // A worker says so once a file as it takes a quest, so what
-        // it holds is written soon and not at each word.
-        let mut held = looked.to_change();
-        let again = held.ledger.read_again(&self.other, &files);
-        if held.ledger.read_by(&self.other, files) {
-            held.keep_soon(again)?;
-        }
-        Ok(())
+        self.keeps_read(id, looked, files)
     }
 
     /// Keeps this end's journey of quest `id` as the worker given it to
@@ -9469,6 +9460,7 @@ impl Exchange {
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
+        self.rest.awaited.forget(id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
