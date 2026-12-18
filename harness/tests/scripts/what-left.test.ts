@@ -62,6 +62,8 @@ describe("answersOf", () => {
 			kept("entries", "another-realm"),
 			kept("carry", "persons-word"),
 			kept("run", "not-shown"),
+			kept("sense", "may-leave"),
+			kept("sense", "no-quest", ""),
 			JSON.stringify({
 				...JSON.parse(kept("typed-line", "not-shown")),
 				message: "m1",
@@ -83,6 +85,13 @@ describe("answersOf", () => {
 			],
 			["carry", [["persons-word", 1]]],
 			["run", [["not-shown", 1]]],
+			[
+				"sense",
+				[
+					["may-leave", 1],
+					["no-quest", 1],
+				],
+			],
 			["typed-line", [["not-shown", 1]]],
 		]);
 	});
@@ -138,6 +147,8 @@ describe("formatLeft", () => {
 			kept("carry", "not-shown"),
 			kept("carry", "persons-word"),
 			kept("run", "may-leave"),
+			kept("sense", "may-leave"),
+			kept("sense", "not-shown"),
 		]);
 
 		const said = formatLeft(leftOn(DAY, nodesUnder(home)), DAY);
@@ -146,7 +157,7 @@ describe("formatLeft", () => {
 			`## What the Judge Let Leave This Machine, on ${DAY}\n`,
 		);
 		expect(said).toContain(
-			"gave 6 answers here: 3 let a session or its words leave, and 3 kept them on this machine.",
+			"gave 8 answers here: 4 let a session or its words leave, and 4 kept them on this machine.",
 		);
 		expect(said).toContain(
 			"| Realm | Road | Let leave | By the person's word | On no hypha | No store | Not shown work | Kept home | Of another realm |",
@@ -154,6 +165,7 @@ describe("formatLeft", () => {
 		expect(said).toContain("| work | entries | 1 | 0 | 1 | 0 | 0 | 0 | 1 |");
 		expect(said).toContain("| work | carry | 0 | 1 | 0 | 0 | 1 | 0 | 0 |");
 		expect(said).toContain("| work | run | 1 | 0 | 0 | 0 | 0 | 0 | 0 |");
+		expect(said).toContain("| work | sense | 1 | 0 | 0 | 0 | 1 | 0 | 0 |");
 		expect(said).not.toContain("typed-line |");
 	});
 

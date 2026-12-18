@@ -1510,9 +1510,8 @@ view in the overview, which moves the view as his touchpad does.
   `MarginCatScreen.qml`'s wiring and needs Quickshell and niri; whether she keeps to her
   window to his eye under a real touchpad, which no nested niri has, he says on his
   laptop.
-- Owed since 2026-12-15: a swipe between workspaces, up or down, is another gesture of
-  niri's that it still says nothing of while held; she holds her ground through it as
-  before.
+- Owed since 2026-12-15: a swipe between workspaces, up or down, niri still says nothing
+  of while held; she holds her ground through it.
 
 ### What He Saw on His Laptop: Her Corners, Her Drop and the Puppy
 
@@ -1523,7 +1522,7 @@ the dog. i hate how he just appears when the kitty picks a spot, and he just sta
 i also think he should have like a mailbag and follow after the kitty when I move windows
 and shit like that."
 
-How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her Reach Up.
+How each is drawn is in `README.md`, Her Corners, Her Step Down and Her Reach Up.
 
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
@@ -1546,8 +1545,8 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   to from a crouch on it, and a side with less than her height of it over a ledge, or over
   a gap taller than she is, she still leaps onto level.
 - Owed since 2026-12-15: his just appearing: with the mail he now comes over the screen's
-  edge or drops in from over its top, never out of bare desktop at her window's corner, and
-  waits turned from him. Left: his word on his laptop.
+  edge or drops in from over its top, and waits turned from him. Left: his word on his
+  laptop.
 
 ### What He Saw on 16 December: Nine Things
 
@@ -1563,9 +1562,9 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
+At 19:24Z: "the bag on his back doesn't look great". A canvas bag now, across his
 back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
-like shit". It's drawn over him now, whole.
+like shit". Drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1577,6 +1576,7 @@ like shit". It's drawn over him now, whole.
 - Held by `margin-cat-journeys.qml`: "sprung up from the floor by the screen's edge her paws
   are to her window"
 - Held by `margin-cat.qml`: "a column told at the screen's foot, or under it, holds it nowhere"
+- Held by `margin-cat-rides.qml`: "taken into the column beside it, it rides with it to its new row"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from

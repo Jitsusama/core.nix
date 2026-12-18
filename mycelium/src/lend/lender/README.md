@@ -56,6 +56,9 @@ What the lender hands the machines it lends to, and says of itself:
 - `fed.rs`: those tokens as a worker's node writes them where its
   programs read them, a folder for each feed named and one for every
   other, and takes away only what it wrote.
+- `passes_on.rs`: which machines a lender says it would feed, and what
+  a worker it fed passes on to a machine beside it until that machine's
+  own lender hands.
 - `noted.rs`: why each machine was last said to be handed nothing, so
   the log says a reason once.
 - `health.rs`: how the lend stands, for the node's `health`.

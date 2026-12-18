@@ -2,8 +2,8 @@
 //! (main.rs) and its tests share: the account as the harness keeps it
 //! (account.rs), the token to ask with (token.rs), asking Google
 //! (api/), the meetings and the link each is joined by (calendar.rs,
-//! link.rs), the mail that wants Joel (mail.rs) and where the files it
-//! carries go (files.rs), the documents he looked at lately and Drive's
+//! link.rs), the mail that wants Joel (mail.rs), which sort each piece
+//! is (sorted.rs) and where the files it carries go (files.rs), the documents he looked at lately and Drive's
 //! own places (drive.rs),
 //! what the shell is told (state.rs) and how, in the daemon interface
 //! (daemon.rs), how a thing stopped wanting Joel (done.rs), what the
@@ -38,6 +38,7 @@ pub mod receptor;
 pub mod rows;
 pub mod saves;
 pub mod sense;
+pub mod sorted;
 pub mod state;
 pub mod token;
 pub mod watch;

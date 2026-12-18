@@ -29,6 +29,7 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         resized(expect);
+        takenIn(expect);
         closed(expect);
         cutShort(expect);
         ridden(expect);
@@ -127,6 +128,29 @@ QtObject {
         const left = rideTo(narrowed, { x: 874, y: 507 });
         expect("its column narrowed out from under it, it falls",
             [left.beats[0].name, left.beats.some(beat => beat.name === "rides")], ["falls", false]);
+    }
+
+    // Its window taken into the column beside it, under that column's window (Joel,
+    // 2026-12-16 06:19Z: "instead of staying fixed on the window it is perched on"): it
+    // rides its window's top across and down to its new row on niri's spring, as it does
+    // put out of a column, never left in the air to fall and walk after it. Told that
+    // its window came from the screen's foot, where niri parks it a word first, it knew
+    // no top under it and fell (MarginCatTiles.js's before).
+    function takenIn(expect) {
+        const { among } = world();
+        const beside = { id: 1, left: 16, top: 16, width: 400, height: 768, column: 0 };
+        const hers = { id: 2, left: 432, top: 16, width: 400, height: 768, column: 1 };
+        const stacked = [Object.assign({}, beside, { height: 376 }),
+            Object.assign({}, hers, { left: 16, top: 408, height: 376, column: 0 })];
+        const walked = from => Paths.walk({ x: 732, y: 7 }, { x: 400, y: 399 }, among({
+            hurried: true, cols: Paths.columns(stacked, 0), before: Paths.columns(from, 0) }));
+        const rode = walked([beside, hers]);
+        expect("its window taken into the column beside it, it rides with it to its new row",
+            [rode.beats[0].name, rode.beats[0].to, rode.beats.some(beat => beat.name === "falls")],
+            ["rides", { x: 316, y: 399 }, false]);
+        const fell = walked([beside, Object.assign({}, hers, { top: 800 })]);
+        expect("told its window came from the screen's foot, it knows no top under it and falls",
+            fell.beats[0].name, "falls");
     }
 
     // A row of its column closed under it, and the window over it grown

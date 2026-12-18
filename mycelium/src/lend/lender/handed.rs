@@ -99,6 +99,7 @@ impl Lender {
             lends: Lends::default(),
             feeds: None,
             halved: Mutex::default(),
+            passes_on: super::passes_on::Kept::default(),
         }
     }
 
@@ -122,7 +123,7 @@ impl Lender {
 
     /// The machine that handed it its lend, as a line of the log names
     /// it.
-    pub(super) fn from(&self) -> &str {
+    pub(crate) fn from(&self) -> &str {
         self.from
             .get()
             .map_or("its lender", |from| from.machine.as_str())
@@ -206,7 +207,7 @@ impl Lender {
     /// runtime folder: it replaces what was handed with nothing, so it
     /// fails closed, said once as it goes rather than each time after.
     pub fn heard(&self, hands: Hands) -> Heard {
-        self.heard_after(hands, || ())
+        self.heard_after(hands, |_| ())
     }
 
     /// Takes `hands` as [`Self::heard`] does, doing `first` within the
@@ -220,11 +221,22 @@ impl Lender {
     /// lend past its time waits for the turn it is done in, and it is
     /// kept as short as writing those tokens, since each such look
     /// waits behind it.
-    pub fn heard_after(&self, hands: Hands, first: impl FnOnce()) -> Heard {
+    ///
+    /// The tokens the hand carries and the machines its lender says it
+    /// would feed are kept apart from the lend, in memory alone, for
+    /// the machines beside this one ([`Self::passes_on`]), and
+    /// `first` is told the names of the tokens a machine beside passed
+    /// on that this hand ends ([`Self::fed_by_its_lender`]). A hand
+    /// that is what a machine beside passed on keeps none of them: a
+    /// loan is never lent on.
+    pub fn heard_after(&self, mut hands: Hands, first: impl FnOnce(Vec<String>)) -> Heard {
         use std::sync::atomic::Ordering::Relaxed;
 
+        let beside = hands.is_passed_on();
+        let fed = std::mem::take(&mut hands.feeds);
+        let said = hands.would_feed.take();
         let Source::Handed(held) = &self.source else {
-            first();
+            first(Vec::new());
             return Heard::NoLend {
                 why: "this machine lends as its own file says, and is handed nothing".to_owned(),
                 stood: false,
@@ -234,7 +246,8 @@ impl Lender {
             .hearing
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        first();
+        let fed = if beside { &[][..] } else { &fed[..] };
+        first(self.fed_by_its_lender(fed, said.as_ref()));
         let now = Instant::now();
         let (handed, refused) = if hands.is_taken_back() {
             (None, None)

@@ -9,7 +9,10 @@ before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
 itself, no code asks for the hypha tool by the name it had, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
-SDKs stay out of it. That no file names what builds on the package (a
+SDKs stay out of it. Every Chrome the package starts keeps to the
+pipe, importing the web analysis starts no browser and loads no
+decoder, and the cutover's programs import none of pi's packages.
+That no file names what builds on the package (a
 machine, an employer, a machine repository or the work's own) is
 core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
 checks over this folder.

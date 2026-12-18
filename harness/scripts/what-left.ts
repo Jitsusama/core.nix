@@ -45,8 +45,18 @@ export const LEFT_COUNT = "judge-answers";
 /** The realm whose rows another machine's run may read. */
 const SHARED_REALM = "work";
 
-/** The roads the judge is asked on, as a day's file names them. */
-export const ROADS = ["entries", "carry", "typed-line", "run"] as const;
+/**
+ * The roads the judge is asked on, as a day's file names them. The
+ * last is no word a session wrote: that the person typed to it, told
+ * to a machine made to work whose session senses it.
+ */
+export const ROADS = [
+	"entries",
+	"carry",
+	"typed-line",
+	"run",
+	"sense",
+] as const;
 
 /** The judge's answers, as a day's file names them: the two that let go first. */
 export const ANSWERS = [

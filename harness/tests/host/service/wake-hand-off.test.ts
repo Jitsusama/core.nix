@@ -583,16 +583,7 @@ describe("a message's wake of a parked background conversation", () => {
 				}),
 		});
 		const backend = backendWith(fake, handOff, [], 60_000);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		const waking = backend.wake(sessionId, true);
 		await vi.waitFor(() => expect(begun, "the hold starts").toBe(true), {
 			timeout: 5000,
@@ -628,16 +619,7 @@ describe("a message's wake of a parked background conversation", () => {
 		let reading = false;
 		const looks = vi.spyOn(handOff, "runs");
 		const backend = backendWith(fake, handOff, [], 20);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		await backend.wake(sessionId, true);
 		looks.mockImplementation(
 			() =>
@@ -687,16 +669,7 @@ describe("a message's wake of a parked background conversation", () => {
 			undefined,
 			() => new Date(clock),
 		);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		await backend.wake(sessionId, true);
 		await expect(
 			backend.execute({ v: 1, id: "c", op: "close", sessionId }),
@@ -733,16 +706,7 @@ describe("a message's wake of a parked background conversation", () => {
 			undefined,
 			() => new Date(clock),
 		);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		await backend.wake(sessionId, true);
 		const adopt = {
 			v: 1,
@@ -792,16 +756,7 @@ describe("a message's wake of a parked background conversation", () => {
 		const fake = engine({ prepare: vi.fn(async () => conversation) });
 		const { handOff } = handing({ runs: () => held });
 		const backend = backendWith(fake, handOff);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		await backend.wake(sessionId, true);
 		const adopt = {
 			v: 1,
@@ -845,16 +800,7 @@ describe("a message's wake of a parked background conversation", () => {
 		const { handOff } = handing({ runs: true });
 		const looks = vi.spyOn(handOff, "runs");
 		const backend = backendWith(fake, handOff);
-		const { sessionId } = parseOpenResult(
-			await backend.execute({
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/work",
-				attended: false,
-			}),
-		);
-		await host.stop(sessionId, "parked while idle");
+		const sessionId = await parked(backend);
 		await backend.wake(sessionId, true);
 		const before = looks.mock.calls.length;
 

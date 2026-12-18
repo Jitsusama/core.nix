@@ -86,6 +86,28 @@ QtObject {
         expect("its seat still there, from the tiles last seen",
             Tiles.before(shut, sat, 1), shut);
         expect("sitting nowhere, from the tiles last seen", Tiles.before(shut, sat, null), shut);
+        // niri says a window taken into the column beside it parked at the screen's foot
+        // first and in its row a word later (a real niri, 2026-12-18: she fell from her
+        // window's top to the floor and walked, where put out of a column she rides it).
+        const parked = sat.map(one => one.id === 2 ? Object.assign({}, one, { top: 800 }) : one);
+        expect("its seat only parked at the screen's foot, from the tiles that held it in place",
+            [Tiles.before(parked, sat, 2, 800), Tiles.before(parked, sat, 2, 801)],
+            [sat, parked]);
+        expect("which a word that parks it never is",
+            [Tiles.holds(parked, 2, 800), Tiles.holds(parked, 1, 800), Tiles.holds(shut, 2, 800),
+                Tiles.holds(parked, 2, undefined)],
+            [false, true, false, true]);
+        // As follow() keeps them, word by word: parked, then in its row.
+        const kept = { seen: sat, on: sat };
+        const heard = tiles => {
+            const saw = Tiles.before(kept.seen, kept.on, 2, 800);
+            kept.seen = tiles;
+            kept.on = Tiles.holds(tiles, 2, 800) ? tiles : kept.on;
+            return saw;
+        };
+        const rowed = sat.map(one => one.id === 2 ? Object.assign({}, one, { top: 408 }) : one);
+        expect("so parked a word and then in its row, its walk there rides from where it sat",
+            [heard(parked), heard(rowed), heard(rowed)], [sat, sat, rowed]);
         // niri's word of when each tile's motion began, as its patch says it.
         const moving = (one, animation, began) => Object.assign({}, one, { layout:
             Object.assign({}, one.layout, { tile_animation: animation,

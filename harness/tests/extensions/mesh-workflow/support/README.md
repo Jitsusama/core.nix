@@ -31,7 +31,9 @@ window views, the inbox its steers are written into, and why it
 refused. The tests of an answer from away handed to a session share
 `own-words.ts`: a session with just enough of a peer's state, the ask
 its reply closes on, the memory its bus keeps of what its wants say,
-and an answer handed in as its inbox does.
+and an answer handed in as its inbox does. The tests of a send to an
+address no presence holds share `known-cell.ts`: a hypha's record,
+which makes its tag a cell's, and a live cell on a hypha.
 
 The tests of clashing heads, here and under `tests/lib/mesh`, share
 `remote-heads.ts`: a remote with a trunk, and cells' checkouts whose
