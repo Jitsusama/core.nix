@@ -13,7 +13,7 @@
 //! be read back and summed.
 //!
 //! Long because its tests, nearly half of it, walk each way the book and
-//! the rooms' list are kept and read back: grants, rooms named and
+//! the machines' list are kept and read back: grants, machines named and
 //! taken out, lines kept at once, restarts, releases, a line cut short
 //! and a book that changes between reads.
 
@@ -79,7 +79,7 @@ pub struct Made {
     /// person, it is booked. A machine kept before makes said so has none,
     /// and is read as an agent's whose asker is unknown, as [`UNKNOWN`]
     /// is, so neither the person's work nor any one agent's is placed
-    /// there but as to a room made for agents, which takes every agent's.
+    /// there but as to one made for agents, which takes every agent's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asker: Option<String>,
     /// How many sessions its offer promised it holds at most, for as long
@@ -202,7 +202,7 @@ pub struct Grant {
 pub struct Book {
     path: PathBuf,
     realm: Option<String>,
-    /// Why the rooms file last couldn't be read, if it couldn't, so the
+    /// Why the machines file last couldn't be read, if it couldn't, so the
     /// journal says so once each time that changes, not on every read.
     earlier_unread: Arc<Mutex<Option<String>>>,
     /// The same of that file by the name it is to have.
@@ -423,7 +423,7 @@ enum Torn {
     Any,
 }
 
-/// The most of the rooms file read, far past any list of machines, so a
+/// The most of the machines file read, far past any list of machines, so a
 /// file grown without end costs a placement no more than this.
 const LIST_AT_MOST: u64 = 64 * 1024;
 
@@ -505,9 +505,9 @@ impl Book {
         machines
     }
 
-    /// Names `machine` a room in `agent-rooms`, keeping every other line
-    /// as it stands, and says whether it wasn't one already. Only the
-    /// node calls it, once it has judged the machine may be one.
+    /// Names `machine` an agents' machine in `agent-rooms`, keeping every
+    /// other line as it stands, and says whether it wasn't one already.
+    /// Only the node calls it, once it has judged the machine may be one.
     ///
     /// # Errors
     ///
