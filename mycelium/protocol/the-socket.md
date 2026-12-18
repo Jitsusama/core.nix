@@ -9141,7 +9141,7 @@ the same, judged as on a machine that declares nothing, and the
 node's log says so by its id once it has started.
 `mycelium sprout` judges the sprout on its own disk first, so it
 refuses what the node would without asking it, printing the same
-`"Refused"` with `-o json`.
+`"Refused"` first with `-o json`.
 
 A `"Sprout"` is answered `"Started"` once a session of its start is
 present, busy or idle and in the hold that start began, as the
@@ -9301,6 +9301,15 @@ it, `address` among its keys where one was said. The worker socket's
 as for one on a worker machine beside it, where one session alone says
 its hold ([The Worker
 Socket](the-socket/the-worker-socket.md#the-worker-socket)).
+
+`mycelium sprout` ends as a failure wherever it is refused, however
+its answer is printed: by the command itself, by a node's own socket
+or by a worker socket, it ends 1, or 64 where its words asked
+wrongly, and the refusal is the last line of its error stream. With
+`-o json` the answer is printed first, as the socket said it or as
+one answers what the command refuses, `{"Err": WORDS}` or
+`"Refused"`, and the command ends the same, so a program that reads
+only how it ended takes no lane refused for one begun.
 
 `"Places"` lists where work can begin on this machine, judged on the
 disk as the asker sees it, as a sprout is, and refused for an agent
