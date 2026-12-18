@@ -16,9 +16,9 @@ fn row(node: &Shared<Memory>, session: &str) -> Value {
 /// The record `node` sends a watch of `session`, null where it
 /// holds none.
 fn watched(node: &Shared<Memory>, session: &str) -> Value {
-    let records = crate::daemon::Holds::records(node, "session").expect("its records");
+    let records = daemon::Holds::records(node, "session").expect("its records");
     let record = records.get(&format!("session:{session}"));
-    record.map_or(Value::Null, crate::daemon::Record::value)
+    record.map_or(Value::Null, daemon::Record::value)
 }
 
 /// Skiff's node, its session `s-p1` standing in the hold [`HELD`],
@@ -47,7 +47,7 @@ async fn a_session_here_is_listed_as_a_rehearsal_as_the_book_keeps_its_hold_what
         let skiff = standing_in_a_hold(dir.path(), booked, &says);
         let row = row(&skiff, "s-p1");
         let watched = watched(&skiff, "s-p1");
-        let kept = booked.then(|| json!(true));
+        let kept = booked.then_some(json!(true));
         assert_eq!(
             (row.get("held"), row.get(WORD), watched.get(WORD)),
             (Some(&json!(HELD)), kept.as_ref(), kept.as_ref()),

@@ -78,7 +78,7 @@ async fn a_start_saying_it_is_a_rehearsal_is_booked_so_whichever_relay_says_it()
         let booked = booked_last(dir.path());
         assert_eq!(
             booked.get(WORD),
-            says.then(|| json!(true)).as_ref(),
+            says.then_some(json!(true)).as_ref(),
             "{marked:?}'s relay, saying the word where {says}, as it is booked: {booked}"
         );
     }
@@ -93,7 +93,7 @@ async fn a_sprout_asked_from_a_rehearsals_hold_is_booked_as_one_though_it_says_n
         let booked = sprouted_from_a_hold_booked_as(&booked_just_now(said), sprout_on_skiff).await;
         assert_eq!(
             booked.get(WORD),
-            said.then(|| json!(true)).as_ref(),
+            said.then_some(json!(true)).as_ref(),
             "the lane sprouted from a hold booked as a rehearsal where {said}: {booked}"
         );
     }
@@ -163,7 +163,7 @@ async fn a_fork_of_a_session_in_a_rehearsals_hold_is_booked_as_one() {
         let booked = booked_as(dir.path(), &forked);
         assert_eq!(
             booked.get(WORD),
-            said.then(|| json!(true)).as_ref(),
+            said.then_some(json!(true)).as_ref(),
             "the fork of a session in a hold booked as a rehearsal where {said}: {booked}"
         );
     }
@@ -194,7 +194,7 @@ async fn a_carrys_line_keeps_that_its_session_is_a_rehearsal_as_the_book_says_it
         let line = judged.await.expect("the carry is judged").2;
         assert_eq!(
             line.get(WORD),
-            said.then(|| json!(true)).as_ref(),
+            said.then_some(json!(true)).as_ref(),
             "of a hold booked as a rehearsal where {said}, handed {handed}: {line}"
         );
     }
@@ -322,7 +322,7 @@ async fn a_hold_the_book_keeps_as_a_rehearsals_has_a_line_that_says_so() {
         let line = line(dir.path(), HELD).expect("its line is kept");
         assert_eq!(
             line.get(WORD),
-            said.then(|| json!(true)).as_ref(),
+            said.then_some(json!(true)).as_ref(),
             "of a hold booked as a rehearsal where {said}, whose session says {says}: {line}"
         );
     }
@@ -372,8 +372,8 @@ async fn a_start_that_says_both_words_is_booked_with_both_and_either_alone_with_
         assert_eq!(
             (booked.get("unattended"), booked.get(WORD)),
             (
-                unattended.then(|| json!(true)).as_ref(),
-                rehearsal.then(|| json!(true)).as_ref()
+                unattended.then_some(json!(true)).as_ref(),
+                rehearsal.then_some(json!(true)).as_ref()
             ),
             "a start saying nobody attends it where {unattended} and that it is a rehearsal \
              where {rehearsal}: {booked}"

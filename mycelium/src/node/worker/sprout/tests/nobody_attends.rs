@@ -79,7 +79,7 @@ async fn a_sprout_below_its_hold_is_booked_as_one_nobody_attends_only_where_it_s
 async fn a_sprout_says_its_lane_is_a_rehearsal_beside_and_below_only_where_it_said_so() {
     let word = "rehearsal";
     for said_so in [true, false] {
-        let kept = said_so.then(|| json!(true));
+        let kept = said_so.then_some(json!(true));
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (machine, _given, _book) = skiff_beside_machines(dir.path());
         let tern = machine.asks.starting_as("tern", "7e7e7e7e");
