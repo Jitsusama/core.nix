@@ -12,7 +12,12 @@ import { fixture } from "./mesh.ts";
 /** The hypha an address is the tag of, as its record lies in the folder. */
 export function hypha(
 	id: string,
-	over: { status?: string; machine?: string; title?: string } = {},
+	over: {
+		status?: string;
+		machine?: string;
+		title?: string;
+		asker?: string;
+	} = {},
 ) {
 	const sessions =
 		over.machine === undefined
@@ -41,6 +46,7 @@ export function hypha(
 			"started: 2026-12-17",
 			"updated: 2026-12-17",
 			...sessions,
+			...(over.asker === undefined ? [] : [`asker: ${over.asker}`]),
 			"---",
 			`# ${over.title ?? "Count the Sends Refused"}`,
 			"",

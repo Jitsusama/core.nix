@@ -57,8 +57,9 @@ pub(super) fn making(
 /// That making with every address that asks nothing standing as
 /// `heard` says, as the loop makes one: the receipts read, the
 /// asks heard, the lines of what was read, then each keep ended
-/// that would be handed a further time.
-pub(super) fn making_as(
+/// that would be handed a further time. The cases of a yes that
+/// passes a gate (`passed/tests.rs`) make their rows by it too.
+pub(in crate::wants::kept) fn making_as(
     kept: &mut Kept,
     made: &[Value],
     talks: &[Value],

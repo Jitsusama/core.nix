@@ -1,0 +1,7 @@
+{
+	"name": "SPOKE_LATELY_MS",
+	"where": "extensions/mesh-workflow/tools/send-known-lately.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long ago an address may last have spoken in this realm and still be written to with no presence: a presence file can be missing for a moment while its session lives, so a send in that gap is written and read once its peer shows again. Past the hour an address that never spoke again is left to the refusal, since a session gone for good is better said as nobody than waited on."
+}

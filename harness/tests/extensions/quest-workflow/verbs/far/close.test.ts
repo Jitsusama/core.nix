@@ -236,6 +236,21 @@ describe("regressing a hypha this machine's files hold no record of", () => {
 		);
 	});
 
+	it("takes a record under the hypha's other id as the one asked for, naming the id it goes by", async () => {
+		const renamed = `HYPH-20261218-${TAG}`;
+		const { ask } = node(() => ({
+			record: record({ id: renamed }),
+			from: "osprey",
+		}));
+
+		const answer = await regress(ask);
+
+		expect(answer.guidance).toContain(
+			`This room's files hold no record of ${renamed} («A Throwaway of a Proof»), which is kept on osprey`,
+		);
+		expect(answer.guidance).not.toContain("not found");
+	});
+
 	it("takes no record of another hypha as the one asked for", async () => {
 		const { ask } = node(() => ({
 			record: record({ id: OTHER }),

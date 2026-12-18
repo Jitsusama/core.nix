@@ -98,6 +98,10 @@
  * holds it too. Only a heap that has nearly run out restarts anyway,
  * since the host would soon die mid-call regardless. A held restart
  * looks again each minute, never each second, as a probe takes seconds.
+ * A probe may hold only a restart onto other code, as one that says
+ * someone is at the machine does: it is not asked once the heap is past
+ * half, since a held restart past three-fifths keeps the host drained,
+ * and a person sits at a machine for hours where a call ends.
  *
  * The look and systemd's stop are not one step: something the person
  * starts between them, in the moment systemctl takes, is parked or ended
@@ -115,7 +119,11 @@ import {
 	PerformanceObserver,
 } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
-import { quietFrom, RESTART_WAITS_ON_VARIABLE } from "./quiet.ts";
+import {
+	type AskedRestart,
+	quietFrom,
+	RESTART_WAITS_ON_VARIABLE,
+} from "./quiet.ts";
 import { hostRoot } from "./rollout.ts";
 import type { ServingHost } from "./serve.ts";
 import {
@@ -294,9 +302,11 @@ export interface RestartFacts {
 	draining?(): boolean | undefined;
 	/**
 	 * Why the person can't take a restart now, such as "a call is on", or
-	 * nothing when they can. A throw means it can't tell, which holds it.
+	 * nothing when they can, told whether the heap asks for the restart,
+	 * which some reasons don't hold. A throw means it can't tell, which
+	 * holds it.
 	 */
-	quiet?(): Promise<string | undefined>;
+	quiet?(restart: AskedRestart): Promise<string | undefined>;
 	/**
 	 * Whether the restart is past its ceiling and waits for a gap, so a
 	 * drain for it holds wakes no longer: said at each look that waits
@@ -549,9 +559,11 @@ export function restartWhenSettled(
 	async function heldForThePerson(under: RestartRule): Promise<boolean> {
 		if (facts.quiet === undefined) return false;
 		if (under.rule === "heap" && under.pressure === "urgent") return false;
+		// Past half, the heap asks for it whatever else differs.
+		const heap = under.rule === "heap" || facts.heapRestarts?.() === true;
 		let why: string | undefined;
 		try {
-			why = await facts.quiet();
+			why = await facts.quiet({ heap });
 		} catch (error) {
 			why = `it can't tell whether a call is on or a meeting is near: ${String(error)}`;
 		}
@@ -698,7 +710,7 @@ export interface Following {
 	/** Whether the host drains now, whoever asked, or nothing when it can't tell (restartWhenSettled). */
 	draining?(): boolean | undefined;
 	/** Why the person can't take a restart now; the unit's probes by default (quiet.ts). */
-	readonly quiet?: () => Promise<string | undefined>;
+	readonly quiet?: (restart: AskedRestart) => Promise<string | undefined>;
 	report(error: unknown): void;
 	/** The version the host runs; its own package root by default. */
 	readonly root?: string;

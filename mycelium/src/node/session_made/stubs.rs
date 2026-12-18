@@ -49,15 +49,6 @@ use crate::link::stubs::RELAYED_FROM;
 use crate::record::{Session, State, Want};
 use crate::store::Presence;
 
-/// Whether this node gives its desks anything of a stub: its row
-/// in a listing, word to the watches that one came or went, and
-/// the row a pick is passed on for. Off in the node as built, and
-/// on in its own cases. A row is to reach the person only beside
-/// a desk that gives its choices back, and none is on main yet:
-/// the head that follows that desk takes this out, and what that
-/// switches on is what the cases here hold.
-const LISTED: bool = cfg!(test);
-
 /// The word a stub says what its session asks its person in.
 const WANTS: &str = "wants";
 
@@ -216,9 +207,6 @@ pub(in crate::node) fn rows(
     opens: Opens<'_>,
     listed: &Listed,
 ) -> Vec<Arc<Session>> {
-    if !LISTED {
-        return Vec::new();
-    }
     let listed = listed.kept();
     let mut rows: Vec<_> = (last.by_presence.iter())
         .filter_map(|(id, kept)| {
@@ -237,9 +225,6 @@ pub(in crate::node) fn rows(
 /// told its stub: the one a pick made of that row is passed on
 /// through ([`super::passed`]). It says no words that open it.
 pub(super) fn told(last: &KeptSessions, here: &str, address: &str) -> Option<(String, Session)> {
-    if !LISTED {
-        return None;
-    }
     let stubs = (last.by_presence.iter()).filter(|(_, kept)| bears(&kept.body));
     let mut told = stubs.filter_map(|(id, kept)| {
         let row = row(&presence_of(id, kept), here, &|_, _| None, None)?;
@@ -263,9 +248,6 @@ pub(in crate::node) fn moved(
     here: &str,
     listed: &Listed,
 ) -> bool {
-    if !LISTED {
-        return false;
-    }
     let stands = |one: &Presence| {
         last.by_presence.get(&one.session).is_some_and(|kept| {
             (kept.lives, kept.unreachable_since) == (one.lives, one.unreachable_since)

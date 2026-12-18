@@ -45,11 +45,20 @@ async function aheadOf(count: number) {
 		writeFileSync(file, JSON.stringify({ pid, at: Date.now() - ago }));
 		return file;
 	};
+	/** Lays the machine's turns to cut as held, each by an ask of the process `pids` names for it. */
+	const turns = (pids: readonly number[]) =>
+		pids.map((pid, at) => {
+			const file = join(staged, ".asking", `.turn-${at}`);
+			mkdirSync(dirname(file), { recursive: true });
+			writeFileSync(file, JSON.stringify({ pid, at: Date.now() }));
+			return file;
+		});
 	return {
 		home,
 		checkout,
 		staged,
 		held,
+		turns,
 		named: namedAhead(handed),
 		...cuttingAhead(made, home, from),
 	};
@@ -117,6 +126,42 @@ describe("a session's trees cut ahead by two asks", () => {
 		},
 		60_000,
 	);
+});
+
+// A machine's launcher runs an ask at any fenced session's word, under
+// any name it gives, outside every session's own limits.
+describe("asks that cut at once on a machine, whatever sessions they name", () => {
+	const here = process.pid;
+
+	it("are four at the most: one past them cuts nothing and holds its session no longer", async () => {
+		const { home, staged, named, cut, turns } = await aheadOf(2);
+		const held = turns([here, here, here, here]);
+
+		const lines = await cut(named, { waits: 50 });
+
+		expect(lines.map((line) => ("why" in line ? line.why : line.did))).toEqual([
+			"As many asks as this machine lets cut at once were still cutting, so this one cut none: the next cuts it, or its arrival makes it.",
+			"As many asks as this machine lets cut at once were still cutting, so this one cut none: the next cuts it, or its arrival makes it.",
+		]);
+		expect(existsSync(join(home, TREES, "app-0")), "a tree cut").toBe(false);
+		expect(readdirSync(join(staged, ".asking")).sort()).toEqual(
+			held.map((file) => file.split("/").at(-1)),
+		);
+	}, 60_000);
+
+	it("take the turn of an ask that was killed, and give it back", async () => {
+		const { staged, named, cut, turns } = await aheadOf(1);
+		turns([here, here, NOBODY, here]);
+
+		const lines = await cut(named, { waits: 50 });
+
+		expect(saidOf(lines)).toEqual(["cut app-0"]);
+		expect(readdirSync(join(staged, ".asking")).sort()).toEqual([
+			".turn-0",
+			".turn-1",
+			".turn-3",
+		]);
+	}, 60_000);
 });
 
 describe("what an ask that was killed left staged for another session", () => {

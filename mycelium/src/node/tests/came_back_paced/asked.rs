@@ -93,10 +93,10 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
     }
     skiff.client = i32::try_from(std::process::id()).ok();
     asks_below(&socket, P7001);
-    let orchestrates = Request::Orchestrates {
+    let orchestrates = Request::Orchestrates(crate::wire::OrchestratesAsked {
         heads: Some(ORDERERS.to_owned()),
         quests: vec![QUEST.to_owned()],
-    };
+    });
     let claimed = Box::pin(answered(&skiff, Ok(orchestrates))).await;
     assert!(
         matches!(claimed, Answer::Ok(Response::Orchestrated)),
