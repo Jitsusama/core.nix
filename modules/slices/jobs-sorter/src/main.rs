@@ -105,6 +105,17 @@
 //! back to a scope of its own in that slice, with the pi it runs, as
 //! `src/sessions.rs` says why and how.
 //!
+//! A pass reads only what may have moved since the last. The processes
+//! under a cgroup are walked once for all that ask of it in a pass, over
+//! cgroups listed again only where one came or went, as `src/census.rs`
+//! says why and how; and what was read of a process, a scope or a file and
+//! can't change without a sign is kept as read, with a whole reading each
+//! minute behind it: the work put where it goes for the OOM killer
+//! (`src/oom.rs`), the processes looked at for a session in jobs
+//! (`src/sessions.rs`), the scopes left where they are (`src/left.rs`) and
+//! the mesh's presences (`src/keep.rs`), as the door's were already
+//! (`src/known.rs`).
+//!
 //! Terminals sit in each `--under` slice: Joel's apps' and, apart from
 //! them, the agents' sessions'. A terminal's busy work goes to `--jobs`,
 //! or to the cgroup named after `=` in its slice's `--under`, as the
@@ -122,6 +133,7 @@ mod brake;
 mod budget;
 mod calls;
 mod ceiling;
+mod census;
 mod cli;
 mod door;
 mod elsewhere;
@@ -132,6 +144,7 @@ mod joins;
 mod keep;
 mod kitty;
 mod known;
+mod left;
 mod leftovers;
 mod lists;
 mod low;
@@ -337,12 +350,19 @@ struct Returns {
     /// Sessions systemd gave no scope, with none there to move into, said
     /// once while they stay.
     unmade: HashSet<String>,
+    /// What the looks for sessions read of each process under jobs
+    /// (src/sessions.rs).
+    in_jobs: sessions::Seen,
+    /// The scopes looked at for a stray and left where they are
+    /// (src/left.rs).
+    left: left::Left,
 }
 
 impl Returns {
     /// Forgets what was said of strays no longer found, so one that comes
     /// back is new.
     fn strays_found(&mut self, names: &HashSet<String>) {
+        self.left.begin(names);
         self.strays.retain(|name| names.contains(name));
     }
 
@@ -585,7 +605,12 @@ impl Sorter {
         now: u64,
         settings: &Settings,
     ) -> Vec<String> {
-        self.look(scope, procs, now, settings)
+        let moves = self.look(scope, procs, now, settings);
+        if !moves.is_empty() {
+            // A scope what moves had started is a stray from now on.
+            self.returns.left.forget();
+        }
+        moves
             .iter()
             .filter_map(|found| self.said(found, &send(jobs, &found.pids)))
             .collect()
@@ -878,6 +903,10 @@ struct Ranks {
     /// The windows Joel was at within [`keep::SPARED_FOR`], by unit, which
     /// keep the account's adjustment for the OOM killer.
     spared: HashSet<String>,
+    /// The work put where it goes for the OOM killer (src/oom.rs).
+    raised: oom::Raised,
+    /// The mesh's presences as last read (src/keep.rs).
+    presences: keep::Presences,
 }
 
 /// The windows a sorter before this one held, to give back those not
@@ -2635,6 +2664,7 @@ fn keep_windows(
         holding,
         orchestrating,
         spared,
+        presences,
         ..
     } = ranks;
     let Ok(boot) = fs::read_to_string("/proc/sys/kernel/random/boot_id") else {
@@ -2642,7 +2672,7 @@ fn keep_windows(
     };
     let proc = Path::new("/proc");
     let runs = |pid: u32| proc.join(pid.to_string()).exists();
-    let presences = keep::read(dir);
+    let presences = presences.read(dir);
     let orchestrators = keep::orchestrators(&presences, boot.trim(), runs);
     let quests = keep::quests(&presences, boot.trim(), runs);
     // A host holds many sessions under its one pid, so it's counted by
@@ -2868,7 +2898,14 @@ fn samples(scope: &Path) -> Vec<Sample> {
     let Ok(text) = fs::read_to_string(scope.join("cgroup.procs")) else {
         return Vec::new();
     };
-    text.lines()
+    sampled(&text)
+}
+
+/// Each process a cgroup's cgroup.procs lists, as `listed` reads, as its
+/// stat line describes it now.
+fn sampled(listed: &str) -> Vec<Sample> {
+    listed
+        .lines()
         .filter_map(|pid| fs::read_to_string(format!("/proc/{pid}/stat")).ok())
         .filter_map(|line| parse_stat(&line))
         .collect()
@@ -3891,31 +3928,39 @@ fn return_strays(
         .collect();
     returns.strays_found(&names);
     for scope in &found {
-        return_stray(scope, root, manager, slice, &mut returns.strays);
+        return_stray(scope, root, manager, slice, returns);
     }
 }
 
 /// Moves a scope that work in `slice` started, with no memory ceiling of
-/// its own, back to the cgroup of what started it.
-fn return_stray(
-    scope: &Path,
-    root: &Path,
-    manager: &str,
-    slice: &str,
-    failed: &mut HashSet<String>,
-) {
-    let procs = samples(scope);
-    if procs.is_empty() || !unlimited(|file| fs::read_to_string(scope.join(file)).ok()) {
+/// its own, back to the cgroup of what started it. One looked at and left
+/// where it is isn't read again while it lists the same processes, as
+/// src/left.rs says why and for how long.
+fn return_stray(scope: &Path, root: &Path, manager: &str, slice: &str, returns: &mut Returns) {
+    let name = scope.file_name().unwrap_or_default().to_string_lossy();
+    let listed = fs::read_to_string(scope.join("cgroup.procs")).unwrap_or_default();
+    if returns.left.stands(&name, &listed) {
         return;
     }
-    let Some(back) = returns_to(&procs, |pid| cgroup_of(pid, manager), slice) else {
+    let procs = sampled(&listed);
+    if procs.is_empty() {
+        return;
+    }
+    let back = if unlimited(|file| fs::read_to_string(scope.join(file)).ok()) {
+        returns_to(&procs, |pid| cgroup_of(pid, manager), slice)
+    } else {
+        None
+    };
+    let Some(back) = back else {
+        if left::settled(procs.iter().map(|proc| proc.start), uptime_ticks()) {
+            returns.left.leave(&name, &listed);
+        }
         return;
     };
     let pids: Vec<u32> = procs.iter().map(|proc| proc.pid).collect();
     let sent = send(&root.join(back.trim_start_matches('/')), &pids);
-    let name = scope.file_name().unwrap_or_default().to_string_lossy();
     let says = returned(
-        failed,
+        &mut returns.strays,
         &name,
         &sent,
         |went| format!("Moved {name} ({went}) back to {back}, which started it."),
@@ -3934,15 +3979,23 @@ fn return_stray(
 /// Gives each session found under the jobs slice a scope of its own in
 /// `--sessions`' slice, named by the first `--weigh` prefix, or moves it
 /// into the one it has there already.
-fn return_sessions(root: &Path, settings: &Settings, returns: &mut Returns) {
+fn return_sessions(
+    root: &Path,
+    settings: &Settings,
+    census: &mut census::Census,
+    returns: &mut Returns,
+) {
     let (Some(slice), Some(prefix)) = (&settings.sessions, settings.weigh.first()) else {
         return;
     };
     let jobs = settings.jobs.split('/').next().unwrap_or(&settings.jobs);
-    let procs: Vec<Sample> = real_time::processes_under(&root.join(jobs))
-        .into_iter()
-        .filter_map(|pid| parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?))
-        .collect();
+    // Without a clock every process reads as young, and is read.
+    let now = uptime_ticks().unwrap_or(0);
+    let procs = returns
+        .in_jobs
+        .look(&census.pids_under(&root.join(jobs)), now, |pid| {
+            parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+        });
     let cmdline = |pid: u32| fs::read(format!("/proc/{pid}/cmdline")).ok();
     let found = sessions::found(&procs, &settings.keep, cmdline);
     let names: HashSet<String> = found
@@ -4079,6 +4132,7 @@ fn ask_quick(
     root: &Path,
     manager: &str,
     windows: &[String],
+    census: &mut census::Census,
     quick: &mut Quick,
 ) {
     if !quick.heard {
@@ -4087,7 +4141,7 @@ fn ask_quick(
     for cgroup in &settings.quick {
         let asking = quick::Asking {
             quick: cgroup,
-            dir: &root.join(cgroup),
+            pids: &census.pids_under(&root.join(cgroup)),
             manager,
             names: &settings.quick_names,
             windows,
@@ -4102,7 +4156,12 @@ fn ask_quick(
 /// Puts each pi and each piece of work where it goes for the kernel's
 /// OOM killer, by tier, keeping orchestrators' windows, and takes real
 /// time from work.
-fn rank_for_memory(looking: &Looking, ranks: &mut Ranks, warned: &mut bool) {
+fn rank_for_memory(
+    looking: &Looking,
+    census: &mut census::Census,
+    ranks: &mut Ranks,
+    warned: &mut bool,
+) {
     let settings = looking.settings;
     if let Some(dir) = &settings.orchestrators {
         let ranking = Ranking {
@@ -4111,17 +4170,21 @@ fn rank_for_memory(looking: &Looking, ranks: &mut Ranks, warned: &mut bool) {
         };
         keep_windows(looking.under, looking.windows, dir, &ranking, ranks);
     }
+    let mut work = Vec::new();
     for cgroup in &settings.no_real_time {
-        real_time::take(&looking.root.join(cgroup), warned);
-        let work = real_time::processes_under(&looking.root.join(cgroup));
-        oom::raise(
-            Path::new("/proc"),
-            &work,
-            &settings.tier_order,
-            &settings.by_quest,
-            warned,
-        );
+        let dir = looking.root.join(cgroup);
+        let found = census.under(&dir);
+        let pids: Vec<u32> = found.iter().map(|(pid, _)| *pid).collect();
+        real_time::take(&pids, &dir, warned);
+        work.extend(found);
     }
+    ranks.raised.raise(
+        Path::new("/proc"),
+        &work,
+        &settings.tier_order,
+        &settings.by_quest,
+        warned,
+    );
 }
 
 /// Where each watched slice's terminals send their busy work, under the
@@ -4224,6 +4287,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         ..Ranks::default()
     };
     let mut doorway = doorway_from(settings, &root);
+    let mut census = census::Census::default();
     loop {
         match (&watch, &settings.background) {
             (Some(watch), Some(dir)) => {
@@ -4248,8 +4312,9 @@ fn run(settings: &Settings) -> Result<(), String> {
         let alive = sorter.sort(&under, &sends, now, settings);
         let returns = &mut sorter.returns;
         return_strays(&under, &windows, &root, &manager, &slice, returns);
+        census.begin();
         if pass.is_multiple_of(sessions::EVERY) {
-            return_sessions(&root, settings, returns);
+            return_sessions(&root, settings, &mut census, returns);
         }
         sorter.told.say(&under);
         // After the terminals' work is moved, so what moved is split too.
@@ -4260,6 +4325,13 @@ fn run(settings: &Settings) -> Result<(), String> {
             let by_quest = quest_slices.then_some(&mut weights);
             split(&root, &manager, cgroup, holder, by_quest, &mut warned);
         }
+        // What was split has moved, so what follows is walked anew: the
+        // door's cgroup first, whole, which answers each cgroup under it
+        // that the rest of the pass asks of (src/census.rs).
+        census.begin();
+        if let Some(door) = &settings.door {
+            census.under(&root.join(door));
+        }
         if pass.is_multiple_of(real_time::EVERY) {
             let looking = Looking {
                 settings,
@@ -4268,12 +4340,13 @@ fn run(settings: &Settings) -> Result<(), String> {
                 windows: &windows,
                 weights: &weights,
             };
-            rank_for_memory(&looking, &mut ranks, &mut warned);
+            rank_for_memory(&looking, &mut census, &mut ranks, &mut warned);
         }
         if pass.is_multiple_of(quick::EVERY) {
-            ask_quick(settings, &root, &manager, &windows, &mut quick);
+            ask_quick(settings, &root, &manager, &windows, &mut census, &mut quick);
         }
-        watch_door(&mut doorway, &root, settings.door.as_deref(), now);
+        let door = settings.door.as_deref();
+        watch_door(&mut doorway, &root, door, &mut census, now);
         brake_for_calls(&mut doorway, &root);
         hold_on_battery(&mut doorway, &root);
         follow_room(&mut doorway, &root, settings);
@@ -4706,7 +4779,13 @@ fn braked_cpu_max(place: usize, account: &Path) -> Option<String> {
 /// there's a door, while memory is short, and holds them while it's
 /// shorter still or a call is on, as src/door.rs says, `uptime` ticks since
 /// boot.
-fn watch_door(doorway: &mut Doorway, root: &Path, cgroup: Option<&str>, uptime: u64) {
+fn watch_door(
+    doorway: &mut Doorway,
+    root: &Path,
+    cgroup: Option<&str>,
+    census: &mut census::Census,
+    uptime: u64,
+) {
     let Some(cgroup) = cgroup.map(|cgroup| root.join(cgroup)) else {
         return;
     };
@@ -4730,7 +4809,7 @@ fn watch_door(doorway: &mut Doorway, root: &Path, cgroup: Option<&str>, uptime: 
         stalled: stalled.unwrap_or(0.0),
     };
     let read = doorway.known.look(
-        real_time::processes_in(&cgroup),
+        census.under(&cgroup),
         uptime,
         doorway.door.evaluators(),
         |pid| Some(parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?.start),

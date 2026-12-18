@@ -10,12 +10,16 @@
 use std::ffi::{c_int, c_ulong};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Looked for on every fifth pass. Reading each thread's policy took 7 ms
 /// of CPU for 523 threads, 0.7% of a core at a pass a second; a fifth of
 /// that leaves a thread real time for at most five passes, and its own
-/// limit stops it running more than 200 ms at a time meanwhile.
+/// limit stops it running more than 200 ms at a time meanwhile. Each
+/// policy was then read from the thread's stat, a file the kernel writes
+/// 52 fields of, and on 18 December that was most of a tenth of the
+/// sorter's time over 1,068 processes; the kernel is asked for the policy
+/// alone instead, one call a thread.
 pub const EVERY: u32 = 5;
 
 const SCHED_FIFO: u64 = 1;
@@ -42,46 +46,28 @@ struct Param {
 unsafe extern "C" {
     fn prlimit(pid: c_int, resource: c_int, new: *const Limit, old: *mut Limit) -> c_int;
     fn sched_setscheduler(pid: c_int, policy: c_int, param: *const Param) -> c_int;
+    fn sched_getscheduler(pid: c_int) -> c_int;
 }
 
-/// A thread's scheduling policy, field 41 of its stat line, found from
-/// the last ')' as the name may hold anything.
-pub fn policy_of(line: &str) -> Option<u64> {
-    let close = line.rfind(')')?;
-    // The first field after the name is the state, field 3.
-    line[close + 1..]
-        .split_whitespace()
-        .nth(41 - 3)?
-        .parse()
+/// The scheduling policy in what the kernel answers of a thread's, which
+/// carries the thread's reset-on-fork beside it, or none in an answer that
+/// is a failure, as one for a thread that has gone is.
+fn plain(answer: c_int) -> Option<u64> {
+    let reset_on_fork = u64::from(SCHED_RESET_ON_FORK.unsigned_abs());
+    u64::try_from(answer)
         .ok()
+        .map(|policy| policy & !reset_on_fork)
+}
+
+/// A thread's scheduling policy, as the kernel says it.
+fn policy_of(tid: c_int) -> Option<u64> {
+    // SAFETY: the call takes a thread's id and nothing else.
+    plain(unsafe { sched_getscheduler(tid) })
 }
 
 /// Whether a policy runs a thread ahead of every ordinary one.
 pub fn is_real_time(policy: u64) -> bool {
     policy == SCHED_FIFO || policy == SCHED_RR
-}
-
-/// Every process in a cgroup and in the cgroups below it.
-pub fn processes_under(dir: &Path) -> Vec<u32> {
-    processes_in(dir).into_iter().map(|(pid, _)| pid).collect()
-}
-
-/// Every process in a cgroup and in the cgroups below it, each with the
-/// cgroup it was found in, which saves reading each one's /proc cgroup.
-pub fn processes_in(dir: &Path) -> Vec<(u32, PathBuf)> {
-    let mut found: Vec<(u32, PathBuf)> = fs::read_to_string(dir.join("cgroup.procs"))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|pid| Some((pid.parse().ok()?, dir.to_path_buf())))
-        .collect();
-    if let Ok(entries) = fs::read_dir(dir) {
-        for entry in entries.filter_map(Result::ok) {
-            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                found.extend(processes_in(&entry.path()));
-            }
-        }
-    }
-    found
 }
 
 /// A process's threads that run in real time.
@@ -93,9 +79,8 @@ fn real_time_threads(pid: u32) -> Vec<u32> {
         .filter_map(Result::ok)
         .filter_map(|entry| entry.file_name().to_str()?.parse::<u32>().ok())
         .filter(|tid| {
-            fs::read_to_string(format!("/proc/{pid}/task/{tid}/stat"))
+            c_int::try_from(*tid)
                 .ok()
-                .as_deref()
                 .and_then(policy_of)
                 .is_some_and(is_real_time)
         })
@@ -131,10 +116,11 @@ fn demote(tid: c_int) -> io::Result<()> {
     Err(io::Error::from_raw_os_error(EPERM))
 }
 
-/// Takes real time from every thread under `dir`, saying what it took. A
-/// process that left meanwhile is no loss; anything else is said once.
-pub fn take(dir: &Path, warned: &mut bool) {
-    for pid in processes_under(dir) {
+/// Takes real time from every thread of `pids`, the processes under
+/// `dir`, saying what it took. A process that left meanwhile is no loss;
+/// anything else is said once.
+pub fn take(pids: &[u32], dir: &Path, warned: &mut bool) {
+    for &pid in pids {
         let threads = real_time_threads(pid);
         let Ok(id) = c_int::try_from(pid) else {
             continue;
@@ -179,23 +165,20 @@ pub fn take(dir: &Path, warned: &mut bool) {
 mod tests {
     use super::*;
 
-    /// A thread's stat line as Linux 7.2 writes it, with `policy` in field
-    /// 41 and a name that holds parentheses and spaces.
-    fn stat(policy: u64) -> String {
-        let mut fields: Vec<String> = (4..=52).map(|n| n.to_string()).collect();
-        fields[41 - 4] = policy.to_string();
-        format!("4321 (sway (x) 2) S {}", fields.join(" "))
+    unsafe extern "C" {
+        fn gettid() -> c_int;
     }
 
     #[test]
-    fn the_policy_is_field_41_past_a_name_with_parentheses() {
-        assert_eq!(policy_of(&stat(2)), Some(2));
-        assert_eq!(policy_of(&stat(0)), Some(0));
+    fn a_policy_is_read_apart_from_the_reset_on_fork_beside_it() {
+        assert_eq!(plain(2), Some(SCHED_RR));
+        assert_eq!(plain(1 | SCHED_RESET_ON_FORK), Some(SCHED_FIFO));
+        assert_eq!(plain(SCHED_OTHER | SCHED_RESET_ON_FORK), Some(0));
     }
 
     #[test]
-    fn a_line_cut_short_has_no_policy() {
-        assert_eq!(policy_of("4321 (sway) S 1 2 3"), None);
+    fn an_answer_that_is_a_failure_holds_no_policy() {
+        assert_eq!(plain(-1), None);
     }
 
     #[test]
@@ -205,24 +188,20 @@ mod tests {
     }
 
     #[test]
-    fn each_process_is_found_with_the_cgroup_that_lists_it() {
-        let root = std::env::temp_dir().join(format!("real-time-in-{}", std::process::id()));
-        let below = root.join("work-1.scope");
-        fs::create_dir_all(&below).unwrap();
-        fs::write(root.join("cgroup.procs"), "7\n").unwrap();
-        fs::write(below.join("cgroup.procs"), "8\n9\n").unwrap();
-        let mut found = processes_in(&root);
-        fs::remove_dir_all(&root).unwrap();
-        found.sort();
-        assert_eq!(
-            found,
-            vec![(7, root.clone()), (8, below.clone()), (9, below)]
-        );
+    fn its_own_policy_reads_back_from_the_kernel() {
+        // SAFETY: gettid takes nothing and can't fail.
+        let tid = unsafe { gettid() };
+        assert_eq!(policy_of(tid).map(is_real_time), Some(false));
     }
 
     #[test]
-    fn its_own_policy_reads_back_from_proc() {
-        let line = fs::read_to_string("/proc/thread-self/stat").unwrap();
-        assert_eq!(policy_of(&line).map(is_real_time), Some(false));
+    fn a_thread_that_has_gone_has_no_policy() {
+        // No thread holds the highest id the kernel can give.
+        assert_eq!(policy_of(c_int::MAX), None);
+    }
+
+    #[test]
+    fn none_of_its_own_threads_runs_in_real_time() {
+        assert_eq!(real_time_threads(std::process::id()), Vec::<u32>::new());
     }
 }
