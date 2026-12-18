@@ -84,12 +84,9 @@ import { sessionsAt } from "../../../lib/mesh/node.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import type { QuestTree } from "../../../lib/quest/index.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
-import { socketsHere } from "./lanes-node.ts";
-import {
-	hyphaeLastLiving,
-	type LivingSight,
-} from "./living-hyphae.ts";
 import { createQuestState, type QuestState } from "../state.ts";
+import { socketsHere } from "./lanes-node.ts";
+import { hyphaeLastLiving, type LivingSight } from "./living-hyphae.ts";
 import { releaseTreesAtEnd } from "./trees-at-end.ts";
 
 /**

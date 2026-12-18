@@ -41,8 +41,8 @@ import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { count, noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { inventoryWorktrees, logHarnessEntry } from "../lifecycle.ts";
-import type { QuestState } from "../state.ts";
 import { NOBODYS, type OwnTree } from "../own-tree.ts";
+import type { QuestState } from "../state.ts";
 import {
 	currentSessionId,
 	ok,

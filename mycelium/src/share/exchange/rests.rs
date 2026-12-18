@@ -64,7 +64,7 @@ use super::caught_up::Awaited;
 use super::gifts_moved::Looks;
 use super::quest_looked::{Gathered, shares_said};
 use super::took_said::TookSaid;
-use super::{Above, Exchange, Say};
+use super::{Above, Exchange, Say, renamed};
 
 /// How long a link goes between two whole looks at the most, so a
 /// change no table was told of is found within it.
@@ -189,6 +189,9 @@ pub(super) struct Rest {
     /// Whether the log was told that a rest would have kept back
     /// what a whole look said.
     missed_said: bool,
+    /// What this link keeps of the hyphae renamed here, its marks
+    /// read again at each whole look ([`Exchange::reads_marks`]).
+    pub(super) renamed: renamed::Link,
     /// Where this end stands among its looks at who was given what,
     /// so the marks are read on those [`Looks::next`] names: a look
     /// that rests is counted among them ([`Looks::rested`]).
@@ -216,6 +219,7 @@ impl Rest {
             heard: BTreeSet::new(),
             linked: None,
             missed_said: false,
+            renamed: renamed::Link::default(),
             looks: Looks::default(),
             took: TookSaid::default(),
             wake: Wake::default(),

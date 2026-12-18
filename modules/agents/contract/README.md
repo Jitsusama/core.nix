@@ -330,8 +330,8 @@ and its folder's name), the door finds no row of Code's.
   or folder, as Recent's row of it said.
 - `side`, of a cell that needs him: how long it has asked is counted
   from when it first asked, where its want says it asks the same thing
-  again (`firstSince`: a question's, a time earlier than this
-  asking's `since`), on every row of the cell and on its page's
+  again (`firstSince`: a question's or an approval's, a time earlier
+  than this asking's `since`), on every row of the cell and on its page's
   Standing row; else from this asking's `since`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's

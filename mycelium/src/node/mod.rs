@@ -6121,11 +6121,10 @@ fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathB
 /// then, wherever it stands when asked, and one that can't be said is
 /// in the node's own log from its start, not only in what a later asker
 /// is refused. One folder is said as its state, where its realm and
-/// claims are kept and its shares keep their ledgers. With them goes
-/// `copies`, the name its store says it is told the machine that
-/// keeps copies says, and the name it is told that machine says
-/// where it dials this one, which a link that comes in learns here
-/// alone.
+/// claims are kept and its shares keep their ledgers. With them go
+/// the names its store says the machine that keeps copies says,
+/// dialled and dialling, and whether it relays, as nobody's worker
+/// does: what a link that comes in learns here alone.
 ///
 /// # Errors
 ///
@@ -6172,6 +6171,7 @@ fn folders_said(
             .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
         copies: copies.0,
         copies_in: copies.1,
+        relays: given.worker.is_none(),
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -12462,6 +12462,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::hosted_joins`]). One here is given words as it was:
     /// `mycelium attach` joins it by its host and conversation, the
     /// host held to the realm's, and never by these words.
+    ///
+    /// One held on a machine that dialled the link that reaches it
+    /// says besides the word that asks its window joined back
+    /// ([`Self::joined_from_here`]).
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
             (Some(held), _, _) if !hold::is_an_id(held) => {
@@ -12482,11 +12486,7 @@ impl<S: Store> Shared<S> {
             }
             _ => return None,
         };
-        if session.machine == self.machine {
-            return Some(words);
-        }
-        let there = self.asks.there(&session.machine)?;
-        Some(there(&session.machine, &words))
+        self.joined_from_here(session, words)
     }
 
     /// Says why the queue's record this node is told of can't be read
@@ -12849,7 +12849,7 @@ impl<S: Store> Shared<S> {
         if let_go.is_empty() {
             return;
         }
-        let done = match shares.ledgers().let_go(&let_go) {
+        let done = match shares.let_go(&let_go) {
             Ok(done) => done,
             Err(error) => {
                 said!("the ledgers couldn't let go of machines released: {error}");
@@ -44888,7 +44888,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": dir.path().join("told").join("steer"),
                 "waiting": dir.path().join("told").join("waiting"),
                 "parked": parked,
-                "held": held,
+                "held": held, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
                 "shares": {
@@ -44956,7 +44956,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": told.0,
                 "waiting": "/nowhere/waiting",
                 "parked": told.1,
-                "held": told.2,
+                "held": told.2, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
             }}}),
@@ -45011,7 +45011,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": whole("steers"),
                 "waiting": whole("waiting"),
                 "parked": whole("parked"),
-                "held": whole("held"),
+                "held": whole("held"), "relays": true,
                 "mesh": whole("mesh"),
                 "state": whole("state"),
                 "shares": {

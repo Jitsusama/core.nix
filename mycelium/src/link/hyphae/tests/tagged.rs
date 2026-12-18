@@ -6,7 +6,9 @@
 //! the node says of a tag two ids end in is told only to a session
 //! read as here. The id of a document a quest's record names is a
 //! word of the same kind: the end asks its node which quest names
-//! it, and judges and asks by that quest's id.
+//! it, and judges and asks by that quest's id. A hypha asked for by
+//! the id it had before it was renamed here is judged, and its node
+//! asked, by the id it was given.
 
 use super::*;
 use crate::wire::ReadsAs;
@@ -22,6 +24,9 @@ const TWICE_TAG: &str = "TWICE1";
 
 /// A tag no quest of the node's ends in.
 const ABSENT_TAG: &str = "ABSENT";
+
+/// The id the quest given to tern is given by its rename.
+const RENAMED: &str = "HYPH-20261116-KESTRL";
 
 /// The ids the node's index holds.
 const HELD: [&str; 4] = [
@@ -169,6 +174,46 @@ async fn a_quest_asked_by_its_tag_is_judged_and_answered_by_the_id_its_node_hold
             named_none(&format!("a document of {STRANGER_TAG}"), "5e551011"),
         ],
         "the log names each quest by the tag it was asked for by"
+    );
+}
+
+// Every mark a reach is judged by moves to the id a hypha is given
+// as it is renamed, so an end that asked by the id the hypha had
+// was judged by marks that were gone, and told it reached none of
+// a hypha it was given.
+#[tokio::test]
+async fn a_hypha_asked_by_the_id_it_had_is_judged_and_answered_by_the_one_it_was_given() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
+    assert!(
+        matches!(places.renames(GIVEN, RENAMED, false), Ok(Some(_))),
+        "wanted the hypha renamed on this machine"
+    );
+    let (_opened, open) = watch::channel(true);
+    let mut asks = node(&socket, open, |asked| match asked {
+        Request::Hypha(crate::wire::HyphaAsked {
+            quest, document, ..
+        }) if quest.as_str() == RENAMED => {
+            let words = document.as_ref().map(|_| "what the plan says");
+            Ok(answer_of(RENAMED, words))
+        }
+        _ => Err("this node holds no such hypha".to_owned()),
+    });
+    let answering = Answering::new();
+    let (replies, mut answers) = mpsc::unbounded_channel();
+    let hands = Ok((socket.as_path(), &places));
+
+    let asked = (GIVEN, Some(PLAN), "5e551011");
+    ask(&answering, hands, asked, &replies);
+    assert_eq!(
+        written(&answering, &mut answers).await,
+        Ok(answer_of(RENAMED, Some("what the plan says"))),
+        "the hypha tern was given is answered by the id it had, the record saying its own"
+    );
+    assert_eq!(
+        (json!(asks.recv().await), asks.try_recv().is_err()),
+        (handed(RENAMED, Some(PLAN)), true),
+        "and the node is asked once, by the id the hypha was given"
     );
 }
 

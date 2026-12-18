@@ -5,7 +5,7 @@
  * The view is written as refs in one transaction rather than fetched
  * from the twin: the clone holds every object of the twin already, and a
  * fetch walks every object between the twin's branches and its view of
- * origin to prove it, which on World under load sat past eight minutes
+ * origin to prove it, which on a heavy checkout under load sat past eight minutes
  * on 23 November.
  *
  * The view may be stale. A branch origin deleted, or force-pushed, still
@@ -16,7 +16,7 @@
  * force-pushed, so it leaves refs/remotes but keeps the twin's commit
  * under `refs/carry/twin/`: a fetch sends every ref's commit as a have,
  * and a twin merely behind origin, the usual case, would otherwise make
- * the tree's next fetch send none and take all of World again. Those
+ * the tree's next fetch send none and take all of a heavy checkout again. Those
  * branches are then fetched from origin at once, with the twin's commits
  * as haves, since a carry onward counts only refs/remotes as on origin:
  * a tree with no origin/main would bundle all of its trunk. One fetch of
@@ -26,7 +26,7 @@
  * each the same, so then all wait aside.
  *
  * Origin is asked for its branches alone, by prefix: asked for every
- * ref, World sends each tag and pull ref too, a very large listing to
+ * ref, a heavy checkout sends each tag and pull ref too, a very large listing to
  * read within its minute. Its trunk is asked apart, once it has listed
  * them, and the tree keeps origin's own word of it: git 2.56.1 had that
  * answer from an origin of 867,750 branches in 141 ms (15 Dec 2026),

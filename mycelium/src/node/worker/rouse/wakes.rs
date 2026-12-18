@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 use super::super::super::Shared;
 use super::super::stands;
-use super::{COUNTED_FOR, Kept, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken, now_ms};
+use super::{COUNTED_FOR, Kept, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken};
 use crate::store::Store;
 use crate::wake::Parked;
 
@@ -80,6 +80,8 @@ impl<S: Store> Shared<S> {
         let line = line.id.clone();
         let file = Path::new(wake);
         let starting = kept.woken.contains_key(session);
+        let mut askers = Vec::new();
+        let written = jiff::Timestamp::now();
         if !starting && file.symlink_metadata().is_err() {
             if !kept.allows(now) {
                 return Woke::Left;
@@ -89,12 +91,15 @@ impl<S: Store> Shared<S> {
                 addresses: Vec::new(),
                 wake: file.to_owned(),
             };
-            if let Err(error) = crate::wake::wake(&parked, &line, now_ms()) {
+            if let Err(error) = crate::wake::wake(&parked, &line, written.as_millisecond()) {
                 kept.woke.pop_back();
                 if kept.told.unwoken.insert(session.to_owned()) {
                     said!("couldn't wake {session}, parked here, for {line}: {error}");
                 }
                 return Woke::Unwritten;
+            }
+            if let Some(owing) = kept.owed.get(session) {
+                askers.extend(owing.lines.iter().filter_map(|one| one.asker.clone()));
             }
             said!("woke {session}, parked here, for {line}, which landed here for it");
         }
@@ -102,6 +107,8 @@ impl<S: Store> Shared<S> {
         if !starting {
             let woken = Woken {
                 wake: wake.to_owned(),
+                askers,
+                written,
                 at: now,
                 noted: Instant::now(),
             };

@@ -674,6 +674,24 @@ whoever began the session there holds it. A session begun in the
 person's own checkout acts on that one by its path the same, as it
 could by raw git before.
 
+With `only`, `reclaim` intersects both lists of offers with the
+paths the caller names. An empty list takes nothing. The full
+list still decides which claims cover nested trees. A name not
+offered gets a reason, never an exception to a keep. The answer
+names each tree taken and, when any went, lists the paths git
+removed in `reclaimedPaths`. The separate `paths` still names
+heavy trees to ask, never which trees to take.
+
+A launcher can cut a tree without a broker record or a claim.
+So `tidy` and `reclaim` ask about the actual folders git would let
+go, together with those git won't read. A process working there
+or holding a file open there, or a session whose working folder
+lies there, keeps the tree. A partial process table or a failed
+reading keeps them all. Both answers count the trees kept for
+these reasons. Reclaim asks again at each removal or move, and
+a failed reading leaves the rest in place. That last check and
+git's removal are separate: a reader can still arrive between them.
+
 A claim may name a folder that holds its checkout rather than the
 checkout: a heavy tree is cut as a folder with its checkout in
 `src/`, the hypha lists the folder, and git lists the checkout. So
@@ -1022,8 +1040,13 @@ carried to another machine, where it lives on though no process here
 is its own. The node is asked once a run, before any record's lock
 is taken, by its own reader over the folder of tree records: at the
 worker socket the machine lays for each realm's node, and where it
-lays none, at the node's own. A session the node says nothing of
-keeps a tree only where this machine's side of a hypha's handover
+lays none, at the node's own. Every worker socket laid is asked,
+whether or not the environment names its realm, and where it names
+none the reader is told the realm of the socket it is asked at
+(`lib/mesh/nodes-asked.ts`): a sweep the machine's timer runs is
+given no realm and no runtime folder, and one on a cloud machine
+read no node at any of 220 runs for it. A session the node says
+nothing of keeps a tree only where this machine's side of a hypha's handover
 holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that

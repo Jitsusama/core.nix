@@ -1270,7 +1270,12 @@ said again, once for each failure and of any one hold at most once in
 five minutes: in its notice of a session let go as its hold parks, or
 in a notice of its own, of a hold that runs a program, as it was held
 before or another, that stays parked under a session kept for it, or
-that the node reads no session of. It marks the `at` it told in
+that the node reads no session of. Where the hold stays parked and
+no command started, the same notice goes to those who asked the
+questions the node wrote that park's wake for by the time of the
+failure. Only the node's own reading of the questions names them,
+never a file of the hold. A node that has forgotten the wake or one
+from before this adds nobody. It marks the `at` it told in
 `<id>.unstarted.told` beside the file, so a node started after it
 tells none twice, and the mark goes when the file does.
 `mycelium holds <id>` says it
@@ -1292,6 +1297,24 @@ words are the holder's, and a holder runs the build that started it
 for as long as its hold stands: one an older build started says
 `parked (exit 75)` or `quit to start again at once (exit 75)` of a
 restart until its hold ends and the session is held again.
+
+A start that fails and leaves its program parked is said in the
+journal as well, erring, with `MYCELIUM_PARKED=unstarted`: `held ID
+in REALM: PROGRAM couldn't start in FOLDER: ERROR, so it is parked
+until a key or a message tries again`. PROGRAM is as the file keeps
+it, never the words, FOLDER is the one the hold starts in, in
+`MYCELIUM_FOLDER`, and ERROR is the system's own words, its number in
+`ERRNO`. `MYCELIUM_FAILED` says `program` or `folder`, and where it
+is the folder the line says after it `, which the account holding it
+can't enter`. Where the holder fell back and that start failed too,
+the one line names both tries: `PROGRAM couldn't start in FOLDER as
+it was named: ERROR; nor could PROGRAM as it was held before: ERROR`,
+the second program in `MYCELIUM_AS_HELD`. A fall-back that starts is
+not said there. The holder says a line once: a wake that fails with
+the same line adds nothing, a failure whose line reads otherwise is
+said, and so is the first failure after a start that succeeded. A
+holder whose journal won't take the entry says the line on its
+standard error. The node reads none of it.
 
 A program that exits with 79 quit though nobody asked it to, as a pi
 whose own code gave up does, and is started again at once on the same

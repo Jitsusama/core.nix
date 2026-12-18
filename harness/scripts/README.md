@@ -9,7 +9,10 @@ such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
 list of paths both moved that such a run leaves to the rules
 (`both-moved-by-rules.txt`), the list of those it leaves to the tests
-that reach them (`both-moved-by-tests.txt`), the
+that reach them (`both-moved-by-tests.txt`), the run of those
+tests that are a host's on the hosts' runtime (`related-host.sh`),
+the lookup of the mycelium client both it and the host gate reach
+the node by (`host-attach.sh`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
 (`cell-load.ts`), the sort of what a day's busiest cells were sent

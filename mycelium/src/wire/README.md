@@ -74,8 +74,8 @@ What `../wire.rs` keeps apart from itself for its length:
   asked it at its own socket by a window and by the end of a link
   it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
-- `keeps.rs`: the folders a node was started with, as it answers
-  an ask for them.
+- `keeps.rs`: what a link that comes in reads of its node, the
+  folders it was started with and whether it relays among them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.

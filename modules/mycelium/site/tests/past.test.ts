@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Landing } from "../landed.ts";
-import { cellsAt, type Day, pastOf, wholeDayOf } from "../past.ts";
+import { cellsAt, type Day, endedOf, pastOf, wholeDayOf } from "../past.ts";
 import { spansOf } from "../talked.ts";
 import { webOf } from "../web.ts";
 import { reading } from "./reading.ts";
@@ -182,5 +182,13 @@ it("holds every cell the day may draw in one reading, for places to be settled o
     whole.ties?.map((tie) => tie.ends.join("~")).sort((one, other) => one.localeCompare(other)),
     ["ENDED4~TERN01", "GULL03~TERN01", "node~TERN01", "SKUA02~TERN01"],
     "with every tie of the day, so each is settled near what it talked with",
+  );
+});
+
+it("says when each cell that has ended since stood, and of none that lives", () => {
+  assert.deepEqual(
+    [...endedOf(NOW, SPANS)],
+    [["ENDED4", { from: at(0), to: at(20) }]],
+    "from its first talk to its last: no living cell, and nothing that is no session",
   );
 });

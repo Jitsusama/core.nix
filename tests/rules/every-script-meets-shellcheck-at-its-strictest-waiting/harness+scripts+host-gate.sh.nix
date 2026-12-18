@@ -1,1 +1,1 @@
-{ "harness/scripts/host-gate.sh" = 22; }
+{ "harness/scripts/host-gate.sh" = 20; }

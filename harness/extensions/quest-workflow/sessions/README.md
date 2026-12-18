@@ -44,7 +44,10 @@ of every session is here.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end
-  counted only by the rules its node noted it by.
+  counted only by the rules its node noted it by. It asks every
+  worker socket the machine laid and tells the reader each one's
+  realm where the environment names none, as a timer's run does
+  (`lib/mesh/nodes-asked.ts`).
 - `asker-at-birth.ts`: who a hypha says asked for it as it is made:
   the person where the run that makes it is on a line of theirs,
   else the hypha its session is on, whose work it then is and whose

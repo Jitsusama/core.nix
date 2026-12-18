@@ -268,6 +268,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 			unlaid: "its lead keeps them",
 			scratch: LAID,
 			scratchLate: iso(LANDED),
+			from: "kestrel",
 		});
 		expect(
 			recorded(room.scratch).scratchOwed,

@@ -1,8 +1,11 @@
 //! What `mycelium share` and `mycelium unshare` take, how a share
-//! gives its quest to the machine it names, and how long past its
-//! bound one told to wait may take to answer.
+//! gives its quest to the machine it names, how an unshare stops
+//! one, and how long past its bound a share told to wait may take to
+//! answer.
 
-use super::Here;
+use std::io;
+
+use super::{Here, open, print_line};
 
 /// How long past its bound a share told to wait may take to say what it
 /// found: whoever runs it under a time of their own, as the harness's
@@ -23,6 +26,18 @@ pub(super) struct Unsharing {
     /// The machine to take it back from, by name; none stops its share.
     #[arg(long)]
     pub(super) from: Option<String>,
+}
+
+/// Stops sending a quest: to the one machine `--from` names, or to every
+/// machine, printing a JSON line saying so.
+pub(super) fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
+    let Unsharing { here, quest, from } = unsharing;
+    let (_, _, shares) = open(here, realm)?;
+    match from.as_deref() {
+        Some(from) => shares.take_back(from, &quest)?,
+        None => shares.ledgers().stop(&quest)?,
+    }
+    print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
 }
 
 /// A hypha to share, and the machine to wait for, if any.

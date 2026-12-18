@@ -1,7 +1,10 @@
 //! A quest asked for by its tag, the six letters or digits its id
 //! ends in: read as the one quest this node holds whose id ends in
 //! it, from the folder of that id, and refused in words that name
-//! them where more than one does.
+//! them where more than one does. The id a hypha had before it was
+//! renamed is read so too, from the folder of the id it was given.
+
+use std::fs;
 
 use serde_json::Value;
 
@@ -52,6 +55,29 @@ fn a_quest_is_read_by_the_tag_its_id_ends_in() {
             format!("mycelium: tern asked for {KESTRL}'s open view, which was sent"),
         ],
         "the log names the quest by its id, whichever word asked for it"
+    );
+}
+
+// A session, a README and a person's notes go on naming a hypha by
+// the id it had. The index found the hypha by that id, and its
+// folder was then opened under it: two machines that had just
+// renamed a hypha each answered that they held no such hypha.
+#[test]
+fn a_hypha_is_read_by_the_id_it_had_from_the_folder_of_the_id_it_was_given() {
+    let (dir, documents) = hovering();
+    let given = "HYPH-20261116-KESTRL";
+    fs::rename(dir.path().join(KESTRL), dir.path().join(given)).expect("its folder renamed");
+    let record = documents.record("tern", KESTRL);
+    assert_eq!(
+        record.map(|got| (got.record["id"].clone(), got.document)),
+        Ok((Value::from(given), None)),
+        "its record, which says the id it was given"
+    );
+    let plan = documents.got("tern", KESTRL, PLAN);
+    assert_eq!(
+        plan.map(|got| (got.record["id"].clone(), got.document)),
+        Ok((Value::from(given), Some(Document::Said(HOVERS.to_owned())))),
+        "a document of it, read from the folder of that id"
     );
 }
 
