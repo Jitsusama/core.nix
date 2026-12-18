@@ -210,57 +210,35 @@ let
   # the same strides all meant so held, all meant alike but not as asked
   # refused, a sitting meant otherwise held, and an undrawn one said
   # undrawn rather than meant otherwise.
-  sized = poseFaults {
-    sitting = "small";
-    walkedFrom = null;
-    poses = [
-      "atLine"
-      "pastLine"
-      "underAt"
-      "underPast"
-    ];
-    strides = drawnWalk;
-    meant = null;
-    glyphs = planted;
+  ofFour =
+    more:
+    poseFaults (
+      {
+        sitting = "small";
+        walkedFrom = null;
+        poses = [
+          "atLine"
+          "pastLine"
+          "underAt"
+          "underPast"
+        ];
+        strides = drawnWalk;
+        meant = null;
+        glyphs = planted;
+      }
+      // more
+    );
+  bothPast = {
+    pastLine = 1;
+    underPast = 1;
   };
+  sized = ofFour { };
   # The same four, the two past the line each laden by a pixel: the one
   # lit more is held by it, the one lit less refused as before.
-  sizedLaden = poseFaults {
-    sitting = "small";
-    walkedFrom = null;
-    poses = [
-      "atLine"
-      "pastLine"
-      "underAt"
-      "underPast"
-    ];
-    strides = drawnWalk;
-    meant = null;
-    glyphs = planted;
-    laden = {
-      pastLine = 1;
-      underPast = 1;
-    };
-  };
-  # The same four, the two past the line each lain by a pixel: the one
-  # lit less is held by it, the one lit more refused as before.
-  sizedLain = poseFaults {
-    sitting = "small";
-    walkedFrom = null;
-    poses = [
-      "atLine"
-      "pastLine"
-      "underAt"
-      "underPast"
-    ];
-    strides = drawnWalk;
-    meant = null;
-    glyphs = planted;
-    lain = {
-      pastLine = 1;
-      underPast = 1;
-    };
-  };
+  sizedLaden = ofFour { laden = bothPast; };
+  # Or each lain by a pixel: the one lit less is held by it, the one lit
+  # more refused as before.
+  sizedLain = ofFour { lain = bothPast; };
   sizedTight = poseFaults {
     sitting = "tight";
     walkedFrom = null;
