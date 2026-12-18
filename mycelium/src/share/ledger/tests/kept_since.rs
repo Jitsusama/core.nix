@@ -10,6 +10,7 @@ use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
 mod journalled;
+mod journey_left;
 mod looked_heard;
 mod older_whole;
 mod passed_kept;
