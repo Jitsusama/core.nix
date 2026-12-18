@@ -14,7 +14,11 @@ so its person may answer it from their list, but for a gate its
 guard keeps to its session's window, whose row offers no choice.
 And whose a panel is: it comes down once the call that asked is
 stopped, and an approval stands in its session's list until then,
-for its session to take back (`panel-standing.ts`). And what an
+for its session to take back (`panel-standing.ts`). And its
+person's to clear from their list, giving no yes and no no, where
+its asker names what clears it: the panel comes down as a cancel
+does and its asker tells the call it was cleared, which grants
+nothing (`panel-cleared.ts`). And what an
 approval leaves behind it: one entry in its session's file as it
 settles, saying which gate, how long it stood and by which road it
 was answered (`panel-answered.ts`).

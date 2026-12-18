@@ -76,10 +76,9 @@ import { mkdir, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { isAutomatedText } from "../internal/automated.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
+import { type FromAway, givenFrom } from "../internal/session/given.ts";
 import { isMoveTarget } from "../internal/session/move.ts";
 import {
-	type GivenAnswer,
-	givenFrom,
 	isRaising,
 	NO_RAISING,
 } from "../internal/session/wants.ts";
@@ -261,8 +260,8 @@ export interface Steer {
 	readonly want?: string;
 	/** The look an `answer` answers instead, by its id (lib/mesh/looks/looks.ts). */
 	readonly look?: string;
-	/** What an `answer` gives the ask: a choice's value, or words. */
-	readonly given?: GivenAnswer;
+	/** What an `answer` gives the ask: a choice's value, words, or that it was cleared. */
+	readonly given?: FromAway;
 	/**
 	 * Which raising of its want, or showing of its look, an `answer`
 	 * answers, as the ask it read said (`raised`,

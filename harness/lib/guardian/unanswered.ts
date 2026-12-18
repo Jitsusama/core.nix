@@ -47,6 +47,11 @@
  * tool's withdraw said nothing was held. A call with no signal of its
  * own (lib/core/exec/call-signal.ts) has nothing to follow, and its
  * panel stands as before.
+ *
+ * And a panel is its person's to clear from their list, giving no yes
+ * and no no (lib/ui/panel/panel-cleared.ts): it comes down as one
+ * taken back does, and the call is refused in words that say they
+ * cleared it. A clearing never grants.
  */
 
 import { callSignal, onCallEnded } from "../core/exec/index.ts";
@@ -68,7 +73,7 @@ import {
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
 import { keptToWindow } from "./policy.ts";
-import { reportGuard } from "./report.ts";
+import { type GateRoad, reportGuard } from "./report.ts";
 
 /** How long an approval panel stands with nobody seen before it is taken back. */
 export const TAKEN_BACK_AFTER_MS = 10 * 60 * 1000;
@@ -102,7 +107,7 @@ export interface Asking {
  * Why a call's panel isn't answered: it stood unanswered, the session
  * went away while it stood, the session was away already, nobody has
  * been here since another went unanswered, the call that asked was
- * stopped, or its session took it back.
+ * stopped, its session took it back, or its person cleared it.
  */
 type Cause =
 	| "unanswered"
@@ -110,7 +115,8 @@ type Cause =
 	| "gone"
 	| "nobody"
 	| "stopped"
-	| "withdrawn";
+	| "withdrawn"
+	| "cleared";
 
 /** What the panel's record says of each. */
 const VERDICT: Record<Cause, string> = {
@@ -120,6 +126,7 @@ const VERDICT: Record<Cause, string> = {
 	nobody: "taken back, nobody here since the last went unanswered",
 	stopped: "taken back, its call stopped",
 	withdrawn: "taken back by its session",
+	cleared: "cleared by the person, no yes and no no",
 };
 
 /** What the guard's report adds to the title for each, where anything. */
@@ -130,6 +137,7 @@ const REPORTED: Record<Cause, string> = {
 	nobody: ", not shown: nobody here since the last went unanswered",
 	stopped: ", its call stopped",
 	withdrawn: ", taken back by its session",
+	cleared: ", cleared by the person",
 };
 
 /** What the model is told happened, for each. */
@@ -144,6 +152,8 @@ const HAPPENED: Record<Cause, string> = {
 		"asked the person, and the call was stopped while its panel stood, so it was taken back",
 	withdrawn:
 		"asked the person, and this session took it back while its panel stood",
+	cleared:
+		"asked the person, and its panel was cleared by the person: no yes and no no, which grants nothing, so the call is refused",
 };
 
 export type { StandingAsk };
@@ -382,6 +392,7 @@ export function askInTime(asking: Asking): AskInTime {
 					else waitFor(TAKEN_BACK_AFTER_MS);
 				},
 				touched: () => waitFor(TAKEN_BACK_AFTER_MS),
+				cleared: () => takeBack("cleared"),
 			});
 			// An answer that crossed the taking back is not taken: nobody
 			// saw which came first, and a refusal can be asked again.
@@ -428,7 +439,7 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 		if (held !== undefined) return held;
 	}
 	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
-	const road = cause === "stopped" ? "stop" : "closer";
+	const road = ROAD[cause] ?? "closer";
 	const atWindow = keptToWindow(asking.guard ?? "");
 	const kept = atWindow ? { atWindow: true as const } : {};
 	reportGuard({
@@ -444,16 +455,24 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 	return takenBackReason(asking, cause);
 }
 
+/** The road a panel came down by, where its asker's closer was told to. */
+const ROAD: Partial<Record<Cause, GateRoad>> = {
+	stopped: "stop",
+	cleared: "list",
+};
+
 /**
  * When a call refused for each may be made again, where that is not
  * once the person has been seen: the person was never missing where
- * the call was stopped or its session took the panel back.
+ * the call was stopped or its session took the panel back, and one
+ * they cleared is asked again only as another ask.
  */
 const AGAIN: Partial<Record<Cause, string>> = {
 	gone: "When the person is back, make the call again if it is still wanted and they will be asked.",
 	stopped: "If it is still wanted, make the call again and they will be asked.",
 	withdrawn:
 		"If it is still wanted, make the call again and they will be asked.",
+	cleared: "Make the call again only if what it asks changes.",
 };
 
 /** The longest a gate's title is said at in a refusal. */

@@ -1,0 +1,56 @@
+/**
+ * What is said of a clearing from away that its ask did not take.
+ *
+ * The person clears an ask held in an open panel from their list,
+ * giving no yes and no no (lib/internal/session/given.ts). A clearing
+ * is no answer, so where nothing took it the words an untaken answer
+ * gets would mislead: one turned away for want of the node's vouch is
+ * not a pick for a guarded call, and an ask that takes none still
+ * waits for an answer, never for a clearing given again. These say
+ * what happened to a clearing, for the session's window and for the
+ * person's list, and what they can do there. One that came for an ask
+ * that was over by then is said as an answer so come is.
+ *
+ * Kept apart from ../steer.ts, which is near the length a file here
+ * may grow to, beside what is said of words written to an ask no
+ * longer shown (steer-unshown.ts).
+ */
+
+import type { FromAway } from "../../../lib/internal/session/given.ts";
+import { UNREAD, UNVOUCHED } from "../../../lib/internal/session/took.ts";
+
+/** What the window says, and why the person's list says it failed. */
+type Said = readonly [string, string];
+
+/** What the window says of a clearing no node vouched they gave at a window of their own. */
+export const CLEARING_UNVOUCHED =
+	"A clearing from outside this window came for something this session asks, and this machine's node did not vouch that the person gave it at a window of their own, so nothing was cleared and it still waits.";
+
+/** Why such a clearing's talk says it failed: the ask still stands. */
+export const ANSWER_CLEARING_UNVOUCHED =
+	"this machine's node did not vouch that it was given at a window of the person's own, which a clearing is taken on from outside its session, so nothing was cleared: it still waits, for an answer or a clearing at such a window or, where pi draws its session, a key in its session's window";
+
+/** What the window says of a clearing for an ask that takes none from outside. */
+export const CLEARING_UNREAD =
+	"A clearing from outside this window came for something this session asks that takes none from there, so nothing was cleared and it still waits.";
+
+/** Why such a clearing's talk says it failed: the ask still stands. */
+export const ANSWER_CLEARING_UNREAD =
+	"what it clears takes no clearing from outside its session, so nothing was cleared: it still waits, for an answer or, where pi draws its session, a key in its session's window";
+
+/**
+ * What is said of what came from away and was not taken, by what its
+ * ask said became of it: `untaken` for an answer, and for a clearing
+ * the same but where it lacked a vouch or its ask takes none.
+ */
+export function untakenAs(
+	given: FromAway | undefined,
+	untaken: Partial<Record<string, Said>>,
+): Partial<Record<string, Said>> {
+	if (given === undefined || !("cleared" in given)) return untaken;
+	return {
+		...untaken,
+		[UNVOUCHED]: [CLEARING_UNVOUCHED, ANSWER_CLEARING_UNVOUCHED],
+		[UNREAD]: [CLEARING_UNREAD, ANSWER_CLEARING_UNREAD],
+	};
+}

@@ -24,6 +24,7 @@ import {
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
+import { answerIn } from "../../lib/internal/session/given.ts";
 import { givenBy } from "../../lib/internal/session/given-by.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import {
@@ -67,6 +68,7 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
+import { untakenAs } from "./peer/steer-cleared.ts";
 import {
 	type AskingsRead,
 	earlierFrame,
@@ -488,9 +490,10 @@ export function answerSteered(
 	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
+	const untaken = typeof took === "string" && !taken ? took : undefined;
+	const said = untaken && untakenAs(given, UNTAKEN)[untaken];
 	const anew =
-		asks && took === false && given !== undefined && "value" in given;
+		asks && took === false && given !== undefined && !("other" in given);
 	if (said) tell(...said);
 	else if (anew && !taken) tell(APPROVAL_ASKED_ANEW, ANSWER_ASKED_ANEW);
 	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
@@ -613,7 +616,9 @@ export function answerLookSteered(
 	say: (text: string) => void,
 	tell: (text: string, onHisList?: string) => void,
 ): boolean {
-	const { look: id, given, raised } = steer;
+	const { look: id, raised } = steer;
+	// A clearing answers no look: read as nothing given, it is taken by none.
+	const given = answerIn(steer.given);
 	const look = looksIn(looks).find((one) => one.id === id);
 	const ours =
 		look !== undefined &&

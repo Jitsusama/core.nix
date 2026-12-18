@@ -25,6 +25,7 @@ import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
 import { answering, neverAsked } from "./panel/panel-answered.ts";
+import { clearing } from "./panel/panel-cleared.ts";
 import {
 	gateRow,
 	type PromptRow,
@@ -175,7 +176,8 @@ async function singleAsked(
  * picked here: the prompt comes down and its record says where, and
  * `elsewhere` is told, for the entry that says the road. One `row`
  * reads as none of its own, or as given where it takes none, leaves
- * the prompt standing.
+ * the prompt standing. A clearing comes down by its asker's closer,
+ * where that names one (`panel/panel-cleared.ts`).
  */
 async function askedElsewhereToo(
 	ctx: ExtensionContext,
@@ -210,6 +212,7 @@ async function askedElsewhereToo(
 				away.abort();
 				return TAKEN;
 			},
+			...clearing(config.closer, () => given !== undefined),
 		},
 		asked,
 	);

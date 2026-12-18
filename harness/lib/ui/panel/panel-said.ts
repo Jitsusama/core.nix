@@ -67,6 +67,7 @@ import { optionValue } from "../option-list.ts";
 import { ENTER_ACTION } from "../prompt/prompt-single.ts";
 import { HSCROLL_CONTENT_WIDTH, SCROLLBAR_GUTTER } from "../scroll-region.ts";
 import type { PromptResult, SinglePromptConfig } from "../types.ts";
+import { clearing } from "./panel-cleared.ts";
 import { trackPanel } from "./panel-registry.ts";
 import { onPanelScreen, screenRows } from "./panel-screen.ts";
 
@@ -278,6 +279,7 @@ function said(
 					settle(result);
 					return TAKEN;
 				},
+				...clearing(config.closer),
 			},
 			asked,
 		);
