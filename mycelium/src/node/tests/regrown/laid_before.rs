@@ -77,3 +77,39 @@ async fn a_session_lost_to_a_laid_harness_is_begun_again_on_the_one_laid_before(
         "pi's bare resume, on the harness laid before: {given:?}"
     );
 }
+
+// Only where sessions run as another account than the node's is the
+// folder of holds the node's alone. Anywhere else a fenced command
+// may write there, so a lay kept in it could be an agent's word: one
+// that names a session as lost and a folder of its own would have
+// that session begun on a harness the agent chose.
+#[tokio::test]
+async fn a_node_whose_sessions_run_as_its_own_account_reads_no_lay_beside_its_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = dir.path().join("store").join("before");
+
+    let given = given_at_its_regrow(dir.path(), &before, false).await;
+
+    assert_eq!(
+        given[given.len().saturating_sub(3)..],
+        ["pi", "--session", "s-gone"],
+        "pi's bare resume, and no harness named: {given:?}"
+    );
+}
+
+// The link names entries of the node's store and no others, so what
+// the node kept of it names none either: a path anywhere else is one
+// it never wrote, and no session is begun on it.
+#[tokio::test]
+async fn a_harness_kept_as_laid_before_outside_the_nodes_store_is_named_to_no_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let before = dir.path().join("elsewhere").join("before");
+
+    let given = given_at_its_regrow(dir.path(), &before, true).await;
+
+    assert_eq!(
+        given[given.len().saturating_sub(3)..],
+        ["pi", "--session", "s-gone"],
+        "pi's bare resume, and no harness named: {given:?}"
+    );
+}
