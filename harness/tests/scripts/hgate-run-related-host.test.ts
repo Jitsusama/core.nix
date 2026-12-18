@@ -3,7 +3,7 @@
  * tests of a path both moved that ran no case: a host's test runs none
  * in the related step, which has no runtime, so a head beside a change
  * main made to a file a host's test reaches was turned back with every
- * test green (17 December: 31 files over lib/mesh/sense.ts). Main's
+ * test green (18 December: 31 files over lib/mesh/sense.ts). Main's
  * related-host.sh runs those files where the room holds a runtime and
  * mycelium's client, and the run counts what they did there. Run as
  * hgate-run-by-tests.test.ts runs the script, with the same stand-in
@@ -11,13 +11,7 @@
  */
 
 import { execFile } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
@@ -39,8 +33,7 @@ const PATH = "lib/mesh/sense.ts";
 const HOSTS = "tests/host/quit.test.ts";
 const STAND_IN = join(import.meta.dirname, "hgate-run-related.sh");
 /** A script of the gate as the repository keeps it, which a main hands a run. */
-const keptScript = (name: string): string =>
-	readFileSync(join(scriptsAtTop(), name), "utf8");
+const keptScript = (name: string): string => read(join(scriptsAtTop(), name));
 
 /** Where the stand-in says what its `vitest run` was handed. */
 const handed = (on: Kept): string => join(on.bin, "related-host-words");
@@ -88,6 +81,20 @@ const tested = (on: Kept, head: string, given: NodeJS.ProcessEnv = {}) =>
 		...given,
 	});
 
+/**
+ * How that run ended on a room that holds a runtime and the client,
+ * its main keeping `more`: the machine, the head, the two and the end.
+ */
+async function roomed(
+	more: Record<string, string> = {},
+	given: NodeJS.ProcessEnv = {},
+) {
+	const { on, head } = await parted(more);
+	const built = runtime(on);
+	const attach = client(on);
+	return { on, head, built, attach, ...(await tested(on, head, given)) };
+}
+
 const UNRUN = `\nrelated-unrun ${HOSTS}\nrelated: 1 test file(s) that reach a path both moved ran no case over what git made of the two, each on a line above opening 'related-unrun ', as a host's runs none with no runtime to run on, so they judged nothing of it and no line is left: `;
 
 describe(
@@ -95,15 +102,10 @@ describe(
 	SLOW,
 	() => {
 		it("runs them on the room's runtime with its client, as the gate runs the hosts' tests, and counts the ones that passed there", async () => {
-			const { on, head } = await parted({
-				"host-relates": `passed ${HOSTS}\n`,
-			});
-			const built = runtime(on);
-			const attach = client(on);
-
-			const { code, result } = await tested(on, head, {
-				PI_HOST_WORKERS: "3",
-			});
+			const { on, head, built, attach, code, result } = await roomed(
+				{ "host-relates": `passed ${HOSTS}\n` },
+				{ PI_HOST_WORKERS: "3" },
+			);
 
 			expect(code).toBe(0);
 			expect(read(handed(on))).toBe(
@@ -126,27 +128,17 @@ describe(
 		});
 
 		it("asks for a file for each two cores where nothing says how many run at once", async () => {
-			const { on, head } = await parted({
-				"host-relates": `passed ${HOSTS}\n`,
-			});
-			runtime(on);
-			client(on);
+			const ran = await roomed({ "host-relates": `passed ${HOSTS}\n` });
 
-			const { code } = await tested(on, head);
-
-			expect(code).toBe(0);
-			expect(read(handed(on))).toMatch(/ twice 1 workers [1-9][0-9]*\n$/);
+			expect(ran.code).toBe(0);
+			expect(read(handed(ran.on))).toMatch(/ twice 1 workers [1-9][0-9]*\n$/);
 		});
 
 		it("ends as they did where one fails there, naming it and the log that says how", async () => {
-			const { on, head } = await parted({
+			const { on, head, code, result } = await roomed({
 				"host-relates": `failed ${HOSTS}\n`,
 				"host-ends": "1\n",
 			});
-			runtime(on);
-			client(on);
-
-			const { code, result } = await tested(on, head);
 
 			expect(code).toBe(1);
 			expect(result).toMatch(/\npart related-host rc=1 began \S+ ended \S+\n/);
@@ -156,40 +148,26 @@ describe(
 			expect(line(on, head)).toBe("");
 		});
 
-		it("ends 90 where one runs no case there either, naming it", async () => {
-			const { on, head } = await parted({
-				"host-relates": `skipped ${HOSTS}\n`,
-			});
-			runtime(on);
-			client(on);
+		it.each([
+			[
+				"one runs no case there either",
+				{ "host-relates": `skipped ${HOSTS}\n` },
+			],
+			["the report there names no such file", {}],
+		])("ends 90 where %s, naming the file unrun", async (_where, more) => {
+			const ran = await roomed(more);
 
-			const { code, result } = await tested(on, head);
-
-			expect(code).toBe(90);
-			expect(result).toContain(UNRUN);
-			expect(line(on, head)).toBe("");
-		});
-
-		it("ends 90 where the report there names no such file", async () => {
-			const { on, head } = await parted();
-			runtime(on);
-			client(on);
-
-			const { code, result } = await tested(on, head);
-
-			expect(code).toBe(90);
-			expect(result).toContain(UNRUN);
-			expect(line(on, head)).toBe("");
+			expect(ran.code).toBe(90);
+			expect(ran.result).toContain(UNRUN);
+			expect(line(ran.on, ran.head)).toBe("");
 		});
 
 		it("ends 90 where they end well there and leave no report of which ran", async () => {
-			const { on, head } = await parted({ "host-relates": "unsaid\n" });
-			runtime(on);
-			client(on);
+			const { on, head, code, result } = await roomed({
+				"host-relates": "unsaid\n",
+			});
 
-			const { code, result } = await tested(on, head);
-
-			expect(code).toBe(90);
+			expect(code, "the first report is no word for both").toBe(90);
 			expect(result).toContain(
 				"related: vitest ended 0 and left no report of which tests ran (out/related.json), so what ran isn't known and no line is left: out/related.log says what it said, and the run is laid again as it is\n",
 			);
@@ -217,18 +195,14 @@ describe(
 		});
 
 		it("runs none and says nothing where every test the related tests found ran a case", async () => {
-			const { on, head } = await parted({
+			const { on, head, code, result } = await roomed({
 				relates: "passed tests/a.test.ts\n",
 				"host-relates": `passed ${HOSTS}\n`,
 			});
-			runtime(on);
-			client(on);
 
-			const { code, result } = await tested(on, head);
-
-			expect(code).toBe(0);
-			expect(read(handed(on)), "no test was run again").toBe("");
 			expect(result).not.toContain("related-host");
+			expect(code).toBe(0);
+			expect(read(handed(on))).toBe("");
 			expect(read(join(on.run, "out", "related.log"))).toBe(
 				"the stand-in's tests ran\n",
 			);
@@ -236,30 +210,25 @@ describe(
 		});
 
 		it("runs none where main's gate holds no related-host.sh, as before it had one", async () => {
-			const { on, head } = await parted({
+			const ran = await roomed({
 				"scripts/related-host.sh": "",
 				"host-relates": `passed ${HOSTS}\n`,
 			});
-			runtime(on);
-			client(on);
 
-			const { code, result } = await tested(on, head);
-
-			expect(code).toBe(90);
-			expect(read(handed(on)), "no test was run again").toBe("");
-			expect(result).not.toContain("part related-host ");
-			expect(result).toContain(UNRUN);
+			expect(ran.result).not.toContain("part related-host ");
+			expect(ran.result).toContain(UNRUN);
+			expect(read(handed(ran.on)), "none was handed a test").toBe("");
+			expect(ran.code).toBe(90);
 		});
 	},
 );
 
 /** Where this machine keeps `tool`, by the PATH the tests run with. */
 function toolAt(tool: string): string {
-	for (const folder of (process.env.PATH ?? "").split(":")) {
-		const at = join(folder, tool);
-		if (folder !== "" && existsSync(at)) return at;
-	}
-	throw new Error(`no ${tool} on the PATH`);
+	const folders = (process.env.PATH ?? "").split(":").filter(Boolean);
+	const at = folders.map((folder) => join(folder, tool)).find(existsSync);
+	if (at === undefined) throw new Error(`no ${tool} on the PATH`);
+	return at;
 }
 
 describe("related-host.sh on a room whose PATH holds no mycelium", SLOW, () => {
