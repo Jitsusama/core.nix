@@ -128,6 +128,46 @@ fn what_its_maker_shut_rests_as_it_moves_naming_what_a_cell_is_refused() {
     );
 }
 
+// The file is the node's account's to write, and so is anything else
+// that runs as it: what isn't the object a node keeps there, or names
+// what no node could have kept, shuts nothing.
+#[test]
+fn a_file_that_is_not_what_a_node_keeps_there_shuts_nothing() {
+    let shut = |held: Value| json!({"shut": {(TWELVE): held}}).to_string();
+    let said = [
+        String::new(),
+        "not json".to_owned(),
+        "[]".to_owned(),
+        json!({"shut": [TWELVE]}).to_string(),
+        shut(json!("osprey")),
+        shut(json!({"maker": "", "fence": "strict", "refused": "strict"})),
+        shut(json!({"maker": "osprey", "fence": "walled", "refused": "strict"})),
+        shut(json!({"maker": "osprey", "fence": "strict"})),
+        json!({"shut": {"no unit": {"maker": "osprey", "fence": "none", "refused": "none"}}})
+            .to_string(),
+    ];
+    for said in said {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let receptors = dir.path().join("receptors");
+        let file = rests(&receptors);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("made");
+        fs::write(&file, &said).expect("written");
+
+        let again = Sensing::at(None).resting_in(Some(&receptors));
+
+        assert_eq!(
+            gathered(&again, strict(), 1_000),
+            [true],
+            "the cell senses its unit over a file that says {said:?}"
+        );
+        assert_eq!(
+            again.let_go_of_maker("osprey"),
+            0,
+            "nothing is kept: {said:?}"
+        );
+    }
+}
+
 #[test]
 fn no_more_units_than_the_most_a_node_keeps_are_taken_up_as_it_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
