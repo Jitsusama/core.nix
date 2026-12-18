@@ -75,7 +75,7 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 0 }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], unjudged: 0 }]);
 	});
 
 	it("ends 1 with a sentence for each tree it would refuse", async () => {
@@ -94,7 +94,7 @@ describe("pi-carry lands", () => {
 				refusals: [
 					"osprey: ~/src/app holds something that is no git tree of its own: carry to another machine.",
 				],
-				untold: 0,
+				unjudged: 0,
 			},
 		]);
 	});
@@ -112,7 +112,7 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 1 }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], unjudged: 1 }]);
 	});
 
 	it("ends 0 where it is asked of no tree", async () => {
@@ -121,7 +121,7 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 0 }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], unjudged: 0 }]);
 	});
 
 	it("ends 64, saying its standard input couldn't be read and why, where it couldn't", async () => {
@@ -131,7 +131,7 @@ describe("pi-carry lands", () => {
 		expect(said).toEqual([
 			{
 				kind: "failed",
-				why: "Its standard input couldn't be read (EAGAIN), so no tree was looked at: hand the ask again on a pipe that is open to read.",
+				why: "pi-carry's standard input couldn't be read (EAGAIN), so no tree was looked at: hand the ask again on a pipe that is open to read.",
 			},
 		]);
 	});

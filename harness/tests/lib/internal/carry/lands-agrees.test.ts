@@ -80,7 +80,7 @@ type Here = ReturnType<typeof landing>;
  * said a line of it, so neither agrees by saying nothing.
  */
 async function askedThenArrived(here: Here, from: Carried) {
-	const { refusals, untold } = await landsRefusals(
+	const { refusals, unjudged } = await landsRefusals(
 		{
 			exec,
 			home: here.home,
@@ -111,7 +111,7 @@ async function askedThenArrived(here: Here, from: Carried) {
 		inUse: () => undefined,
 	});
 	const line = said.find((one) => one.kind === "tree");
-	expect(untold, "the ask told of the tree").toBe(0);
+	expect(unjudged, "the ask judged the tree").toBe(0);
 	expect(line, "the arrival said a line of the tree").toBeDefined();
 	return { asked: refusals.length > 0, arrived: line?.did === "refused" };
 }

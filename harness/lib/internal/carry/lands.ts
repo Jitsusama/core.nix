@@ -216,7 +216,7 @@ export interface Lands {
 	/** Each refusal its arrival would make, in the order asked. */
 	readonly refusals: readonly string[];
 	/** How many of the trees asked of it could tell nothing of. */
-	readonly untold: number;
+	readonly unjudged: number;
 }
 
 /** Why a tree would be refused, and how each is said: what stands in the way, then a way past it. */
@@ -382,25 +382,25 @@ export async function landsRefusals(
 ): Promise<Lands> {
 	const reading = readingOf(landing);
 	const refusals: string[] = [];
-	let untold = 0;
+	let unjudged = 0;
 	// A git that can't be started answers nothing of any tree.
 	const runs = (await landing.exec("git", ["--version"])).code === 0;
 	for (const tree of asked.trees) {
 		const cause = runs
 			? await causeOf(landing, reading, asked.fence, tree)
-			: UNTOLD;
+			: UNJUDGED;
 		// Asked of every tree, so one tree's silence isn't the next one's.
 		const answered = reading.answered();
-		if (cause === UNTOLD || !answered) untold += 1;
+		if (cause === UNJUDGED || !answered) unjudged += 1;
 		else if (cause !== undefined) {
 			refusals.push(refusalOf(landing.machine, tree.path, cause));
 		}
 	}
-	return { refusals, untold };
+	return { refusals, unjudged };
 }
 
 /** A tree nothing could be told of, which is no yes. */
-const UNTOLD = Symbol("untold");
+const UNJUDGED = Symbol("unjudged");
 
 /** Whether the work tool's records here name the session asked for on the tree at `path`; not where they can't be read. */
 function namesSession(
@@ -434,13 +434,13 @@ function isFolder(path: string): boolean {
 	}
 }
 
-/** Why `landing`'s arrival would refuse `asked`, by what stands there now; nothing where it wouldn't, and {@link UNTOLD} where that can't be told. */
+/** Why `landing`'s arrival would refuse `asked`, by what stands there now; nothing where it wouldn't, and {@link UNJUDGED} where that can't be told. */
 async function causeOf(
 	landing: Landing,
 	reading: Reading,
 	named: FenceKind | undefined,
 	asked: AskedTree,
-): Promise<Cause | typeof UNTOLD | undefined> {
+): Promise<Cause | typeof UNJUDGED | undefined> {
 	const { home, trees, room } = landing;
 	const { guarded, searching, memory } = reading;
 	const { uncommitted, ...said } = asked;
@@ -452,7 +452,7 @@ async function causeOf(
 	// Before the disk is read: what stands at a place no record names
 	// the session on is another realm's to know.
 	if (landing.manyRealms === true && !namesSession(landing, memory, path)) {
-		return UNTOLD;
+		return UNJUDGED;
 	}
 	const placed = placedFor(path, home, trees, room?.trees, landing.handover);
 	if ("refused" in placed) return "place";
@@ -529,7 +529,7 @@ async function causeOf(
 	const git = gitIn(guarded, path);
 	const another = await notTreeOf(git, path, tree.origin);
 	// Only a fence says a tree is unread, and the ask runs in none.
-	if (another?.is === "unread") return UNTOLD;
+	if (another?.is === "unread") return UNJUDGED;
 	if (another !== undefined) return another.is;
 	if (await asCarried(git)) return undefined;
 	if (await changedThere(git)) return "changes";

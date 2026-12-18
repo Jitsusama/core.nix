@@ -53,7 +53,7 @@ export interface LandsLine {
 	readonly kind: "lands";
 	readonly refusals: readonly string[];
 	/** How many of the trees asked of it could tell nothing of. */
-	readonly untold: number;
+	readonly unjudged: number;
 }
 
 /** How long an ask reads this machine before it says nothing of the trees left: under the ten seconds its asker gives it. */
@@ -126,7 +126,7 @@ export function handedOn(fd = 0): string | Unhanded {
  */
 export async function landsHere(asked: LandsHere): Promise<number> {
 	if (typeof asked.handed !== "string") {
-		const why = `Its standard input couldn't be read (${asked.handed.fault}), so no tree was looked at: hand the ask again on a pipe that is open to read.`;
+		const why = `pi-carry's standard input couldn't be read (${asked.handed.fault}), so no tree was looked at: hand the ask again on a pipe that is open to read.`;
 		asked.say({ kind: "failed", why });
 		return ASKED_WRONGLY;
 	}
@@ -136,7 +136,7 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 		return ASKED_WRONGLY;
 	}
 	const { exec, home, session } = asked;
-	const { refusals, untold } = await landsRefusals(
+	const { refusals, unjudged } = await landsRefusals(
 		{
 			exec,
 			home,
@@ -159,6 +159,6 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 		},
 		named,
 	);
-	asked.say({ kind: "lands", refusals, untold });
+	asked.say({ kind: "lands", refusals, unjudged });
 	return refusals.length === 0 ? 0 : 1;
 }

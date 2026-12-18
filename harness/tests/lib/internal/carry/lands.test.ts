@@ -100,8 +100,8 @@ async function asks(here: Landing, tree: AskedTree): Promise<string[]> {
 	return [...(await looks(here, tree)).refusals];
 }
 
-/** A look that refused nothing and told nothing of `untold` trees. */
-const silent = (untold: number): Lands => ({ refusals: [], untold });
+/** A look that refused nothing and could tell nothing of `unjudged` trees. */
+const silent = (unjudged: number): Lands => ({ refusals: [], unjudged });
 
 /** A program that leaves `mark` where it ran, and passes on what it read. */
 function planted(): { mark: string; program: string } {
@@ -252,7 +252,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			refusals: [
 				"osprey: ~/src/app holds something that is no git tree of its own: carry to another machine.",
 			],
-			untold: 0,
+			unjudged: 0,
 		});
 		expect(asked).toEqual([]);
 	});
@@ -315,7 +315,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			refusals: [
 				"osprey: ~/elsewhere/app is no place a machine puts a carried tree: move the work to a tree the work tool cut, then carry.",
 			],
-			untold: 1,
+			unjudged: 1,
 		});
 	});
 
@@ -576,7 +576,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 				refusals: [
 					"osprey: ~/trees/topic names what git would read as an option or a program: rename its branch, or point its origin at an address git reaches itself.",
 				],
-				untold: 2,
+				unjudged: 2,
 			});
 		});
 	});

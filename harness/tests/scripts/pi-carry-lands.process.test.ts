@@ -80,7 +80,7 @@ describe("pi-carry lands, run as a program", () => {
 							/^\S+: ~\/src\/app holds something that is no git tree of its own: carry to another machine\.$/,
 						),
 					],
-					untold: 0,
+					unjudged: 0,
 				},
 			],
 		});
@@ -96,7 +96,7 @@ describe("pi-carry lands, run as a program", () => {
 
 		expect(ended).toEqual({
 			code: 0,
-			lines: [{ kind: "lands", refusals: [], untold: 0 }],
+			lines: [{ kind: "lands", refusals: [], unjudged: 0 }],
 		});
 	});
 
