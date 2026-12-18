@@ -40,6 +40,8 @@ pub mod resumed;
 pub mod sending;
 pub mod sends;
 mod serving;
+pub mod told;
+pub mod unlaid;
 pub mod unsent;
 
 #[cfg(test)]

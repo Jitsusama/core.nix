@@ -1,9 +1,11 @@
 //! That each refusal of a bulk stream's two ends is one line a
 //! person reads whole: under 240 characters whatever names and
 //! figures fill it, the landing end's opening with the machine that
-//! refuses.
+//! refuses, as a node's does that asks no lay; and that the end of
+//! a lay a node asked is said by what its code means.
 
 use super::super::refusals::{self, MOST, short};
+use super::super::unlaid::{self, End};
 use super::super::unsent;
 
 #[test]
@@ -172,4 +174,93 @@ fn a_name_past_its_bound_is_said_by_its_two_ends() {
         "its start and its end, so a part's number is still read"
     );
     assert_eq!(short("skiff", 4).chars().count(), 4);
+}
+
+#[test]
+fn every_word_a_node_asks_no_lay_in_stays_under_the_bound_and_opens_with_its_machine() {
+    let here = format!("tern-{}", "n".repeat(250));
+    let from = format!("kestrel-{}", "l".repeat(250));
+    let session = "0193-ab".repeat(40);
+    let said = [
+        unlaid::no_landing_said(&here),
+        unlaid::shares_none(&here),
+        unlaid::not_whole(&here, &from, &session),
+    ];
+
+    let opens = short(&here, 36);
+    for words in said {
+        let many = words.chars().count();
+        assert!(many < MOST, "{many} characters: {words}");
+        assert!(
+            words.starts_with(&opens),
+            "it opens with its machine: {words}"
+        );
+        assert!(!words.contains('\n'), "one line: {words}");
+    }
+}
+
+// The codes are the harness's own, so each is said by what its lay
+// did, and every end that leaves the scratch for the session's own
+// turn says so. A lay that ended 0 beside parts still lying says
+// their count alone: its harness may have kept them on purpose.
+#[test]
+fn a_lays_end_is_said_by_what_its_code_means_and_who_lays_what_it_left() {
+    let own = "so the session's own turn lays";
+    let ends = [
+        (End::Code(0), "ended 0: laid, or laid already".to_owned()),
+        (
+            End::Code(75),
+            format!("ended 75: not every part had landed as it read them, {own} it"),
+        ),
+        (
+            End::Code(1),
+            format!(
+                "ended 1: not laid whole, or laid with its record unwritten, {own} what is left"
+            ),
+        ),
+        (End::Code(64), format!("ended 64: asked wrongly, {own} it")),
+        (
+            End::Code(137),
+            format!("ended 137, which this node reads nothing by, {own} it"),
+        ),
+        (
+            End::Left(3),
+            "ended 0 with 3 of its parts still lying where they landed".to_owned(),
+        ),
+        (
+            End::ByLife(720),
+            format!("was ended by its life of 720 s, {own} what is left"),
+        ),
+        (
+            End::Runs(720),
+            "still runs past its life of 720 s, so this node says no more of it and the \
+             session's own turn lays what is left"
+                .to_owned(),
+        ),
+        (
+            End::NotKept,
+            format!("ended, and nothing kept how, {own} what is left"),
+        ),
+    ];
+    for (end, said) in ends {
+        assert_eq!(
+            unlaid::ended("0193-ab", "tern:abcdefghijklmnop", end, None),
+            format!("the lay of 0193-ab's scratch, tern:abcdefghijklmnop, {said}"),
+            "a lay that stands as {end:?} is said otherwise"
+        );
+    }
+
+    let long = format!("pi-carry: lays 0193-ab: \"{}\"", "é".repeat(300));
+    let last = unlaid::ended(
+        "0193-ab",
+        "tern:abcdefghijklmnop",
+        End::Code(1),
+        Some(&long),
+    );
+    let said = last.rsplit("; it said last: ").next().unwrap_or_default();
+    assert_eq!(
+        said,
+        format!("\"pi-carry: lays 0193-ab: \\\"{}\"", "é".repeat(107)),
+        "a lay's last line isn't said after its end, quoted and cut at 240 bytes"
+    );
 }
