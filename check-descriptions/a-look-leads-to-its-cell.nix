@@ -1,8 +1,8 @@
 ''
   a look's Talk and Go To reach the session that left it, the agents daemon's answer for its
-  cell, or a session on its quest, and another quest's only as the one that left a look on no
-  quest, an old look naming no cell is led by the one its session goes by, a Go whose session
-  works on another quest now says it moved on and one pressed before any session was heard
+  cell, or a session on its hypha, and another hypha's only as the one that left a look on no
+  hypha, an old look naming no cell is led by the one its session goes by, a Go whose session
+  works on another hypha now says it moved on and one pressed before any session was heard
   says it isn't heard yet, a served look settles only once it opened, and a
   look a session raised as its want is read back as a look leading to that session, keeping
   the count of its raising where its session says one, by which a look raised again alike
@@ -23,7 +23,7 @@
   as stale by its file's look as told and its want's as listed, and
   a read sent back with nothing heard of it too soon to try again until a second answer goes,
   though never one dated after now, as a clock set back leaves it; and a look names its whole
-  file only where its copy is in shape, a quest's id, long or its six letters alone, that
+  file only where its copy is in shape, a hypha's id, long or its six letters alone, that
   is its session's own, a sum in
   small hex and a path stepping down within the folder with no part empty, up, in place or
   of a character unseen, a picture with no words being a look of that file alone and any
@@ -36,13 +36,13 @@
   seat started again says it, is read as a look's file is, with its choices, its showing's
   count and what happened, opened by him or not, a field it says that isn't read dropping
   nothing, his choice steered by the look's own id and the value its session gave the
-  choice to the session that says it and no other, whatever quest or pi id its presence
+  choice to the session that says it and no other, whatever hypha or pi id its presence
   claims, a page or a pull request on the web at an address naming no account opened here,
-  a picture or plain words by name, naming a copy in shape under its session's own quest,
+  a picture or plain words by name, naming a copy in shape under its session's own hypha,
   staying a file whose copy opens, as no file of the looks folder saying the same does,
   and anything else, a file of another kind among them, leading to its session, one out of
   a look's shape, its id no plain word, or of a session with no address read as none, turned and hidden letters left out
-  of its words, sixteen of a presence at most, one two sessions of a quest both say being
+  of its words, sixteen of a presence at most, one two sessions of a hypha both say being
   one row whichever is listed first and one that differs, by the sum or the path of the
   copy it names too, a row of its own, one the looks
   folder holds being the folder's alone and one its session raised as its want that want's

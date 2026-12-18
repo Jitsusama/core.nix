@@ -2,7 +2,7 @@
 
 A Rust daemon that keeps the account told what its AI use costs. It reads
 pi's session logs as they grow, its agents' as well (a swarm's, a review
-council's), the harness's subagent runs and its quests, and the feeds a
+council's), the harness's subagent runs and its hyphae, and the feeds a
 machine names for a provider's bill; keeps every dollar by
 hour in `history.db`; and writes `status.json` and `collection.json` for the
 shell, the overview's row, the margin and the collection on Super+U, and
@@ -13,7 +13,7 @@ cap's row in `collection.json` names its window there, so both open one
 drawer, and a period's row carries its own drawer's facts, `drawn`. Its
 socket tells the shell the same collection and budgets as records, the
 shell's daemon interface (`src/interface.rs`): a session's figures, a
-quest's, a row, a report and its words, a budget and the budget a session
+hypha's, a row, a report and its words, a budget and the budget a session
 drew on each one record, and after each pass only those that changed, so
 the shell remakes only what a pass moved and watches each kind only while
 it draws it. The launcher's rows are told ready too (`src/ready.rs`), in
@@ -45,10 +45,10 @@ feed speaks.
   prices where nothing has ever billed. Every source degrades on its own, so
   being cut off, signed out or offline leaves pi's logs, which always read.
   `src/series.rs` holds the order.
-- **Tracing.** Every piece of spend carries its session, quest, repo, model,
+- **Tracing.** Every piece of spend carries its session, hypha, repo, model,
   tool, agent kind and budget, so every cut is a sum of the same pieces and
-  every report agrees with every other. A quest's spend rolls up to its root,
-  and for the launcher's Agents to every quest above it, today's each a
+  every report agrees with every other. A hypha's spend rolls up to its root,
+  and for the launcher's Agents to every hypha above it, today's each a
   family in `collection.json` (its whole, its own and its subquests'), so
   an orchestrator says its orchestration's without the shell adding. Each
   session that spent this month, or in the last seven days where those
@@ -106,40 +106,40 @@ feed speaks.
   reader takes the status's since 16 December. The key is left out
   until a read has been whole, by a watch on hold and by an older
   watch.
-  `questsOver` holds the same four spans for each quest that spent
+  `questsOver` holds the same four spans for each hypha that spent
   this month, or in the last seven days, by its whole id: the sum of
-  what each session spent while on that quest, with the runs it
+  what each session spent while on that hypha, with the runs it
   started then, whatever the sessions' ids and across every machine
   `machinesRead` names. On 16 December nothing reads it yet: it is
-  there so a reader can take a cell's spend by its quest, since a
+  there so a reader can take a cell's spend by its hypha, since a
   cell outlives its sessions and by its newest session's id reads
-  that session's alone. It is the quest's own spend and none of a
-  quest under it. The id is a log's word, held against no quest's
-  record. A turn is on the quest its log last named, and until it
-  names one on the quest whose workspace it began in, or on none. A
-  run's agent whose own log names a quest is on that one. One whose
+  that session's alone. It is the hypha's own spend and none of a
+  hypha under it. The id is a log's word, held against no hypha's
+  record. A turn is on the hypha its log last named, and until it
+  names one on the hypha whose workspace it began in, or on none. A
+  run's agent whose own log names a hypha is on that one. One whose
   log names none, what of the run's cost no log covers, and a
-  session's bill in an hour it has no turn in are on the quest their
+  session's bill in an hour it has no turn in are on the hypha their
   session spent most on in the last hour it spent in, at or before
   theirs: spend is kept by the clock hour, so a session that changed
-  quests inside the hour it started a run in can have the run on the
-  one it had left. Only named quests are weighed there, each by the
+  hyphae inside the hour it started a run in can have the run on the
+  one it had left. Only named hyphae are weighed there, each by the
   whole it spent that hour, so the hour answers none only where the
   session named none in it, and then none stands though an earlier
   hour named one. A run with no recorded starter is on none. A run's
-  agent billed in an hour it has no turn in is on the quest its own
+  agent billed in an hour it has no turn in is on the hypha its own
   log named in its last hour spent, else its run's. Spend on no
-  quest, or an empty id, is no quest's, so the quests' sum can be
+  hypha, or an empty id, is no hypha's, so the hyphae's sum can be
   under the sessions', or over, by a run no
-  session is recorded as starting whose agent's log names a quest.
-  `questsOverNames` says `month`: each quest that spent a cent this
+  session is recorded as starting whose agent's log names a hypha.
+  `questsOverNames` says `month`: each hypha that spent a cent this
   month in a log this watch reads is named. It vouches for less than
-  `sessionsOverNames` does, since a quest is many sessions. A quest
+  `sessionsOverNames` does, since a hypha is many sessions. A hypha
   left out is not thereby one that spent nothing, and a named one's
   figure is whole only where each session that served it this month
   is one whose log this watch reads, which the file doesn't say: a
   reader holds a cell's sessions to the session's rule before it
-  says a quest's figure as the cell's whole. A watch on hold holds
+  says a hypha's figure as the cell's whole. A watch on hold holds
   `questsOver` empty and leaves the names' key out.
   Spend is
   kept by the clock hour, so the last hour is this
@@ -171,12 +171,12 @@ feed speaks.
   whose each `*` is one name, so a large tree beside them is never walked,
   and the kind of work each pattern's are. A run's agents (a council's
   reviewers, a judge) are that run's work, under the session that started
-  it and in its quest, at the hours their logs have turns in, and the
+  it and in its hypha, at the hours their logs have turns in, and the
   run's own total counts only what no log of it covers, as a fleet's,
   which keeps none. Any other agent is its kind's, named by its session's
-  name, and serves the quest whose workspace it works in until a quest
+  name, and serves the hypha whose workspace it works in until a hypha
   entry says otherwise. A folder at a pattern's first `*` (a council's run,
-  a quest's workspace) that has gone a day unwritten, its logs read to
+  a hypha's workspace) that has gone a day unwritten, its logs read to
   their end, is walked no more, though its logs are still read each pass.
   It's walked again when a folder the walk read in it changes (a reviewer
   asked again makes one), when the watch hears a write under it, and at
@@ -195,7 +195,7 @@ feed speaks.
   pi spend no log explains as elsewhere, and another tool's bill as its
   tool's, since a bill names no machine. It shows only for a period in
   which another machine spent money, not just took turns on a plan. Only
-  another machine's logs are read: its subagent runs and quest
+  another machine's logs are read: its subagent runs and hypha
   workspaces stay there, so its runs' spend beyond their logs is
   elsewhere. A copy's turns from before its header are its parent's when
   the parent's log is beside it or any of the parent's turns from before
@@ -788,7 +788,7 @@ feed speaks.
   nothing unless a feed's line came. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
   on 2026-11-24. A name those sums and a pass's
-  pieces bear (a session, a model, a quest, a budget) is held once by
+  pieces bear (a session, a model, a hypha, a budget) is held once by
   whichever keeps it and pointed at (`src/name.rs`), and a window's turns
   are laid out once: with each row holding text of its own, and the turns
   held twice while they were labelled, a test's process on a Mac stood at
@@ -819,7 +819,7 @@ feed speaks.
   a pass that failed is tried again half a minute on, and a laptop
   woken past the five minutes passes at once. The shell's figures, a
   feed's record, a warning and the pace a feed is told come up to five
-  minutes and a pass late, and the harness's runs and quests bring no
+  minutes and a pass late, and the harness's runs and hyphae bring no
   pass.
   `budgets.json` stays inside the eleven minutes below for passes up to
   two and a half minutes, a minute and a half where one between fails:

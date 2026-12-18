@@ -135,8 +135,8 @@ the classes were counted and when the disk was read;
 what holds the disk, or null, and `holders_owed_since`, since when it
 has owed one for a disk short of room, or null where it owes none or
 owes one for a clear by hand alone, which date the guard's own status
-and nothing the page draws; `quests_unread_long`, whether a quest's
-README has been unread, or a folder of quests unlisted, for more than
+and nothing the page draws; `quests_unread_long`, whether a hypha's
+README has been unread, or a folder of hyphae unlisted, for more than
 a day, which the page doesn't draw yet; `chunks_short`, the word of a
 night's balance that ended with the disk short of room in no chunk,
 as the night read it and not as the disk is now, or null where none
