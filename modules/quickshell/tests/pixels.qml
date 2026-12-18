@@ -1,11 +1,39 @@
-// How a pixel mark (the empty places' cat) is laid on a screen, run in Qt's
-// own JavaScript engine, the one the shell runs it in. The
+// How a pixel mark (the empty places' cat) is laid on a screen, and how a
+// drawing that changes keeps the ones it showed laid (PixelCells.qml), run
+// in Qt's own engine, the one the shell runs them in. The
 // `the-cat-is-drawn-in-whole-pixels` check copies modules/quickshell/Pixels.js
-// beside this file and runs `qml -platform offscreen pixels.qml`.
+// and PixelCells.qml beside this file and runs
+// `qml -platform offscreen pixels.qml`.
 import QtQuick
 import "Pixels.js" as Pixels
 
 QtObject {
+    id: test
+
+    // A drawing that changes, as her screen makes the cat's.
+    readonly property Component changing: Component {
+        PixelCells {}
+    }
+
+    // Each place of a changing drawing, and a place's rectangles, as
+    // lists: its Repeaters stand among them and are left out.
+    function among(parent: Item, named: string): var {
+        const found = [];
+        for (let at = 0; at < parent.children.length; at++) {
+            if (parent.children[at][named] !== undefined)
+                found.push(parent.children[at]);
+        }
+        return found;
+    }
+
+    // The rectangles of the one place shown, each as where it is, how
+    // big and in what colour; null unless exactly one place is shown.
+    function shown(drawing: Item): var {
+        const seen = among(drawing, "index").filter(place => place.visible);
+        return seen.length !== 1 ? null : among(seen[0], "modelData")
+            .map(cell => [cell.x, cell.y, cell.width, cell.height, `${cell.color}`]);
+    }
+
     // A test that throws ends as a failure, rather than leaving qml running.
     Component.onCompleted: {
         try {
@@ -52,6 +80,59 @@ QtObject {
         check("by less than one, and not at all where it already does",
             [Math.abs(Pixels.snap(11, 1.5)) < 1, Pixels.snap(10, 1.5), Pixels.snap(10.5, 2)],
             [true, 0, 0]);
+
+        // The drawings a thing kept laid, and the turn each was last shown at.
+        const dozen = Array.from({ length: Pixels.KEPT }, (_, at) => `drawing ${at}`);
+        const turns = dozen.map((_, at) => at + 1);
+        check("a drawing kept laid is shown from its own place",
+            Pixels.kept(dozen, turns, "drawing 7"), 7);
+        check("a new one takes a place never used while there is one",
+            Pixels.kept(dozen.slice(0, 5), turns.slice(0, 5), "another"), 5);
+        check("and past a dozen the place shown longest ago, not the first",
+            Pixels.kept(dozen, turns.map((turn, at) => at === 3 ? 0 : turn), "another"), 3);
+
+        // Her walk's drawings round and round: each is a new array every
+        // time it's turned (MarginCat.turned), and each was let go and made
+        // again at every change, about a thousand rectangles a second of a
+        // walk (Joel's laptop, 2026-12-18: half the shell's own thread).
+        const stride = Array.from({ length: 8 }, (_, at) => [`@${".".repeat(at)}#`, ".oo"]);
+        const cat = changing.createObject(null, {
+            rows: stride[0],
+            tones: { "@": "#ff0000", "#": "#00ff00" },
+            other: "#0000ff",
+            cell: 2
+        });
+        check("a drawing is its runs, each cell the size asked, in its shade or the other",
+            shown(cat),
+            [[0, 0, 2, 2, "#ff0000"], [2, 0, 2, 2, "#00ff00"], [2, 2, 4, 2, "#0000ff"]]);
+        const first = among(among(cat, "index").find(place => place.visible), "modelData")[0];
+        const rounds = [];
+        for (let round = 0; round < 5; round++) {
+            stride.forEach(rows => {
+                cat.rows = rows.slice();
+                rounds.push(shown(cat)?.length === Pixels.toned(rows).length);
+            });
+        }
+        check("each drawing of a stride is shown whole, and it alone, at every change",
+            rounds.every(whole => whole), true);
+        check("five rounds of a stride lay its eight drawings once each", cat.laid, 8);
+        cat.rows = stride[0].slice();
+        check("and shown again a drawing is the rectangles first made for it",
+            among(among(cat, "index").find(place => place.visible), "modelData")[0] === first,
+            true);
+        for (let more = 0; more < Pixels.KEPT - 8; more++)
+            cat.rows = [`o${".".repeat(more)}o`];
+        cat.rows = stride[1];
+        check("a dozen drawings are all kept laid", cat.laid, Pixels.KEPT);
+        cat.rows = ["@@@@"];
+        cat.rows = stride[1];
+        check("a thirteenth takes the place of the one shown longest ago, no other's",
+            cat.laid, Pixels.KEPT + 1);
+        cat.rows = stride[2];
+        check("which is laid again when it's next shown", [cat.laid, shown(cat)],
+            [Pixels.KEPT + 2,
+                [[0, 0, 2, 2, "#ff0000"], [6, 0, 2, 2, "#00ff00"], [2, 2, 4, 2, "#0000ff"]]]);
+        cat.destroy();
 
         if (failures.length > 0) {
             failures.forEach(failure => console.warn(`FAIL ${failure}`));
