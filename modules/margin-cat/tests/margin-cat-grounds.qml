@@ -117,6 +117,25 @@ QtObject {
         expect("no top under it and she sits there yet with no seat said: it waits for her",
             Grounds.reads(unsat, Object.assign({}, sat, { tiles: [west] }), null),
             { asks: true, on: half, holds: false, falls: false, waits: true });
+        // A real niri under load, 2026-12-17: her window was taken into a column as
+        // the puppy ran the last of its way to her, and it ran on, hailed and stood
+        // where no window was until she moved.
+        const runs = Object.assign({}, unsat, { afoot: true });
+        expect("a puppy afoot with no top under it falls at once, she sat there unsaid or "
+            + "gone, and with one under it plays on as she sits unsaid",
+            [Grounds.reads(runs, Object.assign({}, sat, { tiles: [west] }), null),
+                Grounds.reads(Object.assign({}, runs, { seated: true, level: true }),
+                    Object.assign({}, sat, { sitting: false, tiles: [west] }), null).falls,
+                Grounds.reads(runs, Object.assign({}, sat, { tiles: [west, half, lower] }), lower)],
+            [{ asks: true, on: half, holds: false, falls: true, waits: false }, true,
+                { asks: true, on: half, holds: true, falls: false, waits: false }]);
+        expect("landed on the floor it's held to there for as long as she sits unsaid, and "
+            + "no longer",
+            [Grounds.reads(Object.assign({}, unsat, { on: ground }), sat, null).holds,
+                Grounds.reads(Object.assign({}, kept, { on: ground }), sat, null).holds,
+                Grounds.reads(Object.assign({}, unsat, { on: ground }),
+                    Object.assign({}, sat, { sitting: false }), null).holds],
+            [true, false, false]);
         expect("laid on the floor it asks nothing: the floor is under every window",
             Grounds.reads(Object.assign({}, kept, { on: ground }), sat, half).asks, false);
         expect("with nothing kept, nothing is asked",
@@ -212,6 +231,23 @@ QtObject {
                 Grounds.aloft(stood(Mail.posed("puppyPostingA", 46, "laden"),
                     Mail.jaws(46, Mail.CARRIED)), 400).puppy.pose],
             ["puppyPostingDroppingA", "puppyBearingDroppingA"]);
+        // A real niri under load, 2026-12-17: it ran on, hailed and stood on no window.
+        const packed = (pose, lifted) => Object.assign(Mail.bare(), { side: -1,
+            puppy: Object.assign(Mail.posed(pose, 120, "laden", -1), { lifted, past: 1 }) });
+        const strides = packed("puppyPostingDOn", 0);
+        expect("packed with its bag on, on its feet on the ledge's level and nothing laid, "
+            + "it's afoot: its own square is all its row, and it falls from a stand where it "
+            + "was in its stride and is stood there as it lands",
+            [Grounds.afoot(strides), Grounds.afoot(packed("puppyPostingTucked", 6)),
+                Grounds.afoot(sat), Grounds.afoot(Object.assign({}, strides, { bag: 51 })),
+                Grounds.taken({ middle: 432, side: -1, pixel: 2 }, null, 64, strides.puppy),
+                Grounds.halted(strides).puppy, Grounds.halted(sat) === sat,
+                Grounds.aloft(Grounds.halted(strides), 400).puppy.pose,
+                Grounds.thuds(Grounds.halted(strides), { slowdown: 1, ends: 400 }).done.puppy.pose],
+            [true, false, false, false,
+                { from: 128, to: 192 },
+                { pose: Mail.DRAWN.posts[Trots.STOOD], x: 120, faces: -1, set: "laden", past: 1 },
+                true, "puppyPostingDroppingA", Mail.DRAWN.posts[Trots.STOOD]]);
         const offers = stood(Mail.posed(Mail.DRAWN.sits, 76, "offering"), Mail.jaws(76, -2));
         const thud = Grounds.thuds(offers, { slowdown: 1, ends: 400 });
         expect("landed, it's down on its haunches five frames, the letter it holds out two "

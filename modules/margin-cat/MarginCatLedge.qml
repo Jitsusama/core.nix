@@ -307,9 +307,13 @@ Item {
             stood(fall.stood);
             [fall, drawnOn] = [null, column];
         }
+        const afoot = rooted && fall === null && Grounds.afoot(stands);
+        const spans = rooted
+            ? Grounds.taken(lies, afoot ? null : drawnAt, wide, stands.puppy) : null;
         const read = Grounds.reads({ on: rooted ? drawnOn : null, seated: home !== null, across,
-            level: home !== null && drawnAt !== null && Math.abs(home.y - drawnAt.y) < 0.5,
-            spans: rooted ? Grounds.taken(lies, drawnAt, wide, stands.puppy) : null }, now, column);
+            afoot, spans,
+            level: home !== null && drawnAt !== null && Math.abs(home.y - drawnAt.y) < 0.5
+        }, now, column);
         if (held && !(read.falls || fall !== null))
             return true;
         if (read.asks && !astray)
@@ -317,13 +321,19 @@ Item {
         astray = read.asks;
         if (rooted && read.on !== drawnOn)
             drawnOn = read.on;
+        // Held with no clock as she sits there unsaid: a slow niri is no
+        // reason to take the pile away.
+        const unsat = home === null && Boolean(now.sitting && now.place);
         if (!(read.falls || fall !== null))
-            return read.holds || (read.waits && scout.running);
+            return read.holds || (read.waits && (unsat || scout.running));
+        // A puppy afoot comes down on what's under it, and by itself.
+        const alone = fall?.alone ?? afoot;
         const to = !now.heard && fall !== null ? fall.to : Grounds.lands(now.tiles,
-            { from: drawnAt.x, to: drawnAt.x + wide }, drawnOn.top, Grounds.floor(across, height));
-        const beside = now.place && !(now.moving || now.sliding || now.held)
+            alone ? fall?.spans ?? spans : { from: drawnAt.x, to: drawnAt.x + wide },
+            drawnOn.top, Grounds.floor(across, height));
+        const beside = !alone && now.place && !(now.moving || now.sliding || now.held)
             && Math.abs(now.place.x - drawnAt.x) < 0.5;
-        const was = fall?.stood ?? stands;
+        const was = fall?.stood ?? Grounds.halted(stands);
         if (fall === null && showing !== null) {
             clock.stop();
             [showing, wantedFor] = [null, ""];
@@ -332,7 +342,8 @@ Item {
             her: beside ? now.place.y : null, tall: wide, clock: Date.now() });
         drawnAt = { x: drawnAt.x, y: next.y };
         laidAt = laidAt && drawnAt;
-        fall = next.landed ? null : Object.assign(next.fall, { stood: was, to });
+        fall = next.landed ? null : Object.assign(next.fall,
+            { stood: was, to, alone, spans: fall?.spans ?? spans });
         if (!next.landed) {
             stood(Grounds.aloft(was, to.top - wide - next.y));
             return true;
@@ -382,12 +393,16 @@ Item {
     // the ledge is drawn at, or for none it can run to and not sat there.
     // Three frames of it, since her seat and her doing are told apart, and
     // its run is cut short where it is (Follows.stops), so it never runs
-    // on past her to a seat she left for another.
+    // on past her to a seat she left for another. Sat where the ledge is
+    // drawn with her seat unsaid, as niri lays her window out anew, she
+    // has changed nothing, and its run plays on.
     function strays(next: var): bool {
         const one = doing.bound ?? null;
         const runs = next.beat === "follows" && !next.done && drawnAt !== null
             && (next.puppy.lifted ?? 0) === 0;
-        const off = runs && !blink.running && !unseen(true)
+        const unsaid = home === null && one === null && Boolean(doing.sitting && doing.place)
+            && Letters.there(drawnAt, doing.place);
+        const off = runs && !blink.running && !unseen(true) && !unsaid
             && !Letters.there(drawnAt, one ?? home);
         strayed = off ? strayed + 1 : 0;
         return strayed > 2;

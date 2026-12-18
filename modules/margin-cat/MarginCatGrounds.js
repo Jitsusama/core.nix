@@ -76,11 +76,26 @@ function lands(tiles, spans, level, ground) {
         .sort((one, other) => one.top - other.top)[0] ?? ground;
 }
 
+// Whether the puppy is all there is of a row, as the ledge `stands`:
+// packed, its bag on, on its feet on the ledge's own level, as it is on
+// its way after her (a real niri under load, 2026-12-17: her window was
+// taken into a column as it ran the last of its way to her, and it ran
+// on, hailed and stood where no window was).
+function afoot(stands) {
+    return stands.puppy?.set === "laden" && (stands.puppy.lifted ?? 0) === 0
+        && stands.lie.length === 0 && stands.bag === null;
+}
+
 // The stretch of the screen a row takes up, the ledge as it `lies`
 // drawn at her seat `drawn`, she so `wide` and the `puppy` on it as
-// the ledge stands, or null: her seat and all out to its far edge.
+// the ledge stands, or null: her seat and all out to its far edge. With
+// no seat `drawn`, as for a puppy afoot with nothing laid at her seat to
+// be (afoot()), its own square alone.
 function taken(lies, drawn, wide, puppy) {
     const his = puppy ? Letters.put(lies, puppy.x) : drawn.x;
+    if (drawn === null) {
+        return { from: his, to: his + Letters.SQUARE * lies.pixel };
+    }
     return { from: Math.min(drawn.x, his),
         to: Math.max(drawn.x + wide, his + (puppy ? Letters.SQUARE * lies.pixel : 0)) };
 }
@@ -99,16 +114,21 @@ function taken(lies, drawn, wide, puppy) {
 // that frame), though never while she's away, in the overview or a
 // shared screen, where it's gone with her as ever; and with none under it, it `falls` once she's left, but
 // where her seat is said `level` with it yet: her window made narrower
-// is no ground gone, and it goes to her along her top as ever.
+// is no ground gone, and it goes to her along her top as ever. A puppy
+// `afoot` (afoot()) is no row laid by her that waits for her to go: its
+// top gone it falls at once where it is. Landed on the floor, which is
+// nobody's tile, it's held to there as she sits unsaid yet.
 function reads(kept, now, column) {
     const asks = Boolean(kept.on) && !kept.on.floors && !among([column], kept.on);
+    const unsat = !kept.seated && Boolean(now.sitting && now.place);
     if (!(asks && now.heard)) {
-        return { asks, on: kept.on, holds: false, falls: false, waits: asks };
+        return { asks, on: kept.on, holds: Boolean(kept.on?.floors) && unsat, falls: false,
+            waits: asks };
     }
     const on = under(now.tiles, kept.on, kept.spans, kept.across);
-    const unsat = !kept.seated && Boolean(now.sitting && now.place);
-    return { asks, on: on ?? kept.on, holds: on !== null && unsat,
-        falls: on === null && !unsat && !kept.level, waits: on === null && unsat };
+    const drops = on === null && (kept.afoot || !(unsat || kept.level));
+    return { asks, on: on ?? kept.on, holds: on !== null && unsat, falls: drops,
+        waits: on === null && unsat && !drops };
 }
 
 // What she does `now` as the ledge takes it, a row up and drawn at
@@ -201,6 +221,19 @@ function poses(stands) {
     }
     const sat = set === "sat" || set === "offering";
     return BARE[!sat ? "low" : pose === Mail.DRAWN.turned ? "out" : "sat"];
+}
+
+// The ledge as it `stood` when its ground went, a puppy afoot stood
+// with its bag on where it was in its stride (afoot()), so that's what
+// it falls from and is as it's landed; all else as it stood.
+function halted(stood) {
+    if (!afoot(stood)) {
+        return stood;
+    }
+    const to = { now: Mail.copied(stood) };
+    Rounds.stood(to, stood.puppy.x, stood.puppy.faces);
+    to.now.puppy.past = stood.puppy.past ?? 0;
+    return Object.assign(to.now, { beat: "" });
 }
 
 // The ledge as it `stood` when its ground went, the puppy now in its
