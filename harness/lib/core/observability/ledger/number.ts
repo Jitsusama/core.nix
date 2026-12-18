@@ -45,6 +45,7 @@ import {
 	type Made,
 	madeIn,
 	PIECE_ROWS,
+	type PutIfAny,
 	type RebuildAsks,
 	rebuildLedger,
 	tablesOf,
@@ -112,15 +113,13 @@ export interface NumberOptions extends RebuildAsks {
 }
 
 /** What a change of shape did. */
-export interface Numbered {
+export interface Numbered extends PutIfAny {
 	/** The shape the ledger stands in now. */
 	readonly shape: number;
 	/** How many turns, tool calls, inner calls and dropped marks were written anew. */
 	readonly rows?: Readonly<Record<string, number>>;
 	/** Why it ended with the ledger as it was, where it did. */
 	readonly paused?: string;
-	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
-	readonly heldMs?: number;
 }
 
 /** One large table's rows written into the new file, a chunk of rowids at a time. */
@@ -464,7 +463,7 @@ export async function numberLedger(
 			return { built, writtenSince: since };
 		},
 	);
-	return "paused" in rebuilt
-		? { shape: stood, paused: rebuilt.paused }
-		: { shape: to, rows: rebuilt.built, heldMs: rebuilt.heldMs };
+	if ("paused" in rebuilt) return { shape: stood, paused: rebuilt.paused };
+	const { built: rows, ...put } = rebuilt;
+	return { shape: to, rows, ...put };
 }

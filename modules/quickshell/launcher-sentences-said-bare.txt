@@ -117,6 +117,7 @@ Launcher.qml words 1 line
 Launcher.qml words 1 lines.said
 Launcher.qml words 1 live.said
 Launcher.qml words 1 madeFrom.when
+Launcher.qml words 1 meanwhile
 Launcher.qml words 3 most
 Launcher.qml words 1 offerWithheldSaid[withheld]
 Launcher.qml words 1 parts
@@ -214,6 +215,10 @@ launcher/Mycelium.js words 1 how
 launcher/NoticeAsks.qml words 1 ActsSaid.errorShown(answer.error ?? null, Options.reports)
 launcher/NoticeAsks.qml words 1 asks.refusedFor()
 launcher/NoticeAsks.qml words 1 stood
+launcher/Now.qml number 1 next.cleared
+launcher/Now.qml number 1 next.shown
+launcher/Now.qml number 1 result.read
+launcher/Now.qml number 1 result.sent
 launcher/Pacing.js key 1 one.by
 launcher/Pacing.js key 1 one.name
 launcher/Pacing.js number 2 all

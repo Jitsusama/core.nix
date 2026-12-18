@@ -83,6 +83,23 @@ impl<Out: Write> Window<Out> {
         self.joined.keep(Instant::now());
     }
 
+    /// Hands `bytes` to the cell shown, and where a key he pressed
+    /// at `at` sent them has the node told he typed to that cell
+    /// (node/keyed.rs). What the pointer's wheel spells, a paste
+    /// and a key let go say nothing: only a key pressed is his hand
+    /// at the cell. Why the node took no word goes to the journal.
+    pub(super) fn hands(&self, event: &Event, at: Instant, bytes: Vec<u8>) {
+        self.joined.write(bytes);
+        let pressed = matches!(event, Event::Key(key) if key.kind != KeyEventKind::Release);
+        let Some(machine) = self.runs_on().filter(|_| pressed) else {
+            return;
+        };
+        let address = &self.cell.address;
+        if let Some(why) = self.clipboard.keyed.went(address, &machine, at) {
+            self.journal.untold(address, &why);
+        }
+    }
+
     /// Says to the journal whose the keys are where that isn't as it
     /// `was` before the window heard what `by` names.
     pub(super) fn says_who_he_types_to(&self, was: bool, by: &str) {
