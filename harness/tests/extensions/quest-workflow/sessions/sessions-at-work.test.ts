@@ -1,13 +1,6 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { sessionsAtWork } from "../../../../extensions/quest-workflow/sessions/views.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
@@ -17,25 +10,19 @@ import {
 	serializeQuestFrontMatter,
 } from "../../../../lib/quest/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { fakeCtx, homeFolder } from "../_helpers.ts";
 
-let tmpRoot: string;
+const folder = homeFolder("sessions-");
 
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
 /** A context with no persisted session, for building fixtures. */
 function sessionless() {
 	return {
-		cwd: tmpRoot,
+		cwd: folder.root,
 		sessionManager: { getSessionId: () => undefined, isPersisted: () => false },
 	} as unknown as Parameters<typeof handle>[2];
 }
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
 
 async function createQuest(
@@ -56,7 +43,7 @@ function attachSession(id: string, sessionId: string): void {
 }
 
 function attachSessions(id: string, sessionIds: string[]): void {
-	const path = join(tmpRoot, "quests", id, "README.md");
+	const path = join(folder.root, "quests", id, "README.md");
 	const parsed = parseQuestFrontMatter(readFileSync(path, "utf8"));
 	if (!parsed) throw new Error("unreadable");
 	parsed.frontMatter.sessions = sessionIds.map((sessionId) => ({
@@ -80,21 +67,6 @@ function writeLiveSessionLog(sessionId: string): void {
 		JSON.stringify({ timestamp: new Date().toISOString() }),
 	);
 }
-
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "sessions-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 describe("sessionsAtWork", () => {
 	it("lists a quest with a live session and excludes one with no session activity", async () => {
@@ -139,7 +111,7 @@ describe("sessionsAtWork", () => {
 		const live = await createQuest(state, "Live Quest");
 		attachSession(live, "sess-live");
 		writeLiveSessionLog("sess-live");
-		const result = await handle(state, fakePi(), fakeCtx(), {
+		const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "sessions",
 		});
 		expect(result).toMatchObject({ ok: true });
@@ -155,7 +127,7 @@ describe("sessionsAtWork", () => {
 		attachSession(other, "sess-other");
 		writeLiveSessionLog("sess-named");
 		writeLiveSessionLog("sess-other");
-		const result = await handle(state, fakePi(), fakeCtx(), {
+		const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "sessions",
 			id: named,
 		});
@@ -166,7 +138,7 @@ describe("sessionsAtWork", () => {
 
 	it("refuses an `id` no quest has", async () => {
 		const state = buildState();
-		const result = await handle(state, fakePi(), fakeCtx(), {
+		const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "sessions",
 			id: "QEST-20000101-NOSUCH",
 		});

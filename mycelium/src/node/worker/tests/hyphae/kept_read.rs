@@ -411,3 +411,43 @@ async fn a_document_that_would_take_the_kept_store_past_its_most_is_not_kept() {
     let past = answered(&again, document_of(OSPREY, SECOND)).await;
     assert!(unkept(&past), "and what would pass the most is not: {past}");
 }
+
+// What a node did while the machine it hangs from was out of reach
+// is read from its list after, and a node begins again each time a
+// newer build is laid: a record and a document read of what it kept
+// were counted in nothing, a read refused with none kept was too,
+// and what was counted went with the node that counted it.
+#[tokio::test]
+async fn reads_of_what_a_node_kept_and_refusals_for_want_of_it_are_counted_past_its_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = keeping(dir.path());
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    read_whole(
+        &machine,
+        ("osprey", &mut osprey),
+        (OSPREY, "README.md"),
+        README,
+    )
+    .await;
+
+    let anew = tempfile::tempdir().expect("a temporary folder");
+    let again = begun_again(anew.path(), dir.path());
+    let record = answered(&again, json!({"Hyphae": {"quest": OSPREY}})).await;
+    assert!(of_its_copy(&record), "a record of its copy: {record}");
+    let document = answered(&again, document_of(OSPREY, "README.md")).await;
+    assert!(of_its_copy(&document), "a document of it: {document}");
+    let none = answered(&again, document_of(LATER, "README.md")).await;
+    assert!(unkept(&none), "and a quest it kept none of: {none}");
+
+    let third = tempfile::tempdir().expect("a temporary folder");
+    let after = begun_again(third.path(), dir.path());
+    let counted = answered(&after, json!({"Hyphae": {}})).await;
+    let copies = &counted["Ok"]["Hyphae"]["copies"];
+    assert_eq!(
+        (&copies["read"], &copies["refused"]),
+        (&json!({"skiff": 2}), &json!({"noneKept": 1})),
+        "a node begun after says what the one before it read and refused: {counted}"
+    );
+    let since = copies["since"].as_str().unwrap_or("unknown");
+    assert!(since.starts_with("20"), "and since when: {counted}");
+}

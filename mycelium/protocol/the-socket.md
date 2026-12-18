@@ -8569,7 +8569,7 @@ asks once more under none and says so, and asking again there begins
 a second.
 `surface` is which of the person's surfaces asks, as its asker says
 it: one word of 1 to 32 lowercase letters, such as `"launcher"`. The
-node keeps the word, but for one told below, only of an asker it
+node keeps the word, but for two told below, only of an asker it
 proves to be the program its machine declares as proving its
 surfaces (`proves_surfaces`, above).
 That asker is the person's by every mark the node reads of who asks;
@@ -8674,6 +8674,38 @@ so the command asks once more without it, at once, saying on its
 error stream `mycelium sprout: the node here is from before a
 sprout said which surface asks it, so it is asked once more without
 it: its start is kept as one no surface asked`.
+A second word is proved of another program: `"portal"`, which a
+portal says where the person asks from one in a terminal the person
+opened. A portal runs in no unit and under no label. So where the
+word isn't proved as any surface's is, the node keeps it of an
+asker it proves the portal as `"Keyed"` proves it (The Person's
+Marks): a process of the person's own login, running the program
+its machine declares as `proves_keys`, read where it leads at each
+proof, and the very process that connected. The log's line of it is
+`a sprout is asked by the surface portal: its asker is a process of
+the person's own that runs the program this machine declares as
+saying where the person's keys go`. Where its asker is neither, the
+word is dropped saying both: WHY as above and, after it, `, and its
+asker isn't proved the portal: NOT`, NOT the first of these that
+holds: `this machine declares nothing as saying where the person's
+keys go`; `nothing names the process that asks it`; `it isn't read
+as a process of the person's own login`; `this machine's kernel
+names no program of a process`; `the program this machine declares
+as saying where the person's keys go leads nowhere`; `process PID
+isn't read as running the program this machine declares as saying
+where the person's keys go`; `the process that asked can't be told
+from one that took its number since`. Where NOT is WHY's own words
+it is said once, and an agent's asker is said WHY alone. It is
+proved so of a sprout and a steer, and of that word alone: another
+surface said by the same program is dropped as any process's is. A
+bid or an arrangement that says `portal` is read as one that says
+any surface is, of the program declared as `proves_surfaces` alone,
+and refused of the portal as of any asker no unit proves (Biddings,
+Arrangements): each lets something go out in the person's name. The
+proof vouches for less than a surface's own does. A line the portal
+says the person typed to a cell is held as theirs, as its `Keyed`
+of that cell is (The Person's Marks); a sprout that says
+`typed_here` is not kept as typed by it.
 The node says a proved word in the `asked` of the start that
 sprout makes and keeps it on that start's line (a start's `asked`,
 above), where the session it begins reads it (`StartedOwn`, The
@@ -10295,7 +10327,8 @@ nothing of it is written.
 A steer's `surface`, beside its `address`, is which of the person's
 surfaces asks it, as its asker says it: one word as a sprout's is
 (`"Sprout"`'s `surface`, above), proved as a sprout's is, of the
-same program in the same unit. Where the node proves it and writes
+same program in the same unit, or `"portal"` of the portal. Where
+the node proves it and writes
 the steer into an inbox on this machine, the line bears who asked
 under a key of its own, `"asked": {"by": "person", "surface": WORD,
 "at": MS}`, MS the node's clock in milliseconds as it laid it, and
@@ -11218,7 +11251,11 @@ as one it kept is, and a keep writes over the record of an id whoever
 laid it all the same. One that isn't there is `dropped` already.
 The node holds nothing of a stop besides the file: it keeps no list
 of what it was asked, asks nothing again, and lifts nothing by
-itself.
+itself. The folder is synced, though a folder's sync empties each
+file renamed into it unsynced since the file system's last commit:
+this one is the node's account's alone to write, each record is
+synced before its rename, and a record dropped leaves no file to
+sync in its place.
 
 The folder is the one the node was told of as it started, `mycelium
 node --stops DIR`, named whole from the root or the node refuses to
@@ -14241,8 +14278,9 @@ but the address of the session that asks. The node holds a line of
 the person's to a session in three ways and no other, each seen by
 itself or taken from a program it proved. One is a steer it took at
 its own socket, saw the person's
-own login say, laid `typed` on and proved the launcher asked (The
-Person's Marks), and of no other surface, a page among them, once
+own login say, laid `typed` on and proved the launcher or the
+portal asked (The Person's Marks), and of no other surface, a page
+among them, once
 that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
 it holds it for each session the steer was routed to, by the address
@@ -14319,8 +14357,8 @@ another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where
 either lacks, such a session is vouched only by a line sent it from
-the launcher, as this machine proves. The proof of a surface, of a
-pi and of that program
+the launcher or the portal, as this machine proves. The proof of a
+surface, of a pi and of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

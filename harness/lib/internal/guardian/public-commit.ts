@@ -3,7 +3,10 @@
  * the list its machine tells for such commits
  * (`../workplace/public-commits.ts`), and refused for what the list
  * names: a line of its message, a line it adds, a path it adds or
- * changes.
+ * changes. A weighed rule of the list refuses a line by how mixed the
+ * value its pattern takes is (`entropyOf`), unless the value holds a
+ * word the rule lets pass, which is how a guard's secret scan tells a
+ * key from a word.
  *
  * A machine that guards its pushes refuses such a commit there, where
  * it is mended only by rewording commits already signed. Read here, it
@@ -47,9 +50,9 @@ import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { NO_FSMONITOR } from "../../core/work/history.ts";
 import {
-	type PublicCommitRule,
 	type PublicCommits,
 	toldPublicCommits,
+	type WeighedCommitRule,
 	whyNoPublicCommits,
 } from "../workplace/public-commits.ts";
 import type { SettledKey } from "../workplace/workplace.ts";
@@ -271,14 +274,66 @@ async function taken(
 	};
 }
 
-/** Where each rule of `refuse` matches the commit, said once each. */
+/**
+ * How mixed `value` is: its Shannon entropy, in bits a character over
+ * the characters it holds. A letter repeated weighs 0, and sixteen
+ * characters each met once weigh 4.
+ */
+export function entropyOf(value: string): number {
+	const counts = new Map<string, number>();
+	let length = 0;
+	for (const character of value) {
+		counts.set(character, (counts.get(character) ?? 0) + 1);
+		length += 1;
+	}
+	let bits = 0;
+	for (const count of counts.values()) {
+		bits -= (count / length) * Math.log2(count / length);
+	}
+	return bits;
+}
+
+/** Whether any match of `rule` in `line` takes a value it refuses. */
+function weighsIn(
+	{ text, entropy, unless, unlessHolds }: WeighedCommitRule,
+	line: string,
+) {
+	for (const match of line.matchAll(text)) {
+		// The first group to take part holds the value, as a scan that
+		// names no group reads one; where none did, nothing is weighed.
+		const value = match.slice(1).find((group) => group);
+		if (value === undefined) continue;
+		// Weighed first: few values reach the floor, and the words are many.
+		if (entropyOf(value) < entropy || unless?.test(value)) continue;
+		const lower = value.toLowerCase();
+		if (!unlessHolds.some((word) => lower.includes(word))) return true;
+	}
+	return false;
+}
+
+/**
+ * Where each rule of `refuse` matches the commit and each of
+ * `weighed` refuses a line of it, said once each.
+ */
 function matches(
-	refuse: readonly PublicCommitRule[],
+	{ refuse, weighed }: PublicCommits,
 	message: string,
 	{ paths, added }: Taken,
 ): string[] {
 	const found = new Set<string>();
 	const lines = message === "" ? [] : message.split("\n").map(bare);
+	for (const rule of weighed) {
+		lines.forEach((line, index) => {
+			if (weighsIn(rule, line)) {
+				found.add(`line ${index + 1} of the message, by the rule ${rule.rule}`);
+			}
+		});
+		for (const line of added) {
+			if (weighsIn(rule, line.text)) {
+				found.add(`${line.path} line ${line.line}, by the rule ${rule.rule}`);
+			}
+		}
+	}
 	for (const { rule, text, path } of refuse) {
 		if (text) {
 			lines.forEach((line, index) => {
@@ -395,7 +450,7 @@ export async function publicCommitObjection(
 			refusal: `This machine refuses the commit in ${dir}: it is bound for a public remote, ${bound}, and can't be read against the machine's list for such commits, since ${error.message}. Run that read there to see what stops it, mend that and commit again; a commit half read is not made.`,
 		};
 	}
-	const found = matches(list.refuse, commit.message, takes);
+	const found = matches(list, commit.message, takes);
 	return found.length === 0
 		? undefined
 		: { refusal: refusal(dir, bound, found, commit.stages) };

@@ -52,7 +52,8 @@
 # runs with no network but a way out to those hosts alone (reach.py
 # beside this) and with the rest of that home hidden. Such an act
 # names the folders of that home it writes too (`writes`), which keep
-# what it wrote, and what it is told (`told`): each a command the
+# what it wrote and which no link stands at or before, and what it is
+# told (`told`): each a command the
 # account runs outside the fence before the act's own, taking nothing
 # of whoever asked, whose words the act reads in a file.
 {
@@ -299,8 +300,10 @@ in
                   account's home, each a folder under it: made where
                   it is not there, and the act reads and changes all
                   it holds, which stays as the act left it. Nothing
-                  the act sees is at or under one. Whatever else the
-                  act writes is gone once it ends.
+                  the act sees is at or under one, and where a link
+                  stands at one or on the way to it the act says so
+                  and never runs. Whatever else the act writes is
+                  gone once it ends.
                 '';
               };
               told = lib.mkOption {
@@ -336,7 +339,8 @@ in
                   in words that say what the session does instead. The
                   person asking at the machine itself is held to no
                   line. What counts is a line this machine's own node
-                  saw: one sent from the launcher, as it proves, or one a
+                  saw: one sent from the launcher or the portal, as it
+                  proves, or one a
                   session's own pi said typed here where its commands
                   are fenced from it. A key typed in a window joined
                   to a session counts only where the program that
@@ -465,6 +469,23 @@ in
                   # seen is written.
                   written = map (path: lib.escapeShellArg "${home}/${path}") config.writes;
                   made = lib.concatMapStrings (whole: "${tool "mkdir"} -p -- ${whole} || exit\n") written;
+                  # A link at such a folder, or on the way to it, would
+                  # have the act write wherever it leads. So before
+                  # anything is made or run the program reads the
+                  # home's real path and each folder's, made or not,
+                  # and ends, saying so, where a folder's is not the
+                  # home's with the folder's name after it.
+                  linked =
+                    path:
+                    "this act writes ${path} under the account's home, and a link stands at that folder or on the way to it, so nothing was started: ask again once no link stands there";
+                  own = lib.optionalString (config.writes != [ ]) (
+                    "home=$(${tool "realpath"} -- ${lib.escapeShellArg home}) || exit\n"
+                    + lib.concatMapStrings (
+                      path:
+                      "[ \"$(${tool "realpath"} -m -- ${lib.escapeShellArg "${home}/${path}"})\" = \"$home\"/${lib.escapeShellArg path} ] "
+                      + "|| { echo ${lib.escapeShellArg (linked path)} >&2; exit 1; }\n"
+                    ) config.writes
+                  );
                   kept = lib.concatMapStrings (whole: " --bind ${whole} ${whole}") written;
                   # What the act is told, in name order: each command
                   # run as the act's own is but for the fence, what it
@@ -504,7 +525,7 @@ in
                   # any other reads nothing.
                   input = lib.optionalString (config.takes.input == null) " </dev/null";
                 in
-                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\n${heard}${made}exec ${tool "env"} -i ${named}${ended} ${fenced}${command}${word}${input}";
+                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\n${own}${heard}${made}exec ${tool "env"} -i ${named}${ended} ${fenced}${command}${word}${input}";
             };
           }
         )

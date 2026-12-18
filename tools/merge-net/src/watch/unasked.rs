@@ -17,7 +17,9 @@
 //! waits here until `nix store info` answers. The net says once when
 //! its machine stopped answering, once more should that last half an
 //! hour, for the machine's keeper to act on, and once when nix
-//! answers again.
+//! answers again. An outage that has lasted half an hour is told as
+//! a finding too (`unwatched.rs`), once, since no round watches main
+//! while its runs wait and the log alone reaches no session.
 //!
 //! The words are nix's own, as nix 2.35 says them: of a socket no
 //! daemon listens at, and of one that isn't there. Another reason, as
@@ -97,14 +99,51 @@ pub struct Asking<'a> {
     pub now: &'a dyn Fn() -> u64,
     /// Say a line in the net's log.
     pub say: &'a dyn Fn(&str),
+    /// Write the finding of an outage that has lasted long, giving the
+    /// head no round watches past.
+    pub tell: &'a dyn Fn(&Long) -> Result<String, String>,
+}
+
+/// An outage that has lasted [`LONG`] seconds, as it is told: when it
+/// began, how many runs wait on it, and the time now.
+pub struct Long {
+    pub since: u64,
+    pub runs: u64,
+    pub now: u64,
+}
+
+impl Long {
+    /// Why no round watches main, as its finding says it.
+    pub fn why(&self) -> String {
+        format!(
+            "this machine has not asked nix since {}: `nix store info` doesn't answer, {} \
+             waiting on it, and main is unread since then. It is over once the net's log \
+             says 'this machine asks nix again'; until then, ask this machine's keeper to \
+             start its nix daemon",
+            clock(self.since),
+            counted(self.runs)
+        )
+    }
+}
+
+/// How far an outage that has lasted long is told.
+#[derive(Clone, Copy)]
+enum Told {
+    /// It hasn't lasted long, so nothing more is said of it.
+    NotYet,
+    /// The log says it has, and its finding isn't written; whether the
+    /// log says that as well.
+    Said { unwritten_said: bool },
+    /// The log says it has, and its finding is written.
+    Written,
 }
 
 /// The time a machine stopped answering, the runs that ended unasked
-/// since, and whether it was said to have lasted long.
+/// since, and how far it is told as one that has lasted long.
 struct Outage {
     since: u64,
     runs: u64,
-    long_said: bool,
+    told: Told,
 }
 
 /// The outage a net's machine is in, if any: one for every run of the
@@ -160,7 +199,7 @@ impl Away {
         *outage = Some(Outage {
             since,
             runs: 1,
-            long_said: false,
+            told: Told::NotYet,
         });
         drop(outage);
         (asking.say)(&format!(
@@ -176,28 +215,55 @@ impl Away {
     }
 
     /// Say, once, that the outage has lasted `LONG` seconds, where it
-    /// has.
+    /// has, and tell it as a finding, once. A finding that couldn't be
+    /// written is said so once, and tried at each ask after. The
+    /// outage is held throughout, so that of the runs asking at once
+    /// one alone says and tells it.
     fn lasted(&self, asking: &Asking<'_>) {
         let now = (asking.now)();
-        let long = self
-            .outage()
+        let mut outage = self.outage();
+        let Some(outage) = outage
             .as_mut()
-            .filter(|outage| !outage.long_said && now.saturating_sub(outage.since) >= LONG)
-            .map(|outage| {
-                outage.long_said = true;
-                (outage.since, outage.runs)
-            });
-        let Some((since, runs)) = long else {
+            .filter(|outage| now.saturating_sub(outage.since) >= LONG)
+        else {
             return;
         };
-        (asking.say)(&format!(
-            "this machine has not asked nix since {}, {} minutes now: `nix store info` still \
-             doesn't answer, {} waiting on it, and main is unread since then. The net goes \
-             on waiting; ask this machine's keeper to start its nix daemon",
-            clock(since),
-            now.saturating_sub(since) / 60,
-            counted(runs)
-        ));
+        let (since, runs) = (outage.since, outage.runs);
+        if matches!(outage.told, Told::NotYet) {
+            (asking.say)(&format!(
+                "this machine has not asked nix since {}, {} minutes now: `nix store info` \
+                 still doesn't answer, {} waiting on it, and main is unread since then. The \
+                 net goes on waiting; ask this machine's keeper to start its nix daemon",
+                clock(since),
+                now.saturating_sub(since) / 60,
+                counted(runs)
+            ));
+            outage.told = Told::Said {
+                unwritten_said: false,
+            };
+        }
+        let Told::Said { unwritten_said } = outage.told else {
+            return;
+        };
+        match (asking.tell)(&Long { since, runs, now }) {
+            Ok(passed) => {
+                (asking.say)(&format!(
+                    "this outage is told as a finding: no round watches main past {passed}"
+                ));
+                outage.told = Told::Written;
+            }
+            Err(error) => {
+                if !unwritten_said {
+                    (asking.say)(&format!(
+                        "the finding that says this machine has not asked nix couldn't be \
+                         written, so each ask tries again: {error}"
+                    ));
+                }
+                outage.told = Told::Said {
+                    unwritten_said: true,
+                };
+            }
+        }
     }
 
     /// End the outage, where one stands, saying that nix answers again.
@@ -297,13 +363,17 @@ mod tests {
     /// A world whose nix answers as `answers` says, an ask at a time
     /// and then as its last, whose clock goes on by what is waited,
     /// and which needs the run until `dropped_after` waits: what was
-    /// said, and how many waits were had.
+    /// said, and how many waits were had. Its first `unwritten`
+    /// findings can't be written, and `told` holds each it was asked
+    /// to write: since when, of how many runs, and when.
     struct Stood {
         answers: RefCell<Vec<bool>>,
         now: Cell<u64>,
         waits: Cell<u64>,
         dropped_after: u64,
         said: RefCell<Vec<String>>,
+        unwritten: usize,
+        told: RefCell<Vec<(u64, u64, u64)>>,
     }
 
     impl Stood {
@@ -315,6 +385,8 @@ mod tests {
                 waits: Cell::new(0),
                 dropped_after,
                 said: RefCell::default(),
+                unwritten: 0,
+                told: RefCell::default(),
             }
         }
 
@@ -331,6 +403,15 @@ mod tests {
                 self.waits.set(self.waits.get() + 1);
                 self.now.set(self.now.get() + seconds);
             };
+            let tell = |long: &Long| {
+                let mut told = self.told.borrow_mut();
+                told.push((long.since, long.runs, long.now));
+                if told.len() > self.unwritten {
+                    Ok("aff744d828ce".to_owned())
+                } else {
+                    Err("No space left on device".to_owned())
+                }
+            };
             away.rested(
                 &Run {
                     line: REFUSED,
@@ -343,6 +424,7 @@ mod tests {
                     wait: &wait,
                     now: &|| self.now.get(),
                     say: &|what| self.said.borrow_mut().push(what.to_owned()),
+                    tell: &tell,
                 },
             );
         }
@@ -421,6 +503,7 @@ mod tests {
                 wait: &wait,
                 now: &|| first.now.get(),
                 say: &|what| said.borrow_mut().push(what.to_owned()),
+                tell: &|_| Ok(String::new()),
             },
         );
         // Each line up to its first colon that ends a clause.
@@ -471,20 +554,78 @@ mod tests {
             (
                 said.len(),
                 said.get(1).map(String::as_str),
+                said.get(2).map(String::as_str),
+                stood.told.take(),
                 stood.waits.get()
             ),
             (
-                3,
+                4,
                 Some(
                     "this machine has not asked nix since 14:47:41Z, 30 minutes now: `nix \
                      store info` still doesn't answer, 1 run waiting on it, and main is \
                      unread since then. The net goes on waiting; ask this machine's keeper \
                      to start its nix daemon"
                 ),
+                Some("this outage is told as a finding: no round watches main past aff744d828ce"),
+                vec![(53_261, 1, 55_061)],
                 125,
             ),
-            "an outage half an hour long wasn't said once more, between its beginning \
-             and its end, or the run stopped waiting: {said:?}"
+            "an outage half an hour long wasn't said once more and told once as a \
+             finding, between its beginning and its end, or the run stopped waiting: \
+             {said:?}"
+        );
+    }
+
+    #[test]
+    fn a_long_outages_finding_that_cant_be_written_is_said_once_and_tried_at_each_ask() {
+        let away = Away::new();
+        // Half an hour at the 120th wait; the finding is written at
+        // the third try, and nix answers three asks after that.
+        let mut answers = vec![false; 125];
+        answers.push(true);
+        let mut stood = Stood::new(&answers, u64::MAX);
+        stood.unwritten = 2;
+        stood.rested(&away, "9df20423cb5bf3185e860aeda7f8a6f43acfc75a");
+        let said = stood.said.take();
+        assert_eq!(
+            (
+                said.get(2..4),
+                said.len(),
+                stood.told.take(),
+                Long {
+                    since: 53_261,
+                    runs: 2,
+                    now: 55_061
+                }
+                .why(),
+            ),
+            (
+                Some(
+                    [
+                        "the finding that says this machine has not asked nix couldn't be \
+                         written, so each ask tries again: No space left on device"
+                            .to_owned(),
+                        "this outage is told as a finding: no round watches main past \
+                         aff744d828ce"
+                            .to_owned(),
+                    ]
+                    .as_slice()
+                ),
+                5,
+                vec![
+                    (53_261, 1, 55_061),
+                    (53_261, 1, 55_076),
+                    (53_261, 1, 55_091)
+                ],
+                "this machine has not asked nix since 14:47:41Z: `nix store info` doesn't \
+                 answer, 2 runs waiting on it, and main is unread since then. It is over \
+                 once the net's log says 'this machine asks nix again'; until then, ask \
+                 this machine's keeper to start its nix daemon"
+                    .to_owned(),
+            ),
+            "a finding that couldn't be written wasn't said so once and tried at each \
+             ask until it was, or was written again after, or its why reads otherwise: \
+             {said:?}"
         );
     }
 }

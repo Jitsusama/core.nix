@@ -326,15 +326,20 @@ impl Folder {
     }
 
     /// Gives the file `from` within this folder the name `to` there,
-    /// in place of whatever bore it.
+    /// in place of whatever bore it, and syncs it under that name,
+    /// opened through no link, so the name outlasts a loss of power.
+    /// The folder is never synced: a session renames files into it,
+    /// and its sync would empty each of those not synced first.
     ///
     /// # Errors
     ///
-    /// When its system refuses.
+    /// When its system refuses the rename, or the file can't be
+    /// opened or synced under its name, which it bears all the same.
     pub fn rename(&self, from: &str, to: &str) -> io::Result<()> {
         rustix::fs::renameat(&self.0, from, &self.0, to)?;
-        // Kept through a loss of power as the name it now bears.
-        Ok(rustix::fs::fsync(&self.0)?)
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let named = rustix::fs::openat(&self.0, to, flags, Mode::empty())?;
+        fs::File::from(named).sync_all()
     }
 
     /// Takes the file `name` out of this folder, if it is there.

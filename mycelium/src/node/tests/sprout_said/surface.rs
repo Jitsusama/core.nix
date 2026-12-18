@@ -16,6 +16,7 @@ use std::os::unix::fs::symlink;
 use super::*;
 
 mod on_a_mac;
+pub(in crate::node::tests) mod the_portals;
 
 /// The process the stand-in kernel names at the connection.
 const ASKER: i32 = 61;

@@ -20,13 +20,6 @@
  * not again: a node put back to an older build leaves what is parked
  * unwoken by a message, so whoever puts one back wakes those first,
  * by the markers in the park folder.
- *
- * A later build is asked of a session that rests on a sense: a node
- * from before it let go of a worker session's senses in the moment the
- * session parked, between its hold's mark and its connection closing,
- * and never took them up again. A made session slept sixteen minutes
- * past its change's close there, its unit gone from what the
- * machine's receptors wanted read ({@link sensesKeptNot}).
  */
 
 import { machineNameHere } from "../internal/carry/machine-here.ts";
@@ -47,18 +40,8 @@ export const WAKES_SINCE = 1_797_185_531;
  */
 const AHEAD_MOST = 86_400;
 
-/**
- * The commit time, in seconds, of the first node build that keeps a
- * parked worker session's senses through its park, counting its own
- * mark on the hold as the park.
- */
-export const SENSES_KEPT_SINCE = 1_797_583_050;
-
 /** How every reason ends: what the build was asked for. */
 const UNSHOWN = "so nothing shows it would wake a parked session for a message";
-
-/** How a reason ends where the build was asked for a sense's sake. */
-const UNKEPT = "so nothing shows it would keep a parked session's senses";
 
 /**
  * Why this machine's node can't be taken to wake a parked session for
@@ -72,41 +55,6 @@ export function nodeWakesNot(
 	runs: Runs = byName,
 	now: () => number = Date.now,
 ): string | undefined {
-	const build = buildHere(env, runs, now);
-	if (typeof build === "string") return `${build}, ${UNSHOWN}`;
-	return build >= WAKES_SINCE
-		? undefined
-		: "its worker machine's node is a build from before 13 December, which wakes a parked session for a steer alone and never for a message";
-}
-
-/**
- * Why this machine's node can't be taken to keep a parked session's
- * senses, and so to wake it when what it rests on moves, or nothing
- * where it says a build that does. It is asked each time, with no
- * answer kept: only a session that holds such a sense and is due to
- * park asks, and one on a node that keeps them parks at the first.
- */
-export function sensesKeptNot(
-	env: NodeJS.ProcessEnv = process.env,
-	runs: Runs = byName,
-	now: () => number = Date.now,
-): string | undefined {
-	const build = buildHere(env, runs, now);
-	if (typeof build === "string") return `${build}, ${UNKEPT}`;
-	return build >= SENSES_KEPT_SINCE
-		? undefined
-		: "its worker machine's node is a build from before it kept a parked session's senses, so what it rests on would move unheard";
-}
-
-/**
- * The commit time of the build this machine's node runs, in seconds,
- * or why it can't be told, in words a reason opens with.
- */
-function buildHere(
-	env: NodeJS.ProcessEnv,
-	runs: Runs,
-	now: () => number,
-): number | string {
 	let revision: unknown;
 	try {
 		const ran = runs(nodesMycelium(env), [
@@ -117,19 +65,21 @@ function buildHere(
 		]);
 		if (ran.failed !== undefined || ran.status !== 0) {
 			const how = ran.failed ?? `exit ${ran.status ?? "none"}`;
-			return `its node didn't say what build it runs (${how})`;
+			return `its node didn't say what build it runs (${how}), ${UNSHOWN}`;
 		}
 		const said: unknown = JSON.parse(ran.stdout);
 		const answer = isRecord(said) && isRecord(said.Ok) ? said.Ok : {};
 		revision = isRecord(answer.Machine) ? answer.Machine.revision : undefined;
 	} catch (error) {
-		return `its node's build couldn't be read (${messageOf(error)})`;
+		return `its node's build couldn't be read (${messageOf(error)}), ${UNSHOWN}`;
 	}
 	if (typeof revision !== "number" || revision <= 0) {
-		return "its node doesn't say what build it runs";
+		return `its node doesn't say what build it runs, ${UNSHOWN}`;
 	}
 	if (revision > now() / 1000 + AHEAD_MOST) {
-		return "its node says a build committed more than a day from now";
+		return `its node says a build committed more than a day from now, ${UNSHOWN}`;
 	}
-	return revision;
+	return revision >= WAKES_SINCE
+		? undefined
+		: "its worker machine's node is a build from before 13 December, which wakes a parked session for a steer alone and never for a message";
 }

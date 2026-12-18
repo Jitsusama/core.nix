@@ -60,7 +60,9 @@
 # ends what its runs left (runs).
 #
 # What every session on the machine shares is held here too: the store
-# is signed as it was laid and kept free by one collector (store);
+# is signed as it was laid, kept free by one collector and, where the
+# machine's repository says so, signs what it builds by a key of the
+# machine's own and trusts the keys a list names (store);
 # builds and sessions each take a share of the cores (cores); the
 # kernel boots closed where a session's code could reach it (kernel);
 # and a disk let to the machine for reading is mounted so (disks).
