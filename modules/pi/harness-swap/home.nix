@@ -168,7 +168,7 @@ in
       after = {
         command = [
           "${read}"
-          "${config.systemd.package}/bin/systemctl"
+          config.systemd.user.systemctlPath
           (toString cfg.readsFor)
         ]
         ++ units;

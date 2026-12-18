@@ -19,6 +19,10 @@ away=$2
 held=$3
 reading=$4
 reach=$5
+# Each by its path, as the account names them: a script run with its own
+# tools alone finds neither by name.
+node=$(command -v node)
+git=$(command -v git)
 
 scratch=$(mktemp -d)
 trap 'rm -rf "${scratch}"' EXIT
@@ -61,7 +65,7 @@ swap() {
   tree "${scratch}/to"
 }
 asked() {
-  PI_PACKAGES_FROM=${scratch}/from PI_PACKAGES_TO=${scratch}/to bash "${restarts}" "${1:-node}"
+  PI_PACKAGES_FROM=${scratch}/from PI_PACKAGES_TO=${scratch}/to bash "${restarts}" "${1:-${node}}"
 }
 
 swap
@@ -129,7 +133,7 @@ between=$(commit between)
 cure=$(commit cure)
 holds=${scratch}/holds
 hold() {
-  PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${repo}/.git bash "${held}" "${holds}" git
+  PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${repo}/.git bash "${held}" "${holds}" "${git}"
 }
 
 expect 1 "no file of holds" hold "${between}"
@@ -164,7 +168,7 @@ rmdir "${holds}"
 # A ref of the repository's that stops a commit for every machine.
 stopped() {
   PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${repo}/.git \
-    bash "${held}" "${holds}" git refs/judged/not
+    bash "${held}" "${holds}" "${git}" refs/judged/not
 }
 expect 1 "a ref that names nothing" stopped "${cure}"
 git -C "${repo}" update-ref refs/judged/not "${between}"
