@@ -138,6 +138,60 @@ async fn a_surface_said_under_another_label_is_dropped_naming_the_label_found() 
     );
 }
 
+// On a Mac itself the kernel is asked, of this very process. It runs
+// the program the declared link leads to, and its memory holds the
+// label its environment had as it began, or none; and no launchd
+// started it, a test's runner did. So its word is dropped for that,
+// or for its label where it began with none, which shows each of a
+// Mac's readings answering where one runs. A sandbox that hides
+// launchd from it has the kernel tell nothing of launchd. Elsewhere
+// no kernel tells these and the case asks nothing, which it says
+// past what a run holds back of a case that passes.
+#[tokio::test]
+async fn on_a_mac_itself_this_process_is_told_as_not_launchds_own() {
+    if !cfg!(target_os = "macos") {
+        use std::io::Write as _;
+        let case = "on_a_mac_itself_this_process_is_told_as_not_launchds_own";
+        let why = "it asks a Mac's own kernel, and this is no Mac";
+        let said = format!("{case} judged nothing: {why}\n");
+        io::stderr().write_all(said.as_bytes()).expect("said aloud");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    let program = std::env::current_exe().expect("this program's path");
+    let link = dir.join("this-program");
+    symlink(fs::canonicalize(program).expect("its whole path"), &link).expect("a link to it");
+    let began_with = std::env::var("XPC_SERVICE_NAME").ok();
+    let began_with = began_with.filter(|label| !label.is_empty());
+    let label = began_with.as_deref().unwrap_or(LABEL);
+    declaring(&dir, Some(json!({"unit": label, "program": link})));
+    skiff.processes = Arc::new(Processes::Listed("/".into()));
+    skiff.client = i32::try_from(std::process::id()).ok();
+    skiff.client_started = None;
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let declared = "which this machine declares as proving its surfaces";
+    let wanted = match began_with {
+        Some(_) => vec![
+            format!(
+                "its asker holds launchd's label {label}, {declared}, but launchd didn't start \
+                 it itself"
+            ),
+            "this machine's kernel tells nothing of launchd, which would have started its \
+             asker"
+                .to_owned(),
+        ],
+        None => vec![format!(
+            "its asker holds no label of launchd's, not {label}, {declared}"
+        )],
+    };
+    assert!(
+        wanted.iter().any(|cause| cause == dropped_for(&said)),
+        "wanted this process dropped for one of {wanted:?}: {said:?}"
+    );
+}
+
 // A process that ended as it asked leaves nothing for the kernel to
 // tell, and its word is dropped saying so, where the kernel tells of
 // others.
