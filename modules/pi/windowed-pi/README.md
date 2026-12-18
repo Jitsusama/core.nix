@@ -7,8 +7,19 @@ takes none of them; its own are in ../host-patches. Each has a check in
 `pi-windowed-`, which pi's own checks.nix gathers, and the flake gives
 the build to a repository built on core as `lib.windowedPi`. A check's
 test is the `.mjs` of its name here, beside the patch it holds, and
-`pi-windowed-starts.mjs` makes the starts the two tests of how pi starts
-share.
+`pi-windowed-starts.mjs` makes the starts the three tests of how pi
+starts share, and `pi-windowed-held.mjs` holds what the test of a start
+held at a gate is made of.
+
+`over-the-loader/` keeps the windowed patches written over the host's
+loader patches below, which the build lays after them. Its one patch
+holds a start at a gate its launcher names (`PI_GO_FD`), loading ahead
+the factories the patched loader shares across folders, so a launcher
+that takes a second to learn where a session works spends it beside pi's
+load rather than before it; `pi-windowed-starts-at-a-go` runs its test,
+the `.mjs` of that name here. No form of it is kept for pi 1.10, whose
+build takes none of the loader's patches, so it sits apart from the
+patches the forms' check reads.
 
 The build also takes the host's three patches of pi's extension loader,
 from ../host-patches as they stand, so a package that says its state is

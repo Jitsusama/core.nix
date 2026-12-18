@@ -66,6 +66,7 @@ keyed, and costs its ask that word alone.
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
+| `{"JoinBack": {"machine", "held", "token", "from"?}}` | `{"JoiningBack": {"from"}}`: a stream is being started from the machine `from` to the window that waits by `token`, for the session held as `held` on `machine`. A window says the first three and its node asks `machine` over the link that machine dialled; the end of a link this node dialled says `from` too, the machine the window waits on, and this node starts the stream itself (the daemon interface, below) |
 | `{"SessionsOn": {"machine"}}` | `{"SessionsOn": [session]}`, each of `machine`'s own sessions as its own node says them, 512 at most: who it is, how it stands, kinds and instants, none of its words, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine itself; `{"SessionsOn": "older"}` where a build on the way to that machine is from before this ask, so it was asked nothing; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made", "stuck"?}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's. `stuck` is what that end heard `machine` say each of its sessions is stuck on, `{session: word}`, all of them in each word: `{}` says none is, a word without the key says nothing of them, and one past a bound is read as without it, the lines noted all the same (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
@@ -150,7 +151,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -796,6 +797,10 @@ can't read a `Settle`, and to one that doesn't the node answers that
 ask itself as `<machine>'s link here is from before this ask, so
 <machine> was asked nothing and let no tree go; ask again once that
 link is made afresh`.
+A link says `joins_back` as it connects too, since one from before
+it can't read a `JoinBack`, and to one that doesn't the node answers
+that ask itself as `<machine>'s link here is too old to carry an ask
+to join a window back`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -13758,8 +13763,9 @@ but the address of the session that asks. The node holds a line of
 the person's to a session in three ways and no other, each seen by
 itself or taken from a program it proved. One is a steer it took at
 its own socket, saw the person's
-own login say, laid `typed` on and proved the surface of (The
-Person's Marks), once that steer was written into an inbox here or
+own login say, laid `typed` on and proved the launcher asked (The
+Person's Marks), and of no other surface, a page among them, once
+that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
 it holds it for each session the steer was routed to, by the address
 the session is listed under and that machine. The other is a line a
@@ -13797,15 +13803,15 @@ refused as `<machine> runs <name> only for a session the person sent
 a line to, and its node was told no session's address for this ask,
 so nothing is run: ask it from a session's own tools`. A session
 the node holds no line to is refused as `<machine> runs <name> only
-within <seconds> s of the person's line to <address> from there,
-and its node saw none since it started at <HH:MM:SS>Z. Tell the
-person's steward what it would do, or ask again once the person
-writes to <address> from there`, the time said as an act held
-apart says one; and one whose newest line is older, as `<machine>
-runs <name> only within <seconds> s of the person's line to <address>
-from there, and the newest its node saw was <seconds> s ago. Tell
-the person's steward what it would do, or ask again once the person
-writes to <address> from there`. The seconds end early as the person
+within <seconds> s of the person's line to <address>; its node,
+started <HH:MM:SS>Z, saw none. Tell their steward what it would do,
+or ask once they write to <address> from there`, the node's start
+said as its day alone where that is not today, as `28 Feb`, and
+with its year where that is another; and one whose newest line is
+older, as `<machine> runs <name> only within <seconds> s of the
+person's line to <address>; the newest its node saw was <seconds>
+s ago. Tell their steward what it would do, or ask once they write
+to <address> from there`. The seconds end early as the person
 goes away, where the node is told the file that says whether they
 are at its machine (`mycelium node --here-mark FILE`). It reads that
 file as each such act is asked, by one look that waits on nothing,
@@ -13824,7 +13830,10 @@ one on a machine the person never sits at, and a file that isn't
 there, can't be read, reads empty or holds any other word leave the
 act held by its seconds alone, and what a made machine keeps of its
 maker's word is not read. None of the three names a command
-for the person: a session can't make them write. What it doesn't
+for the person: a session can't make them write. Each of the five
+is under 240 characters at a machine's name of 34 letters and an
+act's of 24, with seconds of five digits and an address of six
+letters. What it doesn't
 hold. Once the file says `here` again, a line from before the person
 went away lets its session ask for what is left of its seconds. A
 key the person types in a window joined to a session on
@@ -13832,8 +13841,8 @@ another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where
 either lacks, such a session is vouched only by a line sent it from
-a surface this machine proves. The proof of a surface, of a pi and
-of that program
+the launcher, as this machine proves. The proof of a surface, of a
+pi and of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

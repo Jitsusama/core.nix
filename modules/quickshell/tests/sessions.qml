@@ -567,6 +567,7 @@ ShellRoot {
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
+        bellLeavesTheBareApproval(bells);
         noticeLeavesWhatHeAnswered(live, bells);
         bellRingsOnceForAnAnswerTurnedBack(live, bells);
         bellRingsOnceForAnAnswerLetGo(live, bells);
@@ -1506,6 +1507,43 @@ ShellRoot {
             JSON.stringify([noticed[3], noticed[5]]));
     }
 
+    // A panel taken back unanswered left a bare approval at its own
+    // start, with no answers or count. It rang again, even where the
+    // first bell had been held. Another start is a new ask.
+    function bellLeavesTheBareApproval(bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const before = bells();
+        const now = Date.now();
+        const bare = offset => {
+            const since = new Date(now + offset).toISOString();
+            return { known: `LIVE01 approval@${since}`, wants: "approval", since: since,
+                rings: true, putOff: false, said: "No answer", answers: null };
+        };
+        const panel = offset => {
+            const one = bare(offset);
+            return Object.assign({}, one, { known: one.known + " raised:7", said: "Allow?",
+                answers: { want: `approval@${one.since}`, raised: 7, own: false,
+                    choices: [{ value: "yes", label: "Yes" }] } });
+        };
+        const told = one => {
+            Sessions.wantsKind.said(JSON.stringify({ id: "all",
+                changed: [one === null ? first : Object.assign({}, first, one, { also: [] })] }));
+            return bells() - before;
+        };
+        const heard = [told(panel(0)), told(null), told(bare(0)), told(bare(1))];
+        Sessions.behindTheLock = true;
+        heard.push(told(panel(2)));
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        heard.push(told(bare(2)));
+        told(null);
+        Sessions.rung = rungWas;
+        expect("a bare approval at the panel's start spends no second bell, rung or held, "
+            + "but one a millisecond later rings",
+            JSON.stringify(heard) === "[1,1,1,2,2,2]", JSON.stringify(heard));
+    }
+
     // An ask he answered from the launcher, or in a window that shows
     // its session, and that its session then says again, under the
     // count it had or a later start's, makes no sound and puts no
@@ -2081,10 +2119,12 @@ ShellRoot {
             + "and an ask whose names were let go beneath another rings no second time "
             + "as it comes up, and put off then is hushed as itself with its names let "
             + "go again",
-            JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
+            Number.isFinite(got[4]?.belledAt)
+                && JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
-                    { first: 3, newest: 3, belled: 3, asked: 3, sounded: "rung" }, [8, 2], 0,
+                    { first: 3, newest: 3, belled: 3, belledAt: got[4].belledAt,
+                        asked: 3, sounded: "rung" }, [8, 2], 0,
                     [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
@@ -3615,7 +3655,11 @@ ShellRoot {
     // and a word of another session's ask leaves this one's showing. Once its session
     // has read his answer and asks no more, nothing of it is anywhere. A look that only
     // shows him something, listed out of reach by its session, is listed no more while
-    // the daemon says it holds his seeing it. Last, the session
+    // the daemon says it holds his seeing it. An ask he answers in reach is steered at
+    // once, so the daemon serves its want on and says the ask held until its session says
+    // it read his answer: while it says so the session is in none of those lists, counts
+    // or marks either, and at that word's end it shows again with no bell, its want never
+    // having left. Last, the session
     // is put out of reach again with its want served and what the bell keeps put back,
     // as the case before leaves them.
     function anAnsweredAskStaysGone(bells) {
@@ -3684,6 +3728,18 @@ ShellRoot {
             JSON.stringify([unheld, servedAgain])
                 === JSON.stringify([shows, [1, 1, 0, 0, 1, 1, 1]]),
             JSON.stringify([unheld, servedAgain]));
+        // In reach his answer is steered at once and kept by nobody: the daemon serves the
+        // want on, and says the ask held until its session says it read his answer.
+        holds({ changed: [held] });
+        const steered = reads();
+        holds({ changed: [], gone: [held.key] });
+        const read = reads();
+        expect("an ask he answered in reach, its want served on, is among none of those "
+            + "wanting or needing him and in no count while the daemon says it held, and "
+            + "shows again with no bell more once the daemon says so no longer",
+            JSON.stringify([steered, read])
+                === JSON.stringify([[0, 0, 0, 0, 1, 0, 1], [1, 1, 0, 0, 1, 1, 1]]),
+            JSON.stringify([steered, read]));
         // Held again and served no more, its session raises an ask anew, and the daemon's
         // word names another session's ask: each shows.
         wants({ changed: [], gone: [served.key] });

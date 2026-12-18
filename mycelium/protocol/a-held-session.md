@@ -524,17 +524,28 @@ makes.
 
 A window on a machine that dials nothing waits to be joined back. It
 binds a socket of its own in the held folder, `<token>.back` (mode
-0600), under a token made new, sixteen digits of hex, and takes the
-one connection that comes to it as its stream to the holder. It says
-a join's own frames into that stream. `mycelium attach --back <token>`
-is what reaches that socket: what comes in on its input goes to the
-window as it came, and what the window says goes out as it came. A
-token is good for one use and ends with its socket, which is gone once
-a connection is taken or the wait ends with none, so a token said
-twice, or after its window has gone, is refused: `no window waits by
-that token: join by the token of a window that waits now`. A link key
-may ask it, as `attach-back`, by a token alone, and a node from before
-this refuses the words as no ask a key makes.
+0600), under a token made new, sixteen digits of hex, asks its node
+to have it joined back (`JoinBack`, The Socket), and takes the
+connection that comes to it from the machine its node named as its
+stream to the holder. It says a join's own frames into that stream.
+`mycelium attach --back <token>` is what reaches that socket: it says
+first, on a line of its own, the machine whose link key asked it, as
+the key proved it, and after that what comes in on its input goes to
+the window as it came, and what the window says goes out as it came. Any
+machine whose key is pinned may ask that command, so the window takes
+the stream that names the machine its node asked and lets any other
+go unanswered, waiting on: a machine that learnt a token joins
+nothing by it and uses it up for nobody. Asked by no key the command
+names no machine, and every window lets it go. A token is good for
+one use and ends with its socket, which is gone once a stream is
+taken or the wait ends with none, so a token said twice, or after its
+window has gone, is refused: `no window waits by that token: join by
+the token of a window that waits now`. A window killed outright
+leaves its socket behind; the next window to wait on that machine
+takes away each such socket that has stood a minute and refuses a
+connection. A link key may ask it, as `attach-back`, by a token
+alone, and a node from before this refuses the words as no ask a key
+makes.
 
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,

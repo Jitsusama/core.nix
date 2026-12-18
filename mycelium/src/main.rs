@@ -77,7 +77,7 @@ mod sending;
 use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
-use sharing::{Gift, Sharing, Unsharing};
+use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
 #[path = "main/sprouting.rs"]
@@ -5709,7 +5709,7 @@ fn run_as_asked(
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
-        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token, Some(&from)),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
@@ -7109,18 +7109,11 @@ fn steer_swarm(
     writeln!(io::stdout().lock(), "{said}")
 }
 
-/// How long past its bound a share told to wait may take to say what it
-/// found: whoever runs it under a time of their own, as the harness's
-/// spawn does, is answered before that time ends it having said nothing.
-/// Longer than the wait's own last looks take where this machine's node
-/// answers none of them, two asks of two seconds a look, so what those
-/// find is still what is said.
-const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
-
 /// Shares `quest`, and if told `to`, waits as long as `within` seconds for
-/// that machine to hold it, printing what it found as a JSON line whatever
-/// it was, and failing with why unless held. The seconds count from
-/// before the quest is offered, and one still held up
+/// that machine to hold it, or, told none, while files go on landing
+/// there ([`reached::Bound`]), printing what it found as a JSON line
+/// whatever it was, and failing with why unless held. The seconds count
+/// from before the quest is offered, and one still held up
 /// [`SHARE_SAYS_PAST`] them is said refused ([`shared_within`]).
 fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let Sharing {
@@ -7144,9 +7137,9 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         let why = format!("{to} is this machine, so {quest} is there already");
         (Ok(Reached::refused(&quest, &to, why)), None, None)
     } else {
-        let within = std::time::Duration::from_secs(within);
+        let bound = reached::Bound::of(within);
         let what = (quest.clone(), scratch, gift);
-        shared_within(shares, what, (machine, to.clone()), within, socket)
+        shared_within(shares, what, (machine, to.clone()), &bound, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let reached = &reached;
@@ -7367,8 +7360,8 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
 }
 
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
-/// says ([`given_as`]), and waits for it to hold them, all `within` its
-/// bound, answering what [`reached::reach`] found, and what stands of the
+/// says ([`given_as`]), and waits for it to hold them, all within its
+/// `bound`, answering what [`reached::reach`] found, and what stands of the
 /// machine's writing as it answers: `given` where its mark says then
 /// that it writes the quest, whoever gave it; `taken-back` where this
 /// share took it back and none gave it since; and nothing where it
@@ -7385,14 +7378,16 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
 /// wait is given what the offer left of it, its own clock and bounds
 /// counting from where it began, and its usual bounds judged by what
 /// was left; an offer that left none is given one look, which says
-/// what stands then. The run left behind ends
+/// what stands then. The bound of a share told no time moves out as
+/// its wait's looks find fewer files lacked, and is read here as it
+/// stands each time it runs out. The run left behind ends
 /// with the process, as it would had its caller ended it, and what it
 /// did of the sharing by then stands.
 fn shared_within(
     shares: Places,
     (quest, scratch, gift): (String, Vec<String>, Gift),
     (machine, to): (String, String),
-    within: std::time::Duration,
+    bound: &reached::Bound,
     socket: &Path,
 ) -> (
     io::Result<Reached>,
@@ -7400,6 +7395,7 @@ fn shared_within(
     Option<jiff::Timestamp>,
 ) {
     use std::sync::mpsc::RecvTimeoutError;
+    let wait = bound.clone();
     let began = std::time::Instant::now();
     // Whether the quest was offered and given, whether a writing
     // that --read found could be taken back, and the taking back
@@ -7424,7 +7420,7 @@ fn shared_within(
                     let _ = done.2.set(at);
                 }
             });
-        let left = within.saturating_sub(began.elapsed());
+        let left = wait.left_after(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
@@ -7432,10 +7428,10 @@ fn shared_within(
         // Nobody hears it once the wait for it ended.
         let _ = tell.send(reached);
     });
-    let reached = told
-        .recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+    let reached = bound
+        .heard(&told, began, SHARE_SAYS_PAST)
         .unwrap_or_else(|ended| {
-            let secs = within.as_secs();
+            let secs = bound.stands().as_secs();
             let why = if ended == RecvTimeoutError::Disconnected {
                 format!("the sharing of {quest} with {to} ended without saying what it found")
             } else if done.0.load(Ordering::Relaxed) {
@@ -9887,6 +9883,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        joined_back,
         piped,
         back,
     } = asked;
@@ -9894,7 +9891,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         return piped::attach_piped(realm, &id.join(" "));
     }
     if let Some(token) = back {
-        return piped::attach_back(realm, &token);
+        return piped::attach_back(realm, &token, None);
     }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
@@ -9940,7 +9937,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
                 }),
                 ..rejoin::Waits::default()
             };
-            attach_on(realm, socket, &on, target, words, waits)
+            attach_on(realm, socket, &on, target, words, (waits, joined_back))
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
             attach_hosted(realm, socket, (&host, &conversation), None)
@@ -9949,16 +9946,16 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
     }
 }
 
-/// Joins `target` on the machine `on` from this terminal by `words`, or
-/// else SSH to it by its name, again each time its way drops, asking the
-/// node at `socket` whether it has ended, until it ends otherwise.
+/// Joins `target` on the machine `on` from this terminal, joined back where `waits` says its row
+/// asked, else by `words` or SSH to it by its name, again each time its way drops, asking the node
+/// at `socket` whether it has ended, until it ends otherwise.
 fn attach_on(
     realm: &str,
     socket: &Path,
     on: &str,
     target: rejoin::Target,
     words: Vec<String>,
-    waits: rejoin::Waits,
+    waits: (rejoin::Waits, bool),
 ) -> io::Result<ExitCode> {
     let joined = Far {
         on,
@@ -9967,7 +9964,7 @@ fn attach_on(
         closes: Vec::new(),
         takes: rejoin::Takes::AtEachTry,
     };
-    joined_on(realm, socket, joined, waits).map(ExitCode::from)
+    piped::back_or((realm, socket), joined, waits, joined_on)
 }
 
 /// A session joined from this terminal on another machine.
@@ -9987,8 +9984,7 @@ struct Far<'a> {
     takes: rejoin::Takes,
 }
 
-/// What [`attach_on`] does, answering the code its last try ended
-/// with.
+/// What [`attach_on`] does, answering the code its last try ended with.
 fn joined_on(realm: &str, socket: &Path, joined: Far<'_>, waits: rejoin::Waits) -> io::Result<u8> {
     let Far {
         on,
@@ -12376,6 +12372,9 @@ mod tests {
 
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
+
+    // The cases of how long a share is told to wait.
+    mod share_told;
 
     // The cases of the flag a send is said for a program by.
     mod send_flags;

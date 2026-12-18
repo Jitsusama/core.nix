@@ -99,7 +99,7 @@ fn whole(at: Timestamp) -> i64 {
 /// `now` is in, so a second past midnight isn't read as one gone by,
 /// and its year where that is not `now`'s, since an act may be held
 /// apart for longer than a year.
-pub(super) fn said(second: i64, now: Timestamp) -> String {
+fn said(second: i64, now: Timestamp) -> String {
     let Ok(at) = Timestamp::from_second(second) else {
         return format!("second {second} of its clock");
     };
