@@ -3,7 +3,7 @@ name: mycelium
 description: >
   What the mycelium is doing: every session and machine as cells, and the
   networks they share, read from the node. Use when asked what the agents,
-  sessions, swarm, teams, quests or machines are doing, what needs Joel,
+  sessions, swarm, teams, hyphae or machines are doing, what needs Joel,
   what's stuck, where the work is, what a network or a session is up to,
   which machine is busy, or which sessions cost most today.
 ---
@@ -40,7 +40,7 @@ by, such as `hexagon`, or null), `lead` and `lead_by`, `cells`,
 `needs-you`, `stuck`, `moving`, `quiet`, `dormant` and `unreachable`.
 Every network says a `title`, and `title_by` says where it came from:
 `given` is one somebody gave it; `quests`, `repository` and `name` are
-the node's own reckoning, from the quests its sessions work on, from its
+the node's own reckoning, from the hyphae its sessions work on, from its
 repository or from its name. `lead` is the address of the session that
 leads it, and `lead_by` says how: `named` so, or `standing` in it
 longest. A network that holds no session says neither. A session cell has
@@ -98,7 +98,7 @@ more. Name a network by its `title` where `title_by` is `given`, or where
 its `shape` is `ties`, whose reckoned title is the only name it has. Name
 any other network by its `short` name: a reckoned title there is what
 most of its sessions work on now, which may not be what the network is
-for. Name cells by title, never by a bare address or a quest id unless
+for. Name cells by title, never by a bare address or a hypha id unless
 asked. Never paste the JSON; count and summarize it. Say the time you read
 it, since it moves.
 

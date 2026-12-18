@@ -368,7 +368,7 @@ impl<S: Store> Shared<S> {
     /// the sender of one that stays is told so by the node, once a
     /// day for each reason.
     pub(in crate::node) fn judge_line(&self, message: &Message) {
-        let Some(bears) = asked_of(&message.rest) else {
+        let Some(bears) = asked_of(|name| message.rest.get(name)) else {
             return;
         };
         if self.store.marked_leaves(&message.id).is_some() {

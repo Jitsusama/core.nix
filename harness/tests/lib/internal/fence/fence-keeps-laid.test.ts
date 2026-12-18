@@ -1,0 +1,244 @@
+/**
+ * What a machine's file keeps, as the agent fence lays it: a kept git
+ * folder's settings, hooks and `info` and each kept file bound
+ * read-only, last of what is bound, with the folders above them pinned;
+ * what a commit writes left as it was; and the same paths refused to
+ * pi's own file tools, there yet or not.
+ */
+
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+	type FencePlace,
+	fenceArgs,
+	fenceRefusesWrite,
+} from "../../../../lib/internal/fence/fence.ts";
+import { mountsOf } from "../../../../lib/internal/fence/fence-pins.ts";
+import { diskOf } from "./support/disk-of.ts";
+import { madeHome, ranFenced } from "./support/fenced-home.ts";
+import { workingBwrap } from "./support/working-bwrap.ts";
+
+const bwrap = workingBwrap();
+
+const HOME = "/home/someone";
+const STORE = "/srv/store.git";
+const SETTINGS = "/srv/trees/.settings/gitconfig";
+
+/** A store with all its code, what a commit writes, and a settings file beside trees. */
+const disk = diskOf([
+	`${HOME}/`,
+	`${STORE}/config`,
+	`${STORE}/config.worktree`,
+	`${STORE}/hooks/`,
+	`${STORE}/info/`,
+	`${STORE}/objects/`,
+	`${STORE}/refs/`,
+	`${STORE}/logs/`,
+	`${STORE}/HEAD`,
+	SETTINGS,
+	"/srv/trees/a-tree/",
+]);
+
+const place: FencePlace = {
+	home: HOME,
+	runtimeDir: "/run/user/1000",
+	hidden: [],
+	tempCaches: [],
+	compileRoots: [],
+	keeps: { gitFolders: [STORE], files: [SETTINGS] },
+};
+
+/** The mounts of `args` that land at `path`, by their option. */
+const laidAt = (args: readonly string[], path: string) =>
+	mountsOf(args)
+		.filter((mount) => mount.to === path)
+		.map((mount) => mount.option);
+
+describe("what a machine keeps, in the fence's mounts", () => {
+	const args = fenceArgs(place, disk);
+
+	it.each([
+		`${STORE}/config`,
+		`${STORE}/config.worktree`,
+		`${STORE}/hooks`,
+		`${STORE}/info`,
+		SETTINGS,
+	])("binds %s read-only over itself", (kept) => {
+		const at = mountsOf(args).filter((mount) => mount.to === kept);
+		expect(at.map((mount) => mount.option)).toEqual(["--ro-bind"]);
+		expect(at[0]?.from).toBe(kept);
+	});
+
+	it.each(["objects", "refs", "logs", "HEAD"])(
+		"leaves the store's %s as it was",
+		(name) => {
+			expect(laidAt(args, `${STORE}/${name}`)).toEqual([]);
+		},
+	);
+
+	it("never binds the store or the trees' folder read-only whole", () => {
+		for (const folder of [STORE, "/srv/trees", "/srv/trees/.settings"]) {
+			expect(laidAt(args, folder)).not.toContain("--ro-bind");
+		}
+	});
+
+	// A mount can't be moved; a folder above one can, taking the bind
+	// with it and leaving the name free for a folder of the command's.
+	it.each([STORE, "/srv/trees/.settings", "/srv/trees", "/srv"])(
+		"pins %s, a folder above one, so no command moves it aside",
+		(folder) => {
+			expect(laidAt(args, folder)).toEqual(["--bind"]);
+		},
+	);
+
+	it("lays each pin before the bind it holds", () => {
+		const mounts = mountsOf(args);
+		const at = (path: string) => mounts.findIndex((mount) => mount.to === path);
+		expect(at(STORE)).toBeLessThan(at(`${STORE}/hooks`));
+		expect(at("/srv/trees/.settings")).toBeLessThan(at(SETTINGS));
+	});
+
+	it("binds only what is there, since bubblewrap refuses a path that isn't", () => {
+		const bare = diskOf([`${HOME}/`, `${STORE}/config`, `${STORE}/objects/`]);
+		const laid = mountsOf(fenceArgs(place, bare)).map((mount) => mount.to);
+		expect(laid).toContain(`${STORE}/config`);
+		expect(laid).not.toContain(`${STORE}/hooks`);
+		expect(laid).not.toContain(SETTINGS);
+	});
+
+	it("binds over no link, which bubblewrap would follow", () => {
+		const linked = diskOf(
+			[`${HOME}/`, `${STORE}/config`, SETTINGS],
+			[`${STORE}/hooks`],
+		);
+		const laid = mountsOf(fenceArgs(place, linked)).map((mount) => mount.to);
+		expect(laid).not.toContain(`${STORE}/hooks`);
+	});
+
+	it("lays them after a writable bind that holds them, which would open them again", () => {
+		const own = "/srv/trees/a-tree";
+		const held = {
+			...place,
+			keeps: { gitFolders: [], files: [`${own}/kept`] },
+		};
+		const on = diskOf([`${HOME}/`, `${own}/kept`]);
+		const scratch = { root: "/srv/trees", own };
+		const mounts = mountsOf(fenceArgs({ ...held, scratch }, on));
+		const last = (path: string) =>
+			mounts.map((mount) => mount.to).lastIndexOf(path);
+		expect(last(`${own}/kept`)).toBeGreaterThan(last(own));
+	});
+
+	it("keeps nothing where the machine names nothing", () => {
+		const none = { ...place, keeps: { gitFolders: [], files: [] } };
+		const laid = mountsOf(fenceArgs(none, disk)).map((mount) => mount.to);
+		expect(laid.filter((to) => to?.startsWith("/srv"))).toEqual([]);
+	});
+});
+
+describe("what a machine keeps, to pi's own file tools", () => {
+	it.each([
+		`${STORE}/config`,
+		`${STORE}/config.worktree`,
+		`${STORE}/hooks/pre-commit`,
+		`${STORE}/hooks`,
+		`${STORE}/info/attributes`,
+		SETTINGS,
+	])("refuses a write to %s", (path) => {
+		expect(fenceRefusesWrite(path, place, disk), `refused at ${path}`).toBe(
+			true,
+		);
+	});
+
+	it("refuses one that isn't there yet, which a tool could else make", () => {
+		const bare = diskOf([`${HOME}/`, `${STORE}/config`]);
+		const hook = `${STORE}/hooks/pre-commit`;
+		expect(fenceRefusesWrite(hook, place, bare), `refused at ${hook}`).toBe(
+			true,
+		);
+	});
+
+	it.each([
+		`${STORE}/objects/ab/cdef`,
+		`${STORE}/refs/heads/main`,
+		`${STORE}/logs/HEAD`,
+		"/srv/trees/a-tree/file",
+		"/srv/trees/.settings/other",
+	])("lets a write to %s through", (path) => {
+		expect(fenceRefusesWrite(path, place, disk), `refused at ${path}`).toBe(
+			false,
+		);
+	});
+});
+
+describe.skipIf(bwrap === undefined)(
+	"what a machine keeps, in a real bubblewrap",
+	() => {
+		let base: string;
+		let home: string;
+		let store: string;
+		let settings: string;
+		let fenced: FencePlace;
+		const ran = (script: string) =>
+			ranFenced(bwrap, fenced, script) ? "passes" : "refused";
+		beforeAll(() => {
+			base = madeHome("keeps-laid-");
+			home = join(base, "home");
+			store = join(base, "shared", "store.git");
+			settings = join(base, "trees", ".settings", "gitconfig");
+			for (const folder of ["hooks", "info", "objects", "refs"]) {
+				mkdirSync(join(store, folder), { recursive: true });
+			}
+			mkdirSync(home);
+			mkdirSync(join(base, "trees", ".settings"), { recursive: true });
+			writeFileSync(join(store, "config"), "[core]\n\tbare = true\n");
+			writeFileSync(join(store, "config.worktree"), "");
+			writeFileSync(settings, "[user]\n\tname = someone\n");
+			fenced = {
+				home,
+				runtimeDir: undefined,
+				hidden: [],
+				tempCaches: [],
+				compileRoots: [],
+				keeps: { gitFolders: [store], files: [settings] },
+			};
+		});
+		afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+		it("refuses a write to the store's settings", () => {
+			expect(ran(`echo '[x]' >> ${store}/config`)).toBe("refused");
+			expect(ran(`echo '[x]' >> ${store}/config.worktree`)).toBe("refused");
+		});
+
+		it("refuses a new hook, and a file among the store's attributes", () => {
+			expect(ran(`touch ${store}/hooks/pre-commit`)).toBe("refused");
+			expect(ran(`touch ${store}/info/attributes`)).toBe("refused");
+		});
+
+		it("refuses a write to the named file, and its taking away", () => {
+			expect(ran(`echo '[x]' >> ${settings}`)).toBe("refused");
+			expect(ran(`rm ${settings}`)).toBe("refused");
+			const mine = `${settings}.new`;
+			expect(ran(`echo '[mine]' > ${mine}`), "a file beside it").toBe("passes");
+			expect(ran(`mv ${mine} ${settings}`)).toBe("refused");
+		});
+
+		it("refuses to move a folder above one aside and lay its own there", () => {
+			const folder = join(base, "trees", ".settings");
+			expect(ran(`mv ${folder} ${folder}.aside`)).toBe("refused");
+			expect(ran(`mv ${store} ${store}.aside`)).toBe("refused");
+			expect(ran(`mv ${store}/hooks ${store}/hooks.aside`)).toBe("refused");
+		});
+
+		it("lets a write under the store's objects and refs pass, and one beside the file", () => {
+			expect(ran(`touch ${store}/objects/pack-1 ${store}/refs/main`)).toBe(
+				"passes",
+			);
+			expect(ran(`touch ${join(base, "trees", ".settings", "other")}`)).toBe(
+				"passes",
+			);
+			expect(ran(`mkdir ${join(base, "trees", "a-tree")}`)).toBe("passes");
+		});
+	},
+);

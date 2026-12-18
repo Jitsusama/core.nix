@@ -30,7 +30,7 @@ import type { Local } from "../tools/local.ts";
 import { send } from "../tools/send.ts";
 
 /** What a send's answer says of a need: whether it went, and where. */
-function wentAs(answered: Awaited<ReturnType<typeof send>>): NeedWent {
+export function wentAs(answered: Awaited<ReturnType<typeof send>>): NeedWent {
 	const said = answered.content.map((part) => part.text).join("\n");
 	const details = isRecord(answered.details) ? answered.details : {};
 	const message = isRecord(details.message) ? details.message : undefined;

@@ -331,9 +331,10 @@ sessions skip the board and just return results.
   [What a Job Runs On](#what-a-job-runs-on-and-how-many)).
 - `run.ts`: orchestrator. Takes assignments, dispatches
   via the library's `runSubagent`, threads progress and
-  cancellation, aggregates usage.
-- `progress.ts`: observer interface plus the stream-
-  activity summarizer.
+  cancellation, aggregates usage. What a subagent is
+  doing is said by the library's `summarizeStreamActivity`,
+  the one the review council's reporter is told by too.
+- `progress.ts`: observer interface.
 - `progress-render.ts`: production status line, docked
   board and result card.
 - `carry.ts`, `carried-member.ts`: a background fleet

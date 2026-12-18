@@ -299,6 +299,36 @@ fn what_is_written_of_a_sessions_log_names_the_key_the_node_says() {
     );
 }
 
+// A reader of `uses` is written to the page, and the node says
+// what a session's work trees hold by a key the page names by hand:
+// a key said and unwritten is one no reader looks for. So a list's
+// word of it is read as the crate reads it and said as it says it,
+// and the page is held to name the key and each word of it in a
+// paragraph that says `uses`. It is of no mission, and stands here
+// as the case below.
+#[test]
+fn what_is_written_of_a_sessions_work_trees_names_the_key_the_node_says() {
+    let said = serde_json::json!({
+        "at": "2026-12-16T21:00:00Z", "since": "2026-12-07T19:00:00Z",
+        "trees": {"at": "2026-12-16T03:00:00Z", "bytes": 70_001, "whole": false},
+    });
+    let read: mycelium::hold::uses::Uses =
+        serde_json::from_value(said.clone()).expect("what a list says a hold uses reads");
+    let says = serde_json::to_value(&read).expect("and is said");
+    assert_eq!(says["trees"], said["trees"], "its trees: {says}");
+
+    let written = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(PAGE))
+        .unwrap_or_else(|error| panic!("{PAGE} can't be read: {error}"));
+    let names = |paragraph: &str| {
+        let words = ["`uses`", "`trees`", "\"at\"", "\"bytes\"", "\"whole\""];
+        words.iter().all(|word| paragraph.contains(word))
+    };
+    assert!(
+        written.split("\n\n").any(names),
+        "{PAGE} names `trees` and each word of it in a paragraph that says `uses`"
+    );
+}
+
 /// The socket's page of a worker socket, which says the most a seed
 /// holds beside what that socket takes of a sprout's words.
 const WORKERS: &str = "protocol/the-socket/the-worker-socket.md";

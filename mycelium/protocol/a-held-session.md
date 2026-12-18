@@ -616,7 +616,12 @@ first four by id. A carry moves a session and starts none. As a
 node keeps a carry of a session from its machine, the person's or
 one ordered, it keeps on the carry's line, as `starter`, the cell its
 book names as starting the hold of its own that session runs in
-then. An ordered carry, and one a node makes to ease its machine,
+then. Of a hold whose start another machine relayed to it, which
+its book names no starter of, that is the cell its line keeps as
+asking the start, where a link's key proved the relay: a cell that
+sprouts a lane on the machine beside its own is counted where it
+asked, and its lane would else leave with no starter. An ordered
+carry, and one a node makes to ease its machine,
 read that hold of the process its presence names as its owner, once
 they prove it so, whatever its presence says of a host or a wake
 file, and keep no starter where that process owns another session
@@ -779,6 +784,45 @@ ends what a hold sprouted (The Worker Socket): nothing it sprouted,
 and nothing the hold asked sprouted; the answer is of the hold
 asked, which the asking node holds it to; and the log names both
 holds.
+
+A lane moves between machines too: its machine is emptied and its
+session carried to another, where it stands in a hold the starter's
+machine relayed no start of. A worker machine's node, asked by a
+cell to end a lane it sprouted (`EndStarted`, The Worker Socket),
+asks the end where it hears the lane stand. Its book's line of the
+start keeps the sessions that named its hold; where it hears those
+all standing in one hold, on a machine that is neither the one the
+start landed on nor its own, it sends the end to that machine for
+that hold, in place of the machine the start landed on. What it
+hears is each presence's own word, so it only says where to ask,
+and a hold heard that is no id, or two holds heard, send the end
+where the start landed; so does a lane heard in another hold on
+the machine it landed on, which that machine follows from the id
+asked, as above. The machine asked ends the hold for that
+cell by its own reading alone. The newest line its book keeps of
+the hold names the cell as the starter its session left with
+(`left_started_by`), which it keeps only of an arrival relayed
+over a link a key proved, on the word of the machine the session
+left: that machine could end the lane itself, so its word gives
+the cell no more than it held. Its book names that cell the hold's
+starter and no other, and no two sessions claim the hold. And it
+hears a session that goes by that cell's address stand, busy or
+idle, on the machine whose link the end came over, which is the
+link's word and never a machine the ask names. Anything else is
+refused in the words that refuse an end of no start relayed from
+the asking machine, `<machine> ends <held> for its starter only
+where it took it as a start relayed from <from> or as an arrival
+that starter began, and its book says neither landed as it`, which
+say the rule and nothing of the hold, so an asker learns nothing of
+a hold that is another cell's. The asking node answers its cell of
+the id it asked and the machine the lane ended on, and its log
+names the hold ended. A lane whose carry was kept before the node
+it left said the asker of a relayed start on a carry's line left
+with no starter, and only its own session and the person end it;
+so does one whose starter has itself moved to a machine the lane's
+does not hear it on, and one carried to its starter's own machine.
+An end asked at a node's own socket goes where a presence shows
+the hold asked or the book says it landed.
 
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
