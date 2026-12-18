@@ -504,6 +504,13 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
     Some(each)
 }
 
+/// What each check read alone at `head`, as its record keeps it; nothing
+/// where none is kept there, or it was made from another tree.
+pub fn read_at(root: &str, head: &str, system: &str) -> Option<BTreeMap<String, Reads>> {
+    let text = fs::read_to_string(keeping(&crate::cache(), head, system)).ok()?;
+    from_kept(&text, &reads::tree(root, head).ok()?)
+}
+
 /// How far back along the base's own line a gate looks for a record: main
 /// lands some twenty merges an hour, and a record a day of them behind has
 /// so much of main between it and the base that it spares next to nothing.
@@ -574,8 +581,7 @@ fn partitioned(
     system: &str,
     ordinary: &[String],
 ) -> Option<(Vec<String>, Vec<String>)> {
-    let text = fs::read_to_string(keeping(&crate::cache(), head, system)).ok()?;
-    let each = from_kept(&text, &reads::tree(root, head).ok()?)?;
+    let each = read_at(root, head, system)?;
     let touched = touched::touched_since(root, head, to)?;
     let listed = gathered::list::Listed::of(root, head, to, &touched);
     // Each check asks of the same folders, so git is asked of each once.

@@ -485,7 +485,7 @@ fn compare(
     let passed = passed_at(compared);
     // What the change's writers' gate speaks for is built by no run
     // (`left.rs`).
-    let gate = left::Left::read(root, base, compared, system);
+    let gate = left::Left::read(root, base, compared, system, recorded.as_ref());
     let unbuilt = |moved: &[&str]| gate.apart(unpassed(moved, &passed, compared, options.build));
     // A run that builds no VM test, as the gate before a merge, builds what
     // the ordinary checks moved while it evaluates the VM tests, rather than

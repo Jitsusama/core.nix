@@ -12,11 +12,18 @@
 # alone kept they took 1210 s.
 #
 # So a run leaves these unbuilt for a change that moves a path under
-# mycelium/ and none outside it, no manifest, lock, build script,
-# toolchain file, cargo configuration, Nix file or file of
-# mycelium/nix/, and no line of conditional compilation in the crate's
-# Rust but `#[cfg(test)]`, in a run of Intel Linux's checks, which is
-# what the gate builds for. Any other change has them built as before. `merge-net
+# mycelium/, none of them a manifest, lock, build script, toolchain
+# file, cargo configuration, Nix file or file of mycelium/nix/, and no
+# line of conditional compilation in the crate's Rust but
+# `#[cfg(test)]`, in a run of Intel Linux's checks, which is what the
+# gate builds for. A path such a change moves outside mycelium/ keeps
+# a check built only where it reaches what that check's evaluation
+# read, by the record kept of the head of main nearest the change's
+# base (tools/changed-checks/src/left/reach.rs); until 18 December
+# 2026 any path outside the folder kept all three built, a page or a
+# list no test reads among them. Any other change has them built, the
+# debug tests alone where left-to-the-merge.txt leaves the other two
+# to the merge's own tree. `merge-net
 # ready` holds such a change to a gate's pass that built the library
 # (src/ready/writers.rs), and the set mycelium's keeper lays at each
 # main builds these on what merged: a red there is the lander's revert.
