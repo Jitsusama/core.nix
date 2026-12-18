@@ -16,9 +16,11 @@
 #   (harness/host/service/settings.ts) and the real-model soak's base
 #   (harness/tests/host/soak/upstream/soak-upstream.ts) are read through,
 #   the programs a fence's nest runs
-#   (harness/lib/internal/workplace/nest-programs.ts) and where a cloud
+#   (harness/lib/internal/workplace/nest-programs.ts), where a cloud
 #   machine keeps what its sessions share
-#   (harness/lib/internal/workplace/room.ts);
+#   (harness/lib/internal/workplace/room.ts) and the list commits bound
+#   for a public remote are read against
+#   (harness/lib/internal/workplace/public-commits.ts);
 # - harness/lib/internal/fence/fence-repository-homes.ts, the
 #   repository homes outside the home folder;
 # - harness/lib/core/work/node-frees-config.ts, the node's word.
@@ -64,6 +66,11 @@ let
       section = "workplace";
       key = "room";
       says = "where a cloud machine keeps what its sessions share";
+    }
+    {
+      section = "workplace";
+      key = "publicCommits";
+      says = "the list commits bound for a public remote are read against";
     }
     {
       section = "fence";
