@@ -2559,15 +2559,15 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     out = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-right")
     laid_beside(shell, lower, out, letters=letters)
+    afoot, _ = shell.said_since(out)
     takes_her_window_back(shell, lower, letters)
     again = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-right")
     # Off the lower row first, so the pile at rest before the move isn't taken for the end.
     heard(shell, lambda said: not flush_on_a_lower_row(lower)(said), again)
     laid_beside(shell, lower, shell.mark(), letters=letters)
-    back = shell.mark()
     takes_her_window_back(shell, lower, letters)
-    laid, _ = shell.said_since(back)
+    laid = afoot
     said, _ = shell.said_since(out)
     fell = [
         f"{at['ledge']}"
