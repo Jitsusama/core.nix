@@ -273,10 +273,11 @@ gate. One row stands for a change, the same review is shown once
 while its row is fresh (a day), or once more for a press that
 could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
-with no person, or where no node that stands apart lists their
-biddings, since no press could come back. Where no row is laid the
-refusal says what it said before. A row that comes back says why in
-its own words:
+with no person or as a rehearsal, or where no node that stands
+apart lists their biddings, since no press could come back. Where
+no row is laid the refusal says what it said before, and in a
+rehearsal that it asks for no yes. A row that comes back says why
+in its own words:
 their press to post could not be matched to the review, the review
 changed since it was shown, or its row left their list unanswered.
 The same review is laid no row again while its first still stands
@@ -733,7 +734,8 @@ intent.
 Where a guard asks and the session has no person, the call is
 refused with its reason; where the person is away it is kept for
 their return and refused until then, a remark, a review and an act
-alike. Otherwise, where the session has no screen to ask on, as
+alike. A session started as a rehearsal is refused as one with no
+person is. Otherwise, where the session has no screen to ask on, as
 inside a subagent, a remark or a review is refused, never sent,
 since it goes out in the person's name (`confirmBatch`), and an act
 of `review_offer` goes ahead (`confirmWrite`). A session its host

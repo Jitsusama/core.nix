@@ -114,6 +114,22 @@ made `wants` or the `waiting` state; the person asked that each
 session speak for itself, so it is theirs to see whoever is
 above the session.
 
+A session its node says was started as a rehearsal
+(`lib/internal/session/rehearsal.ts`) says each question and each
+run ended blocked with `rehearsal: true` on the want, in `wants`
+and in its entry of `wanting`, written only where true. It is a
+rehearsal's want: the person's machine keeps it off every list,
+bell and count of theirs. The mark is the session's own word, so
+a reader honours it only where its node says that session's start
+was a rehearsal too; where the two disagree the want is shown as
+any want is. Peers read such a session as stopped on its want, as
+any other: `mesh_groups` and `mesh_send` name it among those
+waiting. No other kind bears the word. An approval and a secret's
+ask are refused as they are laid there, and one raised all the
+same is said in no presence. What such a session lands is told to
+its repository's network and kept out of its presence's
+`landings`, which the person's list reads.
+
 The session says each want as it starts and ends, over the bus
 (`session:wants:v1`, see `lib/internal/session/wants.ts`): a
 panel left unanswered (after five seconds where somebody may be

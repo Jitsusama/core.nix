@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, vi } from "vitest";
 import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import { forgetRehearsal } from "../../../lib/internal/session/rehearsal.ts";
 import {
 	answerWant,
 	forgetWants,
@@ -39,6 +40,7 @@ export function aHomeEachCase(prefix: string): void {
 	});
 	afterEach(() => {
 		forgetNoPerson();
+		forgetRehearsal();
 		forgetWants();
 		rmSync(home, { recursive: true, force: true });
 	});

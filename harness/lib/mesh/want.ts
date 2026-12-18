@@ -136,6 +136,20 @@ export interface Want {
 	 * on its row that it changed. Absent on any other ask.
 	 */
 	readonly changedAfterPersonsWord?: string;
+	/**
+	 * Set where its session was started as a rehearsal, as that
+	 * session's node said (lib/internal/session/rehearsal.ts): a
+	 * rehearsal's want, which the person's machine keeps off every
+	 * list, bell and count of theirs. Read only of a question and a
+	 * blocked run, and only as `true`: an approval or a secret's ask
+	 * that says it is the want it is, shown as any other. Absent from
+	 * every other session's wants, and from older harnesses. It is its
+	 * session's own word, written by that session: a reader keeps a
+	 * want off the person's lists only where its own node says that
+	 * session's start was a rehearsal too, and shows it as any want
+	 * where the two disagree.
+	 */
+	readonly rehearsal?: true;
 }
 
 /** `value` as an ISO time, or nothing where it reads as none. */
@@ -191,6 +205,8 @@ export function wantFrom(value: unknown): Want | undefined {
 	// A panel's mark offers nothing: beside an ask the word is not read.
 	const unanswered =
 		one.kind === "approval" && ask === undefined && one.unanswered === true;
+	// Words only bear the mark: what releases something never does.
+	const rehearsal = stands && one.rehearsal === true;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -206,6 +222,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(parts === undefined ? {} : { parts }),
 		...(writtenTo === undefined ? {} : { writtenTo }),
 		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
+		...(rehearsal ? { rehearsal: true as const } : {}),
 	};
 }
 

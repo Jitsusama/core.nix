@@ -52,6 +52,7 @@ import {
 } from "../../../lib/internal/session/park.ts";
 import { onPastBar } from "../../../lib/internal/session/past-bar.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import { rehearsalHere } from "../../../lib/internal/session/rehearsal.ts";
 import {
 	isSealedParksAsk,
 	SEALED_PARKS_ASK,
@@ -260,8 +261,9 @@ export function onBus(m: MeshState, f: Handing) {
 				// presence keeps it, so one said again tells nobody twice.
 				const told = tellRepository(m.peer, m.transport, landing);
 				if (told) m.seen.add(told.id);
-				m.peer.landed(landing);
-			} else m.unlanded.push(landing);
+				// Kept where the person's list reads it, so never a rehearsal's.
+				if (!rehearsalHere()) m.peer.landed(landing);
+			} else if (!rehearsalHere()) m.unlanded.push(landing);
 			if (landing.url) {
 				resolveLooksAt(m.paths.looks, landing.url, "merged");
 				// The count on the quest's strip moves as its change merges.

@@ -41,6 +41,10 @@ import {
 	noPersonSaid,
 } from "../../lib/internal/session/no-person.ts";
 import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
+import {
+	rehearsalHere,
+	rehearsalSaid,
+} from "../../lib/internal/session/rehearsal.ts";
 import type { WantAsk } from "../../lib/internal/session/wants.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -142,6 +146,13 @@ function parked(
 	reason: ParkReason,
 	parking: Parking,
 ): { content: { type: "text"; text: string }[]; details: AskResult } {
+	// A rehearsal's question is kept for nobody: it comes down unparked.
+	if (rehearsalHere()) {
+		return {
+			content: [{ type: "text", text: rehearsalSaid("parked") }],
+			details: { questions, answers: [], cancelled: true },
+		};
+	}
 	parking.mayHave = true;
 	const pointer = pointerOf(session, {
 		presences: join(stateDir("mesh-workflow"), "presence"),
@@ -451,7 +462,10 @@ export default function ask(pi: ExtensionAPI) {
 
 			// Nobody there to answer: park at once rather than hold the turn.
 			const session = ctx.sessionManager.getSessionId();
-			const gone = absence(runtimeDir());
+			// A rehearsal asks whoever runs it, whose absence nothing reads:
+			// its question stands as its want, and waits out the park's time.
+			const away = () => (rehearsalHere() ? undefined : absence(runtimeDir()));
+			const gone = away();
 			if (gone) return parked(questions, session, gone, parking);
 			const closing = new AbortController();
 			let parkedFor: ParkReason | undefined;
@@ -463,7 +477,7 @@ export default function ask(pi: ExtensionAPI) {
 				{
 					afterMs: PARK_AFTER_MS,
 					everyMs: ABSENCE_EVERY_MS,
-					absent: () => absence(runtimeDir()),
+					absent: away,
 				},
 			);
 			// A call stopped asks nobody: its questions come down with it,

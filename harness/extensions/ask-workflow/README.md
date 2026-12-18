@@ -65,4 +65,10 @@ runtime folder: `quickshell-locked` saying `locked`, or
 nothing keeping the screen awake). With neither, a question parks
 only on the five minutes. The reasoning is in `parking.ts`.
 
+A session its node says was started as a rehearsal
+(`lib/internal/session/rehearsal.ts`) parks nothing. Its question
+stands the five minutes whatever those files say of you, then comes
+down, on no look list, and the agent is told a rehearsal's asks
+reach no person.
+
 Any skill or extension can rely on this tool being available.

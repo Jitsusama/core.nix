@@ -12,6 +12,10 @@ import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../lib/internal/session/no-person.ts";
+import {
+	forgetRehearsal,
+	learnRehearsal,
+} from "../../../lib/internal/session/rehearsal.ts";
 
 /** What would have been said out loud. */
 const rung = vi.hoisted(() => [] as string[]);
@@ -73,6 +77,7 @@ afterEach(() => {
 	vi.useRealTimers();
 	resetAway();
 	forgetNoPerson();
+	forgetRehearsal();
 });
 
 describe("the done chime", () => {
@@ -160,6 +165,18 @@ describe("the done chime", () => {
 
 	it("stays quiet in a session started with no person", async () => {
 		await learnNoPerson(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+		const session = loaded();
+		await session.typed();
+		passes(LOOKED_AWAY_MS);
+		await session.settled();
+		expect(rung).toEqual([]);
+	});
+
+	it("stays quiet in a session started as a rehearsal", async () => {
+		await learnRehearsal(
 			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
 			async () => true,
 		);

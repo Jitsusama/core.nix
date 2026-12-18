@@ -107,11 +107,9 @@ import {
 import { sessionLeft } from "../../lib/internal/session/left.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
+import { rehearsalHere } from "../../lib/internal/session/rehearsal.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
-import {
-	UNWOKEN_ENTRY,
-	type Unwoken,
-} from "../../lib/internal/session/wakers.ts";
+import { UNWOKEN_ENTRY, unwokenOf } from "../../lib/internal/session/wakers.ts";
 import {
 	ownWants,
 	sessionWants,
@@ -178,7 +176,7 @@ import {
 	VOID_UNTOLD,
 	voidUnread,
 } from "./messages.ts";
-import { askedOfNobody, learnsNoPerson } from "./no-person.ts";
+import { askedOfNobody } from "./no-person.ts";
 import {
 	EVERY_NOTICE,
 	type NoticeKind,
@@ -194,7 +192,8 @@ import {
 	heldWant,
 	stopNotice,
 } from "./reach.ts";
-import { freshSettleFirst, SETTLE_FIRST_ENTRY } from "./settle-first.ts";
+import { learnsStart } from "./rehearsal.ts";
+import { freshSettleFirst, sentBackSaid } from "./settle-first.ts";
 import { jobStarter } from "./start-job.ts";
 import { stopJudge, stoppedWhole } from "./stopped-whole.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
@@ -219,7 +218,7 @@ const STOPPED_MESSAGE = "away-stopped";
 const OPENINGS: ReadonlySet<string> = new Set(["startup", "resume"]);
 
 export default function awayWorkflow(pi: ExtensionAPI) {
-	learnsNoPerson(pi);
+	learnsStart(pi);
 	let latest: ExtensionContext | undefined;
 	// The session, where someone can read it: only such a one says a want.
 	const reader = () =>
@@ -290,7 +289,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 * launcher can lead from it to this session.
 	 */
 	const reach = (kind: NoticeKind, notice: Notice | undefined) => {
-		if (!notice || !latest?.hasUI) return;
+		if (!notice || !latest?.hasUI || rehearsalHere()) return;
 		void raiseNotice(
 			kind,
 			signed(notice, latest.sessionManager.getSessionId()),
@@ -473,11 +472,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		);
 		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
-			const unwoken: Unwoken = {
-				line: lastLine(finished.lastText) ?? "",
-				sentBack: verdict.kind === "nudge",
-			};
-			pi.appendEntry(UNWOKEN_ENTRY, unwoken);
+			const line = lastLine(finished.lastText) ?? "";
+			pi.appendEntry(UNWOKEN_ENTRY, unwokenOf(line, verdict.kind === "nudge"));
 		}
 		// A run that says nothing is left for them takes a question back
 		// however it goes on, and a `Blocked:` with its notice, but for
@@ -637,7 +633,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		// Said in the log, so the count of asks reads it as one that did
 		// not reach them; an ask with no person to reach is none of those.
-		if (!nobody) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+		if (!nobody) sentBackSaid(pi, asked);
 		pendingSettleFirst = job;
 		job.onDelivered(() => {
 			if (pendingSettleFirst === job) pendingSettleFirst = undefined;

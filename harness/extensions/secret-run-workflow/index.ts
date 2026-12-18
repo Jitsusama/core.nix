@@ -74,6 +74,10 @@ import {
 } from "../../lib/internal/secrets/secret-ask.ts";
 import { waitForAnswer } from "../../lib/internal/secrets/secret-wait.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
+import {
+	rehearsalGate,
+	rehearsalHere,
+} from "../../lib/internal/session/rehearsal.ts";
 import { sessionWants } from "../../lib/internal/session/wants.ts";
 import { shellHere } from "../../lib/internal/shell/shell-here.ts";
 import { endsWithItsPrompts, runOrHandOff } from "../../lib/jobs/hand-off.ts";
@@ -315,6 +319,10 @@ export default function secretRunWorkflow(pi: ExtensionAPI) {
 			// nobody: refused here, before a wait nothing can answer.
 			const none = noPersonRefusal("asked");
 			if (none) return said(none, true);
+			// A secret released is no rehearsal's want: refused as a gate is.
+			if (rehearsalHere()) {
+				return said(rehearsalGate("releasing a secret to a command"), true);
+			}
 			const asked = params as SecretRunParams;
 			const session = sessionKeyOf(ctx);
 			const env = sessionEnv(session);

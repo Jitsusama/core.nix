@@ -887,6 +887,42 @@ anyone. `PI_SETTLE_FIRST=off` leaves it on. It is not said while the
 person's own machine says they are away, when a run is sent back as
 any other is.
 
+A session its node says was started as a rehearsal runs the road an
+ask takes to you and reaches nobody. It is none of your sessions:
+whoever proves how asks reach you starts one, and its node says so
+at the start, as it says a start has no person; no tool, flag or
+variable makes a session one, and where the word can't be learnt
+the session asks as any other does. Such a session asks as any
+does, so everything above holds for it: its `Needs you:` line is
+sent back once, then said. Three things differ.
+
+- A question, an answer kept to be read and a run ended `Blocked:`
+  are each said with `rehearsal: true` on the want, which your own
+  machine reads to keep the want off every list, bell and count of
+  yours.
+- What releases something is refused as it is laid and never said:
+  an approval gate, a secret's ask, and an act or a hypha's close
+  held for your word, each in a sentence that says to take no other
+  way round. No yes typed in its window is taken for one.
+- Nothing else of it reaches you. A look and a to-do are refused. A
+  question nobody answers comes down after the time it would have
+  been parked, and is never parked on your look list, whatever your
+  screen says of you. No notice is raised on your desktop and the
+  done chime stays silent. What it lands is told to its repository's
+  network and kept on no list of yours.
+- Its log says so in a `session-rehearsal` entry, written once a
+  session as its node answers, which is before its first ask unless
+  the node was silent as it started, and the session is told once,
+  in a message of the same name. The ask sensor counts apart every
+  ask a log makes from that entry on; what it asked before reached
+  you and is counted so. Its `away-settle-first`,
+  `away-ask-carried` and `away-blocked-unwoken` entries each say
+  `rehearsal: true` too, for a reader of one entry alone.
+
+A start its node says has no person is no rehearsal, whatever the
+node says of one: it is refused as the paragraph before this says
+and nothing here changes it.
+
 ## When an Approval Panel Goes Unanswered
 
 An approval panel waits for you, and the session behind it does

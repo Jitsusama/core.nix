@@ -28,6 +28,7 @@
  */
 
 import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
+import { rehearsalHere } from "../../../lib/internal/session/rehearsal.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
@@ -168,6 +169,11 @@ export function steerAsks(
  * and from which surface it proved the asking, none where it proved
  * his own login, and the talk the answer names. Either entry names
  * the approval an answer was given to, where it was given to one.
+ * An answer vouched in a session started as a rehearsal, given to
+ * no approval, says `rehearsal: true`: it answered a rehearsal's
+ * want, which the person's machine lets only the rehearsal's own
+ * hand answer. That is all the session can tell of whose hand it
+ * was, and where it can't it says nothing.
  */
 export function steerVouches(
 	m: Asking,
@@ -212,6 +218,9 @@ export function steerVouches(
 					...(surface === undefined ? {} : { surface }),
 					...(answer.talk === undefined ? {} : { talk: answer.talk }),
 					...toApproval,
+					...(rehearsalHere() && approval === undefined
+						? { rehearsal: true }
+						: {}),
 				});
 			return vouching;
 		}

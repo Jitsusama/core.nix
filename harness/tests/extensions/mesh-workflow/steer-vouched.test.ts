@@ -14,6 +14,10 @@ import {
 import { steerVouches } from "../../../extensions/mesh-workflow/peer/steer-vouched.ts";
 import { steerText } from "../../../extensions/mesh-workflow/steer.ts";
 import { automatedReasonOf } from "../../../lib/internal/automated.ts";
+import {
+	forgetRehearsal,
+	learnRehearsal,
+} from "../../../lib/internal/session/rehearsal.ts";
 import { inboxOf, steerFrom, takenSteers } from "../../../lib/mesh/steer.ts";
 import {
 	type AskedOfNode,
@@ -375,6 +379,30 @@ describe("asking a worker's node whether it laid a steer", () => {
 			{ ...said, name: "1-a.json", at: 5, talk: "answer-1-1" },
 			{ ...said, name: "2-b.json", at: 5 },
 		]);
+	});
+
+	// All a session can tell of whose hand answered: it was a rehearsal's
+	// want, which only the rehearsal's own hand is let answer.
+	it("says an answer taken in a rehearsal was to a rehearsal's want, and never of one given to an approval", async () => {
+		await learnRehearsal(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+		try {
+			const approval = "approval@2026-12-17T06:00:00.000Z";
+			const one = session({ kind: "vouched", vouch: VOUCH });
+
+			await one.vouches(ASKED, { talk: "answer-7-1" });
+			await one.vouches(ASKED, { talk: "answer-7-2", approval });
+
+			expect(one.entries).toMatchObject([
+				{ type: ANSWER_VOUCHED, talk: "answer-7-1", rehearsal: true },
+				{ type: ANSWER_VOUCHED, talk: "answer-7-2", approval },
+			]);
+			expect(one.entries[1]).not.toHaveProperty("rehearsal");
+		} finally {
+			forgetRehearsal();
+		}
 	});
 
 	it("says which approval an answer its node vouched for was given to", async () => {

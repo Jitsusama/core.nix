@@ -17,6 +17,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
+import { rehearsed } from "../../lib/internal/session/rehearsal.ts";
 import { askIn } from "./asking.ts";
 import { type HereWants, rests } from "./here.ts";
 import {
@@ -31,7 +32,7 @@ import {
 	type CarriedAsk,
 	carriedAsk,
 	EARLIER_ASK_ENTRY,
-	SETTLE_FIRST_ENTRY,
+	sentBackSaid,
 	unreadAskText,
 } from "./settle-first.ts";
 
@@ -90,7 +91,7 @@ export function askJudge(
 	let weighing = false;
 	const log = (entry: CarriedAsk) => {
 		if (entry.did === "weighed-at-return") weighing = true;
-		pi.appendEntry(EARLIER_ASK_ENTRY, entry);
+		pi.appendEntry(EARLIER_ASK_ENTRY, rehearsed(entry));
 	};
 	return {
 		log,
@@ -109,7 +110,7 @@ export function askJudge(
 				{ triggerTurn: false },
 			),
 		weigh: (content, asked) => {
-			if (asked !== undefined) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+			if (asked !== undefined) sentBackSaid(pi, asked);
 			pi.sendMessage(
 				{ customType: WEIGH_MESSAGE, content, display: true },
 				{ triggerTurn: true },

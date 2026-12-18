@@ -12,6 +12,8 @@
  * before `emit` returns.
  */
 
+import { type Rehearsed, rehearsed } from "./rehearsal.ts";
+
 /**
  * The log entry away mode leaves when a resting run has nothing to wake
  * it, sent back or resting, for the learning sensor to count: its data
@@ -19,12 +21,20 @@
  */
 export const UNWOKEN_ENTRY = "away-blocked-unwoken";
 
-/** What {@link UNWOKEN_ENTRY} records. */
-export interface Unwoken {
+/**
+ * What {@link UNWOKEN_ENTRY} records, with `rehearsal: true` where
+ * its session was started as a rehearsal.
+ */
+export interface Unwoken extends Rehearsed {
 	/** The run's `Blocked:` or `Waiting:` line. */
 	readonly line: string;
 	/** Whether it was sent back, rather than left to rest. */
 	readonly sentBack: boolean;
+}
+
+/** What {@link UNWOKEN_ENTRY} records of a run resting on `line`. */
+export function unwokenOf(line: string, sentBack: boolean): Unwoken {
+	return rehearsed({ line, sentBack });
 }
 
 /** Asked on the bus; the payload is a {@link WakersAsk}. */

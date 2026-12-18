@@ -9,12 +9,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
 	askedOfNobody,
 	learnsNoPerson,
-} from "../../../extensions/away-workflow/no-person.ts";
+} from "../../../../extensions/away-workflow/no-person.ts";
 import {
 	forgetNoPerson,
 	noPersonHere,
 	noPersonSaid,
-} from "../../../lib/internal/session/no-person.ts";
+} from "../../../../lib/internal/session/no-person.ts";
 
 const ROOM = { MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" };
 

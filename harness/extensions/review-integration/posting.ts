@@ -96,6 +96,10 @@ import {
 	noneBehindSaid,
 	personBehind,
 } from "../../lib/internal/session/person-behind.ts";
+import {
+	rehearsalGate,
+	rehearsalHere,
+} from "../../lib/internal/session/rehearsal.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
 import { biddenFor, spelled } from "./bidden/bidden-for.ts";
 import { type HeldRow, NOBODY_BID, rowFor } from "./bidden/held-row.ts";
@@ -306,6 +310,8 @@ const LEFT =
  * held before it. One a typed yes has met and that is refused still
  * is held no more anew: its refusal says what became of the yes,
  * and the road. A session started with no person is laid none,
+ * one started as a rehearsal is kept nothing and told so, since no
+ * rehearsal's hand gives a yes (rehearsal.ts),
  * and a row is promised only where something shows the session's
  * rows to them: a pi with no interface and no mesh says its rows to
  * nobody. An act they left on its row is said as left. Any other
@@ -321,6 +327,8 @@ function heldForYes(
 	const what = `${HELD[act]} ${change.label}`;
 	const key = yesKey(act, change.url ?? change.label);
 	const own = takesItsOwnYes(act);
+	// No rehearsal's hand gives a yes: nothing is kept for one.
+	if (rehearsalHere()) return ` ${rehearsalGate(what)}`;
 	const after = afterTheirYes(session, key);
 	if (after !== undefined) return ` ${after}`;
 	const fresh = noteWanted(session, key, what, Date.now(), {
