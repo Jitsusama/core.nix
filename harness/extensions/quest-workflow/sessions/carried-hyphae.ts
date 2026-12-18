@@ -7,8 +7,9 @@
  * it says was carried on, or says nothing of, is over where its hypha
  * is one nobody will come back to, and a hypha that lists the folder
  * among its trees keeps it while it is not. So this reads which
- * hyphae name a tree's sessions, in a README or beside it where a
- * room keeps its own, and which list its folder for this machine, and
+ * hyphae name a tree's sessions, in a README or in any machine's file
+ * of its sessions beside it, kept there or taken out, and which list
+ * its folder for this machine, and
  * says of each whether nobody will come back to it: by the one
  * judgement the pass over ended hyphae's trees goes by
  * (`ended-trees-swept.ts`), with its conditions and its refusals. A
@@ -17,6 +18,15 @@
  * It says, too, the sessions the cells present on this machine's mesh
  * run as, from every machine its node brings: one of those keeps its
  * tree whatever its hypha, since a session may have taken up another.
+ *
+ * Every machine's file is read, not this machine's alone, since a
+ * session carried on is taken out of the file of the machine it left
+ * and written into the next one's: on 18 December 2026 the first
+ * listing on two cloud machines kept 44 trees whose sessions had been
+ * carried on, each saying no hypha read there named its session,
+ * while the hypha's record stood there with another machine's file
+ * naming it. A file that is there and can't be read leaves the whole
+ * reading unsaid: it may name a session for a hypha that lives.
  *
  * It doesn't ask whether the node is there, as the pass over ended
  * hyphae's trees does before it reads the cells present: the pass it
@@ -39,8 +49,12 @@ import type {
 	HyphaOfCarried,
 } from "../../../lib/core/work/carried-swept.ts";
 import { resolvedPath } from "../../../lib/core/work/in-use.ts";
+import { LeftUnread } from "../../../lib/internal/carry/beside-record.ts";
 import type { QuestEntry } from "../../../lib/internal/quest/discovery/discovery.ts";
-import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
+import {
+	everySeatsSessions,
+	sessionsRead,
+} from "../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
 import {
 	cellsPresent,
@@ -71,22 +85,45 @@ export async function hyphaeOfCarried(
 	const sessions = new Set(trees.flatMap((tree) => tree.sessions));
 	const folders = new Set(trees.map((tree) => resolvedPath(tree.path)));
 	const found = new Map<string, Found>();
+	const passed = new Set<string>();
 	const asked = (entry: QuestEntry): boolean => {
 		const { id, sessions: named, trees: listed } = entry.doc.frontMatter;
-		const names = sessionsRead(entry.dir, named ?? [])
-			.map((one) => one.id)
-			.filter((one) => sessions.has(one));
+		// Asked more than once of each hypha, and read once.
+		if (found.has(id)) return true;
+		if (passed.has(id)) return false;
+		const beside = everySeatsSessions(entry.dir).flatMap((seat) => [
+			...seat.sessions.map((one) => one.id),
+			...seat.gone,
+		]);
+		const names = [
+			...new Set([
+				...sessionsRead(entry.dir, named ?? []).map((one) => one.id),
+				...beside,
+			]),
+		].filter((one) => sessions.has(one));
 		const lists = treesHere(listed ?? [])
 			.map((tree) => resolvedPath(tree.path))
 			.filter((path) => folders.has(path));
-		if (names.length + lists.length === 0) return false;
+		if (names.length + lists.length === 0) {
+			passed.add(id);
+			return false;
+		}
 		found.set(id, { id, dir: entry.dir, names, lists });
 		return true;
 	};
-	const ended = await endedHyphae(
-		{ ...asking, sight: { node: NODE_ANSWERED, ...asking.sight } },
-		asked,
-	);
+	let ended: Awaited<ReturnType<typeof endedHyphae>>;
+	try {
+		ended = await endedHyphae(
+			{ ...asking, sight: { node: NODE_ANSWERED, ...asking.sight } },
+			asked,
+		);
+	} catch (error) {
+		if (!(error instanceof LeftUnread)) throw error;
+		return {
+			none: `a machine's file of a hypha's sessions couldn't be read, and it may name a session for a hypha that lives: ${error.message}`,
+			once: "that is mended",
+		};
+	}
 	if (!Array.isArray(ended)) return ended;
 	let present: Set<string>;
 	try {

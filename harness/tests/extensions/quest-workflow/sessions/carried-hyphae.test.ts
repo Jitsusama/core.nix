@@ -5,6 +5,7 @@
  * and why none of it is said where the reading isn't whole.
  */
 
+import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hyphaeOfCarried } from "../../../../extensions/quest-workflow/sessions/carried-hyphae.ts";
@@ -15,6 +16,10 @@ import type {
 } from "../../../../lib/core/work/carried-swept.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
+import {
+	keepSeatSessions,
+	seatSessionsPath,
+} from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { succeeded } from "../_helpers.ts";
 import { fixture, questWithTrees } from "../support/sealed-trees.ts";
 
@@ -117,6 +122,49 @@ describe("what the hyphae say of a tree a carry brought", () => {
 		expect(word.listing(path)).toMatchObject([{ id: state.questId }]);
 		expect(word.naming("sess-of-another")).toEqual([]);
 		expect(word.listing(join(fixture.root, "carried"))).toEqual([]);
+	});
+
+	it("names the hypha another machine's file beside its README names the session in, kept there or taken out", async () => {
+		const { state, seal } = await questWithTrees();
+		const dir = state.questDir ?? "";
+		// Carried on from kestrel to osprey, and from osprey on again.
+		keepSeatSessions(dir, { sessions: [], gone: ["sess-went"] }, "kestrel");
+		keepSeatSessions(
+			dir,
+			{ sessions: [{ id: "sess-far", status: "detached" }], gone: [] },
+			"osprey",
+		);
+		succeeded(await seal("conclude"));
+
+		const word = read(
+			await said([
+				{ path: join(fixture.root, "carried"), sessions: ["sess-far"] },
+				{ path: join(fixture.root, "other"), sessions: ["sess-went"] },
+			]),
+		);
+
+		expect(word.naming("sess-far")).toMatchObject([
+			{ id: state.questId, ended: "is sealed" },
+		]);
+		expect(word.naming("sess-went")).toMatchObject([{ id: state.questId }]);
+	});
+
+	it("says nothing where a machine's file of a hypha's sessions can't be read", async () => {
+		const { state } = await questWithTrees();
+		const dir = state.questDir ?? "";
+		keepSeatSessions(dir, { sessions: [], gone: ["sess-went"] }, "osprey");
+		chmodSync(seatSessionsPath(dir, "osprey"), 0o000);
+
+		try {
+			expect(await said([carried()])).toMatchObject({
+				none: expect.stringContaining(
+					"a machine's file of a hypha's sessions couldn't be read",
+				),
+				once: "that is mended",
+			});
+		} finally {
+			chmodSync(seatSessionsPath(dir, "osprey"), 0o644);
+		}
 	});
 
 	it("says the sessions the cells present on the mesh run as", async () => {
