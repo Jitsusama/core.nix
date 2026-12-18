@@ -896,8 +896,12 @@ impl Inputs {
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
     /// With it, whether one may have moved by more than the sessions'
-    /// fields: a landing seen, a shut session placed or the list read,
-    /// which the floor makes every record for (weighed.rs's `Moved`).
+    /// fields: a landing withdrawn kept, a shut session placed or the
+    /// list read, which the floor makes every record for (weighed.rs's
+    /// `Moved`). A landing seen is not one of those: the field that
+    /// says it is told at a pace (weighed.rs's `PACED`), and where no
+    /// field moved with it, every record is made as for any move no
+    /// field names.
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
         // Read whole, it's counted as moving them by more than how they do.
         self.sessions_moved += 1;
@@ -946,8 +950,8 @@ impl Inputs {
             .flatten()
             .filter_map(|said| self.sessions.get(said["key"].as_str()?));
         let withdrawn = self.withdrawn_by(named.map(Session), ms);
-        let beside = self.keep_withdrawn(&withdrawn, paths) || landed || placed || read;
-        (moved || beside, beside)
+        let beside = self.keep_withdrawn(&withdrawn, paths) || placed || read;
+        (moved || landed || beside, beside)
     }
 
     /// The landings `sessions` say they withdrew that aren't kept so
@@ -4474,6 +4478,65 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    // A landing a session held says is told at the watch's pace, as
+    // its step is (weighed.rs's `PACED`). Made whole for at once, it
+    // was what most often moved the rows by more than the sessions'
+    // fields at rest (journal, 2026-12-18). It is kept as it is heard
+    // all the same, so the whole making owed serves it.
+    #[test]
+    fn a_landing_seen_is_kept_as_heard_and_made_at_the_pace() {
+        let folder = std::env::temp_dir().join(format!("agents-seen-paced-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let now = i64::try_from(clock::now_ms()).expect("a time");
+        let said = |listed: &str, step: &str, landings: &[i64]| {
+            let landing = |one: &i64| {
+                json!({"ref": format!("o#{one}"), "what": "A change",
+                    "person": "Open Agents and try the new bar.", "at": now + one})
+            };
+            let landings: Vec<Value> = landings.iter().map(landing).collect();
+            Heard::Sessions(json!({listed: [{"key": "session:p", "standing": "running",
+                "here": false, "presence": {"addresses": ["P"], "session": "s-p",
+                "step": step, "landings": landings}}]}))
+        };
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        // What a turn made `after` ms on, a watch next told `told_in` ms
+        // later: whether a making ran, whether the sessions moved by
+        // more than their fields, whether the move was left to the
+        // pace, and how many landings Landed reads.
+        let mut turn = |said: Option<Heard>, (after, told_in): (u64, u64)| {
+            floor.paced(Some(Duration::from_millis(told_in)));
+            let at = (start + Duration::from_millis(after), now);
+            let said = said.into_iter().collect();
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            let (records, _) = inputs.landed();
+            let landed = records.iter().filter(|one| one["kind"] == "landed");
+            let found = &inputs.weighing;
+            (made.is_some(), found.beside, found.left, landed.count())
+        };
+        let listed = turn(Some(said("records", "reading", &[-2_000])), (0, 10_000));
+        let seen = turn(
+            Some(said("changed", "writing", &[-1_000, -2_000])),
+            (2_000, 8_000),
+        );
+        let paced = turn(None, (9_500, 500));
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (listed, seen, paced),
+            (
+                (true, true, false, 1),
+                (false, false, true, 2),
+                (true, false, false, 2)
+            ),
+            "the sessions first listed are made for at once; a landing one of them \
+             says then, with a step, makes nothing, is left to the pace and is \
+             read by Landed all the same; and the whole making owed is made as \
+             the watch is next told"
+        );
+    }
+
     #[test]
     fn what_joel_reads_of_the_landings_is_kept() {
         let folder = std::env::temp_dir().join(format!("agents-landed-{}", std::process::id()));
@@ -5210,7 +5273,10 @@ pub(crate) mod tests {
         // A job waited on long past its time among them, which marks
         // its cell stuck.
         let late = json!([{"job": "j7", "until": 1_000}]);
-        let others = [json!(7), json!(true), late, Value::Null];
+        // And a landing of now, which Landed keeps and reads.
+        let landing = json!([{"ref": "o#1", "what": "A change", "at": clock::now_ms(),
+            "person": "Open Agents and try the new bar."}]);
+        let others = [json!(7), json!(true), late, landing, Value::Null];
         let keys = ["a", "far", "lost", "park", "done"].map(|key| format!("session:{key}"));
         let fields = crate::weighed::PACED.iter().chain(&crate::weighed::STANDS);
         let (mut spared, mut unspared, mut differ) = (0, Vec::new(), Vec::new());
