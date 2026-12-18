@@ -51,8 +51,8 @@ describe("a finished job's summary, as its registry says it", () => {
 
 		const text = posted[0]?.text ?? "";
 		expect(text.length).toBeLessThanOrEqual(MAX_SUMMARY_CHARS);
-		expect(text.startsWith("Failed. `make` exited 1 after 3 minutes.")).toBe(
-			true,
+		expect(text.split("\n")[0]).toBe(
+			"Failed. `make` exited 1 after 3 minutes.",
 		);
 		expect(text.split("\n").at(-1)).toBe("Full output: /tmp/s-1-j1.log");
 		expect(text, "nothing of it is cut by the registry").not.toContain(
@@ -138,7 +138,7 @@ describe("how a job ended, as its registry keeps it", () => {
 		const job = jobs.start({ kind: "shell", label: "make" });
 		job.finish(ended("built"));
 
-		expect(job.withdraw()).toBe(true);
+		expect(job.withdraw(), "the result is taken back").toBe(true);
 
 		expect(jobs.endOf(job.id)).toBeUndefined();
 	});

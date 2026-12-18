@@ -137,7 +137,7 @@ describe("what a handed-off call says as it ends", () => {
 		);
 
 		expect(kept).toEqual([]);
-		expect(outcome.summary.endsWith(trailer)).toBe(true);
+		expect(outcome.summary.split("\n").at(-1)).toBe(trailer);
 		expect(outcome.summary.match(/Full output: /g)).toHaveLength(1);
 		expect(outcome.said.kept).toBe("/tmp/pi-bash-1.log");
 	});
@@ -194,6 +194,6 @@ describe("what a handed-off call says as it ends", () => {
 		);
 
 		expect(outcome.said.output).toHaveLength(SAID_CHARS);
-		expect(output.endsWith(outcome.said.output)).toBe(true);
+		expect(outcome.said.output).toBe(output.slice(-SAID_CHARS));
 	});
 });
