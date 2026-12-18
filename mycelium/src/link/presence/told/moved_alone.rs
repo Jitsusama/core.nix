@@ -29,9 +29,28 @@
 //! found every session as it had judged it. Where any of that is otherwise the pass is whole, as is
 //! every pass anything else wakes: a minute's keep, a session's pace
 //! come due, an answer of the node's, a word of the other end's. A
-//! link that tells few of its machine's sessions, one that tells the
-//! machine that made its own who lives beside it, and an end that
-//! says its node's going pass whole at every wake.
+//! link that tells the machine that made its own who lives beside
+//! it, and an end that says its node's going, pass whole at every
+//! wake.
+//!
+//! A worker's link with a worker beside it tells few of its
+//! machine's sessions, and which it tells turns on who lives here
+//! and which the link has said, never on a word of one. So it
+//! weighs what moved as any link does, and a word of a session it
+//! leaves that worker untold of is weighed by none. One that tells
+//! few to an end yet to say its machine, or to one a reach holds,
+//! passes whole at every wake: what that end is told may turn with
+//! what it is heard to be.
+//!
+//! Such a link says with its machine which machines its own links,
+//! read from every presence ([`stubs::reach::Reach::linked`]). They move with
+//! where a session lives, whether it lives, whether it is reached
+//! and whether another node told it, and a pass of what moved
+//! stands on the first three. So where no session living elsewhere
+//! came to be told by another node, or to be told by its own, and
+//! none this end says still is waiting to be said gone, the
+//! machines are as last said and no presence is read for them
+//! ([`End::links_stand`]).
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -269,7 +288,9 @@ impl<S: Store> End<S> {
         let Some(mut moved) = self.own_moved(&read, Instant::now()) else {
             return self.pass_whole(read, None, writing).await;
         };
-        self.relink(&read.reading, writing).await?;
+        if !self.links_stand(&read.reading) {
+            self.relink(&read.reading, writing).await?;
+        }
         let told = self.stubs_told(&read.reading);
         if !self.stubs_moved_into(told.as_deref(), &mut moved) {
             return self.pass_whole(read, Some(Told(told)), writing).await;
@@ -284,11 +305,14 @@ impl<S: Store> End<S> {
     /// note): none where it must be whole.
     fn own_moved(&self, read: &Read<Arc<store::Carried>>, now: Instant) -> Option<Living> {
         let passed = self.passed.as_ref()?;
-        let stands = !self.homed.tells_few()
+        // Two workers, each heard to be one: the only end told few
+        // whose telling turns on nothing it has yet to say.
+        let beside = self.homed.siblings();
+        let stands = (beside || !self.homed.tells_few())
             && !self.tells_maker()
             && self.says_going().is_none()
             && self.told_first.is_empty()
-            && self.judging.interest.is_some() == self.worker
+            && self.judging.interest.is_some() == (self.worker || beside)
             && (Arc::ptr_eq(&passed.held, &read.held) || passed.held == read.held)
             && passed.ended.same(&read.ended)
             && self.judging_stands(&read.first, now)
@@ -317,7 +341,9 @@ impl<S: Store> End<S> {
             if lives != self.lives_here(before, boot.as_deref()) {
                 return None;
             }
-            if !lives {
+            // One the other end is left untold of is said by no
+            // pass, and its word moves none into its place.
+            if !lives || self.untold.contains(&presence.session) {
                 continue;
             }
             // One newly held, or held no more, is asked of the node.
@@ -332,18 +358,46 @@ impl<S: Store> End<S> {
     }
 
     /// Whether what the other end's own sessions work in, as
-    /// `reading` holds them ([`interest::Interest::of`]), is what
-    /// the last whole pass judged every session by: then a word of
-    /// one of them moves nothing that end reads of any other. Only
-    /// a worker by its way in is weighed so. Any other end, a
-    /// machine beside this one among them, is read by more than
-    /// that, and a word of its own session passes whole.
+    /// `reading` holds them, is what the last whole pass judged
+    /// every session by: then a word of one of them moves nothing
+    /// that end reads of any other. A worker by its way in is read
+    /// by what its sessions work in ([`interest::Interest::of`]),
+    /// and a worker beside this one by who they are as well
+    /// ([`interest::Interest::beside`]), each as a whole pass reads
+    /// it. Any other end is read by more than that, and a word of
+    /// its own session passes whole.
     fn read_by_the_same(&self, reading: &Reading) -> bool {
-        if !self.worker {
+        let read_by = if self.worker {
+            interest::Interest::of(reading, &self.other)
+        } else if self.homed.siblings() {
+            interest::Interest::beside(reading, &self.other)
+        } else {
+            return false;
+        };
+        self.judging.interest.as_ref() == Some(&read_by)
+    }
+
+    /// Whether the machines this end says its own links stand as it
+    /// last said them, by what moved between the last pass and
+    /// `reading` alone, so that no presence is read for them (this
+    /// file's note): its node tells no stubs, none it says still
+    /// waits to be said gone, and no session living elsewhere came
+    /// to be told by another node or by its own.
+    fn links_stand(&self, reading: &Reading) -> bool {
+        let Some(passed) = self.passed.as_ref() else {
+            return false;
+        };
+        if self.unstubbed.is_some() || !self.linked.leaving.is_empty() {
             return false;
         }
-        let read_by = interest::Interest::of(reading, &self.other);
-        self.judging.interest.as_ref() == Some(&read_by)
+        let Some(places) = between(&passed.reading, reading) else {
+            return false;
+        };
+        let relayed = |one: &store::Presence| one.body.get(stubs::RELAYED_FROM).is_some();
+        places.iter().all(|nth| {
+            let (before, after) = (&passed.reading.presences[*nth], &reading.presences[*nth]);
+            after.elsewhere.is_none() || relayed(before) == relayed(after)
+        })
     }
 
     /// Puts into `moved` the stub of each session whose stub, as the

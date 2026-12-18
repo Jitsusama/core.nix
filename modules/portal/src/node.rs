@@ -337,7 +337,7 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
 /// What he gave goes under the word the steer says it by.
 fn seeing(answer: &Answer, now: i64) -> Value {
     let (field, called) = match &answer.names {
-        Names::Want(want) => ("want", want),
+        Names::Want(want) | Names::Approval(want) => ("want", want),
         Names::Look(look) => ("look", look),
     };
     let mut steer = json!({"act": "answer", "from": "joel", "at": cells::stamp(now)});

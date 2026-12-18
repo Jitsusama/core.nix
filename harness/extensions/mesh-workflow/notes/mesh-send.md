@@ -39,11 +39,20 @@ session ran on, said as that since it may be another
 cell's; that the machine is out of reach or stopped as the
 node's `Machines` says, or that its cell ended, where the
 hypha is sealed or the machine it went from is ready, or
-either where no node says; then the hypha with its status,
+either where no node says, said as that no record says why.
+Where the node's record of the going keeps the session's last
+presence, an end the session said is told with its time, over
+how the machine stands, and a link that dropped with no end
+said is told as the machine out of reach since then. Then the
+hypha with its status,
 or the machine that keeps its record; and the way: the
 address of each other cell showing a presence on that
 hypha, or with none, `hypha show` with its id and
-`mesh_send` to `need`. One the node let go while its work
+`mesh_send` to `need`, and after those the cell a record
+names for what it left: the one its hypha's record says
+asked for it (its `asker` line, or the cell its work split
+from), or else the one the node says started its session.
+One the node let go while its work
 was being carried to another machine is said as that
 instead, for an hour from when the carry began: carried
 from which machine to which and since when, to be sent
@@ -51,6 +60,21 @@ again once `mesh_groups` lists it there; past the hour,
 only that it left in a carry and no machine has told of it
 since. A tag no record knows is refused as
 an address nobody in this realm goes by.
+An answer to an asker the node let go, held to the two
+minutes above, goes by the same reading
+(`send-gone-asker.ts`). Where the asker's session shows
+a presence under another address, its own id's or one its last
+presence listed, the answer goes there and says so. Where the
+node's record holds no end of the session and its machine is
+out of reach or stopped, as `Machines` says or as the mark the
+node laid when the link dropped says, and its hypha isn't
+sealed, the answer is written and kept, not refused: a node
+holds a line for an address until a session says that address
+again, and the line stands here for the week it is kept. It
+is said as kept and unread, and counts as the question
+answered. An asker that ended, is in a carry, or of which no
+record says which is refused in the words above. A plain send
+to such a cell is refused as before, whatever became of it.
 A finding of its own, one that answers and replaces nothing,
 refused for one such cell alone takes that way by itself: it
 is written to each other cell showing a presence on the

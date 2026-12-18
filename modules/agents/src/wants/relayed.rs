@@ -154,12 +154,50 @@ pub(super) fn words_refused(record: &Value, said: &Value, address: &str) -> Opti
     let picks = said["value"]
         .as_str()
         .is_some_and(|value| !value.is_empty());
-    (!picks).then(|| {
-        format!(
-            "{address} lives on {on}, and only the choices it shows can be picked from \
-             here: say this on {on}"
-        )
-    })
+    (!picks).then(|| stays(address, on))
+}
+
+/// The one line said of words for the session at `address`, which
+/// lives `on` a machine this one only hears of: that they went
+/// nowhere, and where they are said. Said wherever such words are
+/// handed the daemon, an answer's or a talk's (main.rs), so the
+/// person reads one sentence whichever field the words were typed in.
+#[must_use]
+pub fn stays(address: &str, on: &str) -> String {
+    format!(
+        "{address} lives on {on}, and only the choices it shows can be picked from \
+         here: say this on {on}"
+    )
+}
+
+/// The daemon's answer to a talk `said` for a session `routes` says
+/// this machine only hears of: refused before the node is asked, in
+/// [`stays`]' line, so the shell lays the words back where they were
+/// typed. None for any other ask, and for a talk to any other session.
+/// A talk the node was handed for such a session it refuses too, but
+/// in words that name no field, and only after the shell let the words
+/// go (DM2UB0's ruling, 2026-12-18).
+pub fn talk_refused(said: &Value, routes: &crate::tell::Routes) -> Option<Value> {
+    if said["ask"] != "talk" {
+        return None;
+    }
+    let address = said["address"].as_str()?;
+    let on = routes.lives_on(address)?;
+    eprintln!("{}", kept_back(address, &on));
+    Some(json!({"error": {"code": "refused", "message": stays(address, &on)}}))
+}
+
+/// The journal's line of words handed the daemon for the session at
+/// `address`, which lives `on` a machine this one only hears of:
+/// that they were sent nowhere, and nothing of what they said.
+#[must_use]
+pub fn kept_back(address: &str, on: &str) -> String {
+    format!(
+        "agents: words of the person's for a session on another machine, {} on {}: \
+         sent nowhere, refused and said",
+        quoted(address),
+        quoted(on)
+    )
 }
 
 /// The journal's line of a press on the row of the session at

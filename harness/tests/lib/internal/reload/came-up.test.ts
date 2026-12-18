@@ -9,6 +9,7 @@ import {
 	cameUpOn,
 	commitOf,
 	countByLaid,
+	LONG_DOWN_MS,
 	ON_A_TREE,
 	RestartsRead,
 	sayCount,
@@ -59,6 +60,20 @@ describe("the mark a pi writes as it comes up", () => {
 			asked: at(0),
 			at: at(9_000),
 		});
+	});
+
+	it("keeps how long the session was down, from the bound on", () => {
+		const branch = [asking(0)];
+		const up = (ms: number) => cameUpOn(branch, NEW, NOON + 3_000, NOON + ms);
+
+		expect(up(LONG_DOWN_MS - 1), "inside it, the mark as it was").toEqual({
+			laid: NEW,
+			runs: NEW,
+			asked: at(0),
+			at: at(LONG_DOWN_MS - 1),
+		});
+		expect(up(LONG_DOWN_MS)?.downMs, "at it").toBe(LONG_DOWN_MS);
+		expect(up(9_424_991)?.downMs, "hours past it").toBe(9_424_991);
 	});
 
 	it.each<[string, unknown[], number]>([

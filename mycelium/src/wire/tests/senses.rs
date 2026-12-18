@@ -46,10 +46,10 @@ fn a_machines_senses_and_what_it_is_told_read_by_either_word_and_write_the_older
 // answer one word before the lines it opens.
 #[test]
 fn a_places_sense_is_written_as_a_place_writes_it_by_hand() {
-    let asked = Request::Sense {
+    let asked = Request::Sense(crate::wire::SenseAsked {
         senses: vec!["cells/tern on=state".to_owned()],
         after: 7,
-    };
+    });
     let written = serde_json::to_value(&asked).expect("it writes");
     assert_eq!(
         written,
@@ -59,10 +59,10 @@ fn a_places_sense_is_written_as_a_place_writes_it_by_hand() {
     let unread = r#"{"Sense":{"senses":["machines/tern"]}}"#;
     assert_eq!(
         serde_json::from_str::<Request>(unread).expect("an ask reads"),
-        Request::Sense {
+        Request::Sense(crate::wire::SenseAsked {
             senses: vec!["machines/tern".to_owned()],
             after: 0
-        },
+        }),
         "a count left out is none"
     );
     assert_eq!(

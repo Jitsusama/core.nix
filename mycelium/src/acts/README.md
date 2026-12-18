@@ -42,7 +42,8 @@ What `../acts.rs` keeps apart from itself:
   The seconds a row may name and what one in no shape held, for the
   node's log, and what refuses a strictly fenced asker, an ask that
   names no session, and a session the node saw no line to or none
-  new enough. What the node saw is the node's to keep
+  new enough, or none since its machine's mark said the person went
+  away. What the node saw is the node's to keep
   (`../node/marks/written.rs`). Its cases are in
   `typed_within_row.rs` and with the node's.
 - `typed_within_row.rs`: the cases of a row that names the seconds
