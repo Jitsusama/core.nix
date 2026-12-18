@@ -814,9 +814,9 @@ the second without the first; [`src/acts/home.rs`][home]).
 - Its record says where the done stands as a far one's does, its row
   done through each: `owed` a minute unsent, `resting` while its
   session has ended and no session has its hypha loaded, `awaiting`
-  once handed over with no word of its session's yet. No surface
-  reads them on a to-do of the folder's yet: History shows such a
-  done as plain done by him.
+  once handed over with no word of its session's yet. History reads
+  them from the record, and leads the done's row with where it
+  stands, as a far one's does.
 - One its session turns back leaves the file, so its row stands again
   with `turnedBack`, and a done there sends it anew. One turned back
   by a session the node says has the to-do's hypha loaded no longer
@@ -839,14 +839,17 @@ the second without the first; [`src/acts/home.rs`][home]).
 
 What it does not do:
 
-- For You weighs the folder's rows itself, from the node's telling of
-  the folder and its own read of the file, and reads none of this
-  from the daemon's records. A raising reaches it by the node and
-  the moved file by the daemon, in no order: where the node's comes
-  first, the row shows and may ring for the moment until the file is
-  read again. And nothing the daemon says on a folder's record
-  reaches it: a row back `untold`, or turned back, reads there as
-  one never answered.
+- For You reads a to-do of the folder's from its record wherever the
+  daemon has told one: its list from `state`, his word from `joel`,
+  and a row back `untold` or turned back as the record says it, so a
+  raising the node tells first shows no row while the record says
+  done. One the daemon has told no record of, and every one while
+  the daemon has yet to answer, it weighs itself from the node's
+  telling of the folder and its own read of the file, and there the
+  row shows and may ring for the moment until the file is read
+  again. Its bell is still its own memory of what it rang for:
+  `rose` is read only for `untold`, and no `noticed` is asked for a
+  folder's key.
 - A session whose presence names no to-dos it holds, as a harness
   from before it took a done names none, is never said to have a
   hypha loaded, so it is told nothing and its row comes back on a
