@@ -153,6 +153,18 @@ in order and says each step:
    in all,
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
+   The carry finds a done file, or a session's refusal, by looking at
+   that handover: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. Where the machine's kernel
+   gives a watch on a folder, as Linux does, one landing in the
+   handover ends the wait for the next look. A handover is made by
+   the first session that carries into it, so where none stands as
+   the carry begins the watch is kept on the nearest folder above it
+   that stands, no higher than the folder of every quest's scratch,
+   and is laid on the handover as that is made. That folder is
+   opened by its own name in the one above, never through a link,
+   since each is the sessions' to write. What lands where no watch
+   is laid is found by the next look.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
    session held.
    A done file may say as `sessionParent` the log its session's file
