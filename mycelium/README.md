@@ -1092,8 +1092,9 @@ The harness mesh's messages and presence, carried between machines:
   there, opened past no link, of 4,096 bytes at the most, whose
   first line reads `released MACHINE` with the node's own
   machine: the node reads no more of it and holds it to no owner,
-  and root judges, as it reads the request, who laid the word,
-  how old it is and whether its keeper lists the machine again.
+  and who laid the word, how old it is and whether its keeper
+  lists the machine again are root's to judge as it reads the
+  request.
   Once the word has lain as it is and nothing has been on the
   machine for 300 s together, weighed as at a look, the node
   keeps a line in a day's file beside its request, in

@@ -28,9 +28,10 @@
 //! so a word copied with an image releases no other machine. The
 //! node reads nothing more of it and holds it to no owner, since
 //! its keeper is not root: whoever may write there can have the
-//! node ask, and no more than ask. Root, as it reads the request,
-//! judges who laid the word, how old it is and whether its keeper
-//! lists the machine again.
+//! node ask, and no more than ask. Who laid the word, how old it is
+//! and whether its keeper lists the machine again are root's to
+//! judge as it reads the request: no reader of it is in this
+//! crate.
 //!
 //! The count is the node's own and in memory alone. It runs while
 //! the word lies as it did and nothing keeps the machine up, by the
