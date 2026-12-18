@@ -412,6 +412,12 @@ export {
 	ownerRepoFromKey,
 } from "./providers/github/claims.ts";
 export { createGitHubProvider } from "./providers/github/index.ts";
+export {
+	type CheckoutSearch,
+	type HostWrites,
+	hostWritesIn,
+	writesAnywhere,
+} from "./providers/host-writes.ts";
 export type { QueuePosture, QueueRefusal, QueueState } from "./queue.ts";
 export { queueRefusal } from "./queue.ts";
 export type {

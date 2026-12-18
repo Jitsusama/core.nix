@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::first;
 
 pub mod agents;
+pub mod refresh;
 pub mod sent;
 
 /// The sets the table declares, each with the depth its rule matches at.
@@ -208,22 +209,58 @@ fn is_session(comm: &str, unit: &str) -> bool {
     comm == "pi" || (comm == "node" && host())
 }
 
+/// Only direct children of these slices can pass `session_unit`. A task
+/// may move or appear twice while cgroup.procs is read, so deduplicate
+/// and still ask proc where each candidate actually lives.
+fn candidates(root: &Path) -> Option<Vec<u32>> {
+    let mut pids = Vec::new();
+    let users = managers(root);
+    if users.is_empty() {
+        return None;
+    }
+    for manager in users {
+        for slice in ["app.slice", "agents.slice"] {
+            let units = match fs::read_dir(root.join(&manager).join(slice)) {
+                Ok(units) => units,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(_) => return None,
+            };
+            for entry in units {
+                let unit = entry.ok()?;
+                if unit.file_type().ok()?.is_dir() {
+                    // An unreadable list sends the whole scan back to proc,
+                    // so a unit that just went cannot hide other sessions.
+                    let members = fs::read_to_string(unit.path().join("cgroup.procs")).ok()?;
+                    for pid in members.lines() {
+                        pids.push(pid.parse().ok()?);
+                    }
+                }
+            }
+        }
+    }
+    pids.sort_unstable();
+    pids.dedup();
+    Some(pids)
+}
+
 /// Every pi, and every pi host, running in a unit of an account's
 /// app.slice or agents.slice, where the agents' windows and the hosts run,
 /// read from `proc`, with its typed folder under `run`, the accounts'
 /// runtime folders. About 30 sessions, each sending its whole conversation
 /// at every turn, filled the upload ahead of the turn Joel had typed and
 /// waited on. A pi elsewhere is sorted by its slice already.
-pub fn sessions(proc: &Path, run: &Path) -> Vec<Session> {
+pub fn sessions(root: &Path, proc: &Path, run: &Path) -> Vec<Session> {
     let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(proc) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse().ok()) else {
-            continue;
-        };
-        let dir = entry.path();
+    let pids = candidates(root).unwrap_or_else(|| {
+        fs::read_dir(proc)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
+            .collect()
+    });
+    for pid in pids {
+        let dir = proc.join(pid.to_string());
         let Ok(comm) = fs::read_to_string(dir.join("comm")) else {
             continue;
         };
@@ -273,16 +310,18 @@ fn session_unit(cgroup: &str) -> Option<(String, String)> {
 /// is left out, since nft refuses a path it can't find. The typed files
 /// are read afresh each time, so a typed turn leaves bulk at the next
 /// step.
+#[cfg(test)]
 pub fn untyped(root: &Path, sessions: &[Session]) -> Vec<String> {
-    units(root, sessions, false)
+    by_typing(root, sessions).0
 }
 
 /// The units under `root` where a pi session runs a turn a person typed.
 /// pi keeps its connection to the model's server open between turns, and
 /// a connection keeps the class it was given, so without this a turn typed
 /// after one nobody typed went as bulk on the connection that one opened.
+#[cfg(test)]
 pub fn typed(root: &Path, sessions: &[Session]) -> Vec<String> {
-    units(root, sessions, true)
+    by_typing(root, sessions).1
 }
 
 /// Puts the units running a typed turn, `typed`, where their packets go:
@@ -305,22 +344,22 @@ pub fn place_typed(sets: &mut Sets, typed: Vec<String>, on_a_call: bool) {
 /// The units with no typed turn, then those with one: the sessions fill
 /// `bulk5` with the first each step, and `place_typed` puts the second.
 pub fn by_typing(root: &Path, sessions: &[Session]) -> (Vec<String>, Vec<String>) {
-    (untyped(root, sessions), typed(root, sessions))
-}
-
-/// The units under `root` that have a typed turn, or have none, as `want`
-/// says, leaving out one that has gone.
-fn units(root: &Path, sessions: &[Session], want: bool) -> Vec<String> {
+    // Read the marker just once. A turn beginning between two reads
+    // could otherwise put the same unit in both sets.
     let mut typed: BTreeMap<&str, bool> = BTreeMap::new();
     for session in sessions {
-        let this = session.typed.join(session.pid.to_string()).exists();
-        *typed.entry(&session.unit).or_default() |= this;
+        *typed.entry(&session.unit).or_default() |=
+            session.typed.join(session.pid.to_string()).exists();
     }
-    typed
-        .into_iter()
-        .filter(|&(unit, typed)| typed == want && root.join(unit).is_dir())
-        .map(|(unit, _)| unit.to_string())
-        .collect()
+    let mut bulk = Vec::new();
+    let mut lifted = Vec::new();
+    for (unit, on) in typed {
+        if root.join(unit).is_dir() {
+            let set = if on { &mut lifted } else { &mut bulk };
+            set.push(unit.to_string());
+        }
+    }
+    (bulk, lifted)
 }
 
 /// The mycelium nodes in an account's agents.slice, `agents`: each unit
@@ -329,7 +368,7 @@ fn nodes(root: &Path, agents: &str) -> Result<Vec<String>, String> {
     let units = fs::read_dir(root.join(agents)).map_err(|e| format!("{agents}: {e}"))?;
     let mut found: Vec<String> = units
         .flatten()
-        .filter(|unit| unit.path().is_dir())
+        .filter(|unit| unit.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|unit| unit.file_name().to_string_lossy().to_string())
         .filter(|name| is_node(name))
         .map(|name| format!("{agents}/{name}"))
@@ -389,6 +428,48 @@ pub struct Local {
     pub marks: Vec<String>,
 }
 
+impl Sets {
+    /// Walk the cgroup sets in transaction order so the same paths
+    /// identify a replacement and tell nft what to install.
+    fn groups(&self, mut fill: impl FnMut(&str, &[String])) {
+        fill("bulk1", &self.bulk1);
+        fill("bulk2", &self.bulk2);
+        fill("bulk4", &self.bulk4);
+        fill("voice2", &self.voice2);
+        fill("app4", &self.app4);
+        fill("node5", &self.node5);
+        fill("agents4", &self.agents4);
+        fill("video5", &self.video5);
+        for (n, set) in self.first.iter().enumerate() {
+            fill(&format!("first{}", n + first::DEPTH), set);
+        }
+        fill("awaited5", &self.awaited5);
+        fill("models5", &self.models5);
+        fill("bulk5", &self.bulk5);
+        fill("typed5", &self.typed5);
+        fill("typed_video5", &self.typed_video5);
+    }
+
+    /// A service started again can have the same path but a different
+    /// cgroup. Its inode is the kernel's cgroup ID on our 64-bit machines.
+    pub fn ids(&self, root: &Path) -> Option<Vec<u64>> {
+        use std::os::unix::fs::MetadataExt;
+        let mut ids = Some(Vec::new());
+        self.groups(|_, paths| {
+            for path in paths.iter().filter(|p| sayable(p)) {
+                let Ok(group) = fs::metadata(root.join(path)) else {
+                    ids = None;
+                    return;
+                };
+                if let Some(found) = &mut ids {
+                    found.push(group.ino());
+                }
+            }
+        });
+        ids
+    }
+}
+
 /// One nft transaction that empties each set and fills it again, so nft
 /// applies all of it or none.
 pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
@@ -408,22 +489,7 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
             );
         }
     };
-    fill("bulk1", &sets.bulk1, true);
-    fill("bulk2", &sets.bulk2, true);
-    fill("bulk4", &sets.bulk4, true);
-    fill("voice2", &sets.voice2, true);
-    fill("app4", &sets.app4, true);
-    fill("node5", &sets.node5, true);
-    fill("agents4", &sets.agents4, true);
-    fill("video5", &sets.video5, true);
-    for (n, set) in sets.first.iter().enumerate() {
-        fill(&format!("first{}", n + first::DEPTH), set, true);
-    }
-    fill("awaited5", &sets.awaited5, true);
-    fill("models5", &sets.models5, true);
-    fill("bulk5", &sets.bulk5, true);
-    fill("typed5", &sets.typed5, true);
-    fill("typed_video5", &sets.typed_video5, true);
+    sets.groups(|name, paths| fill(name, paths, true));
     fill("calling", &sets.calling, false);
     fill("vpns", &local.marks, false);
     fill("vpnlinks", &local.vpn_links, true);
@@ -852,6 +918,35 @@ mod tests {
     }
 
     #[test]
+    fn only_direct_members_of_app_and_agent_units_need_their_names_read() {
+        let app = format!("{ACCOUNT}/app.slice/kitty.scope");
+        let host = format!("{ACCOUNT}/agents.slice/{HOSTS}42.service");
+        let jobs = format!("{ACCOUNT}/jobs.slice/job.scope");
+        let root = tree(&[&app, &host, &jobs]);
+        let proc = root.join("proc");
+        let run = root.join("run");
+        process(&proc, 10, "pi", &app);
+        process(&proc, 20, "node", &host);
+        process(&proc, 30, "pi", &jobs);
+        fs::write(root.join(&app).join("cgroup.procs"), "10\n10\n").unwrap();
+        fs::write(root.join(&host).join("cgroup.procs"), "20\n").unwrap();
+        fs::write(root.join(&jobs).join("cgroup.procs"), "30\n").unwrap();
+        assert_eq!(candidates(&root).unwrap(), [10, 20]);
+        let read = || {
+            sessions(&root, &proc, &run)
+                .iter()
+                .map(|s| s.pid)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(read(), [10, 20]);
+        process(&proc, 10, "pi", &jobs);
+        assert_eq!(read(), [20], "a process moved out after the listing");
+        fs::remove_file(root.join(&host).join("cgroup.procs")).unwrap();
+        assert_eq!(candidates(&root), None, "missing members need a proc scan");
+        assert_eq!(read(), [20], "a failed listing falls back to proc");
+    }
+
+    #[test]
     fn a_pi_whose_turn_nobody_typed_is_bulk_and_one_a_person_typed_is_not() {
         let apps = format!("{ACCOUNT}/app.slice");
         let root = tree(&[
@@ -880,7 +975,7 @@ mod tests {
         fs::create_dir_all(run.join("1000/pi/typed")).unwrap();
         fs::write(run.join("1000/pi/typed/20"), "").unwrap();
         fs::write(run.join("1000/pi/typed/31"), "").unwrap();
-        let found = sessions(&proc, &run);
+        let found = sessions(&root, &proc, &run);
         assert_eq!(found.len(), 5, "{found:?}");
         assert_eq!(untyped(&root, &found), [format!("{apps}/kitty-1-1.scope")]);
         // The turn ends and its file goes: it's bulk at once.
@@ -904,7 +999,7 @@ mod tests {
         process(&proc, 20, "pi", &format!("{agents}/kitty-2-2.scope"));
         fs::create_dir_all(run.join("1000/pi/typed")).unwrap();
         fs::write(run.join("1000/pi/typed/20"), "").unwrap();
-        let found = sessions(&proc, &run);
+        let found = sessions(&root, &proc, &run);
         assert_eq!(
             untyped(&root, &found),
             [format!("{agents}/kitty-1-1.scope")],
@@ -929,7 +1024,7 @@ mod tests {
         process(&proc, 30, "node", &editor);
         fs::create_dir_all(run.join("1000/pi/typed")).unwrap();
         fs::write(run.join("1000/pi/typed/20"), "").unwrap();
-        let found = sessions(&proc, &run);
+        let found = sessions(&root, &proc, &run);
         assert_eq!(found.len(), 2, "only the hosts are sessions: {found:?}");
         assert_eq!(
             untyped(&root, &found),
@@ -966,7 +1061,7 @@ mod tests {
         fs::create_dir_all(run.join("1000/pi/typed")).unwrap();
         fs::write(run.join("1000/pi/typed/20"), "").unwrap();
         fs::write(run.join("1000/pi/typed/31"), "").unwrap();
-        let found = sessions(&proc, &run);
+        let found = sessions(&root, &proc, &run);
         assert_eq!(
             typed(&root, &found),
             [window, attended.clone()],
@@ -984,6 +1079,22 @@ mod tests {
     fn a_cgroup_that_isnt_there_is_left_out() {
         let root = tree(&["system.slice"]);
         assert_eq!(read(&root), Sets::default());
+    }
+
+    #[test]
+    fn a_recreated_unit_changes_the_identity_of_the_same_set() {
+        let root = tree(&["app", "first"]);
+        let mut sets = Sets {
+            app4: vec!["app".into()],
+            ..Default::default()
+        };
+        sets.first[0].push("first".into());
+        let ids = sets.ids(&root).expect("both groups");
+        assert_eq!(ids.len(), 2);
+        fs::rename(root.join("first"), root.join("old")).unwrap();
+        assert_eq!(sets.ids(&root), None, "a unit has disappeared");
+        fs::create_dir(root.join("first")).unwrap();
+        assert_ne!(sets.ids(&root).unwrap(), ids, "new group at the old path");
     }
 
     #[test]

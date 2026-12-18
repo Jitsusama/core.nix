@@ -13,6 +13,7 @@
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
+ *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine>
  *   node scripts/pi-carry.ts left [--session <id>]
  *
  * The first, run on the machine the quest leaves once its steered
@@ -192,6 +193,7 @@ import {
 	type Timed,
 	withLoaded,
 } from "../lib/internal/carry/timings.ts";
+import { treesAheadAsked } from "../lib/internal/carry/trees-ahead-asked.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
 	everyRealmsDir,
@@ -279,6 +281,7 @@ if (positionals[0] === "lays") {
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
+await treesAheadAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -337,11 +340,8 @@ const workspaces = questWorkspacesRoot();
 if (settling) {
 	const { session, tree } = values;
 	if (session === undefined || !SESSION_ID.test(session)) {
-		refuse(
-			landing
-				? "Say which session would land, with --session."
-				: "Say which session's old place to let go, with --session.",
-		);
+		const which = landing ? " would land" : "'s old place to let go";
+		refuse(`Say which session${which}, with --session.`);
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
 	if (landing) {

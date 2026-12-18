@@ -15,6 +15,9 @@ A tool past one file keeps its name as the others' opening word:
 (what a wait carries through a move or a start), `sense-cut.ts`
 (a wait its node stopped answering) and `sense-refused.ts` (a want
 refused for now, kept until its unit is open) are its parts. The
-same holds of `end`, `need`, `recall` and `send`. What each
+same holds of `end`, `need`, `recall`, `send` and `sprout`, whose
+`sprout-ramus.ts` is a call's title, the ramus germinated for a
+piece of the session's hypha, and whose `sprout-folder.ts` is what a
+refused folder is answered. What each
 tool is for is said in [the extension's notes](../README.md) and in
 the file's own opening comment.

@@ -142,6 +142,7 @@ pub fn disk(
         files,
         roots,
         read,
+        whole,
     }) = super::count(&Here, declared, swaps, disk, who, stop)
     else {
         return Ok(None);
@@ -169,6 +170,7 @@ pub fn disk(
         kept_bytes: 0,
         notes,
         walked_of: Some(topmost(path, disk)),
+        whole,
     }))
 }
 

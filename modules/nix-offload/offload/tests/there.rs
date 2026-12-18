@@ -4034,16 +4034,34 @@ fn it_says_what_it_takes_a_word_a_line() {
         "lent-only\nwaits-behind\n"
     );
     assert_eq!(takes(), every);
-    // A machine that sends its runs away turns none back for the
-    // sessions it holds, so it doesn't say that it holds them.
-    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
-    fs::write(config.path().join("nix-offload/holds-sessions"), "{}").unwrap();
+    // A machine that sends its runs away says it holds sessions too:
+    // changed-checks refuses `--here` on the word alone, and such a
+    // machine is as full of them. A review round of ours over #15028
+    // found the word kept to machines that build for themselves, which
+    // let `--here` evaluate beside the sessions on every other.
+    let folder = config.path().join("nix-offload");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("holds-sessions"), "{}").unwrap();
     assert_eq!(
         takes(),
-        every,
-        "a machine that doesn't build for itself said it holds sessions"
+        format!("{every}holds-sessions\n"),
+        "a machine that sends its runs away didn't say it holds sessions"
     );
-    fs::remove_file(config.path().join("nix-offload/holds-sessions")).unwrap();
+    fs::remove_file(folder.join("holds-sessions")).unwrap();
+    // The home module's two files are links into one generation, and
+    // lead nowhere together once it is gone: read as a machine that
+    // builds nothing for itself, it still says it holds sessions.
+    for file in ["builds-itself", "holds-sessions"] {
+        std::os::unix::fs::symlink(folder.join("gone"), folder.join(file)).unwrap();
+    }
+    assert_eq!(
+        takes(),
+        format!("{every}holds-sessions\n"),
+        "a machine whose files lead nowhere didn't say it holds sessions"
+    );
+    for file in ["builds-itself", "holds-sessions"] {
+        fs::remove_file(folder.join(file)).unwrap();
+    }
     // #8091's second round, F42 and F63: changed-checks told a run this
     // machine turned away that `--here` runs it, having no way to know
     // the machine builds for itself. It's said here, last.

@@ -357,6 +357,12 @@ export interface AuthoringFacet {
 	proposeStack?(drafts: ChangeDraft[]): Promise<Change[]>;
 	edit(ref: ChangeRef, edit: ChangeEdit): Promise<Change>;
 	setDraft?(ref: ChangeRef, draft: boolean): Promise<void>;
+	/**
+	 * Why `setDraft` would be refused on this machine before the host is
+	 * asked, for a caller to say ahead of anything it writes on the way;
+	 * nothing where it would be sent.
+	 */
+	setDraftRefused?(ref: ChangeRef, draft: boolean): Promise<string | undefined>;
 	close(ref: ChangeRef, comment?: string): Promise<void>;
 	reopen?(ref: ChangeRef): Promise<void>;
 	/**

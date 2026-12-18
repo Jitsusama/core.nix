@@ -191,6 +191,8 @@ export interface FakeUnits extends Units {
 		spareLeaves?: boolean;
 		/** The version a spare says in its warm mark; none said where unset. */
 		spareVersion?: string;
+		/** What a spare holds at each read of its size, the last kept; unread where unset. */
+		spareHolds?: readonly number[];
 		/** How long a spare runs on once it leaves, as a real one's process exits. */
 		leavesAfterMs?: number;
 	};
@@ -416,6 +418,7 @@ function fakeUnits(): FakeUnits {
 				// A spare waits warm for a take, as spare.ts does, and then runs
 				// as the child its slot now names.
 				if (isSpareSlot(slot.file)) {
+					const holds = [...(next.spareHolds ?? [])];
 					const end = await spareUntilTaken({
 						slotFile: slot.file,
 						warm: async () => {
@@ -425,7 +428,7 @@ function fakeUnits(): FakeUnits {
 							if (!fake.children.has(unit)) return "its unit stopped";
 							return next.spareLeaves ? "its install moved" : undefined;
 						},
-						size: () => undefined,
+						size: () => (holds.length > 1 ? holds.shift() : holds[0]),
 						report: () => undefined,
 						...(next.spareVersion ? { version: next.spareVersion } : {}),
 						lookMs: SPARE_LOOKS_EVERY_MS,

@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { repositoryHomesHere } from "../../../extensions/work-integration/repository-homes.ts";
-import { roomTreesLink } from "../../../lib/internal/carry/arrival-place.ts";
-import type { RoomLayout } from "../../../lib/internal/room/layout.ts";
+import { roomTreesLink } from "../../../../lib/internal/carry/arrival-place.ts";
+import type { RoomLayout } from "../../../../lib/internal/room/layout.ts";
+import { repositoryHomesHere } from "../../../../lib/internal/room/repository-homes.ts";
 
 let scratch = "";
 let home = "";

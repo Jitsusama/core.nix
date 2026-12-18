@@ -183,7 +183,12 @@ describe("a command still running when the time comes", () => {
 			result.content[0]?.type === "text" ? result.content[0].text : "";
 
 		expect(specs).toEqual([
-			{ kind: "shell", label: "pnpm test", shown: expect.any(Function) },
+			{
+				kind: "shell",
+				label: "pnpm test",
+				shown: expect.any(Function),
+				waitsOn: expect.any(Function),
+			},
 		]);
 		expect(text).toContain("as background command j1");
 		expect(text).toContain(

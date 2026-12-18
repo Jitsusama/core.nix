@@ -383,9 +383,10 @@ connection's process is the one that connected: the node reads when
 that process began as it connects, and where it read nothing then,
 or the number is another process's since, the presence is below
 none, so it names no hold, neither is that session again nor ends
-what stands, and stands for none as it closes. Where the machine
-doesn't tell when a process began, as on a Mac, the number is taken
-at its word. The node's log says that a presence stands, and that
+what stands, and stands for none as it closes. A Mac tells no
+start of a process, and the number its kernel gave that process
+alone is read in its place; where a machine tells neither, the
+process's number is taken at its word. The node's log says that a presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
 go as its hold ends or parks is said each time, as is one kept for a
@@ -464,8 +465,10 @@ once its hold is found, and refuses one whose start differs or
 wasn't read, since a process's number is taken again once it ends
 and the one that took it may run in another hold. A number taken
 again before the node took the connection up is read as the
-asker's. Where the node reads no start of a process, as on a Mac,
-the number is taken at its word.
+asker's. A Mac tells no start of a process, and the node reads
+there the number its kernel gave that process alone, the same two
+times; where a machine tells neither, the process's number is taken
+at its word.
 `{"EndOwn": {}}` ends whichever hold the kernel shows the connection's
 process below here, naming none, since a fenced session isn't told
 its hold's id and nothing it said would prove one: answered `{"Ok":
@@ -3229,11 +3232,17 @@ landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
-the start go ahead as relayed from this one. It answers
+the start go ahead as relayed from this one. Where a carry moved
+the lane's session, and the node hears the sessions its book keeps
+of that start all standing in one hold on a machine that is
+neither the one the start landed on nor its own, it asks the
+machine and the hold it hears in place of those, and that
+machine's node ends it as a lane a carry brought
+there, for the starter it left with (A Held Session). It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
-and the hold this node asked or ended here, by whatever name that
-machine answered, and `ending` as it said or as it ended here,
-`gently` or `killed`; or
+this node asked or ended on and the hold the cell asked by, by
+whatever name that machine answered, and `ending` as it said or as
+it ended here, `gently` or `killed`; or
 `{"Err": "why"}`, one line. Where that machine answers of another
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the

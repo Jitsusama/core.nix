@@ -53,7 +53,7 @@ export const CLASS_OF: Readonly<Record<Kind, Class>> = {
 /**
  * The memory each kind is held to need, in GiB. 2HN63P's VM tests take
  * 2 to 6 GiB each, so a VM is given the top of that. A build's and a
- * benchmark's are starting values, not yet measured. A walk of World's
+ * benchmark's are starting values, not yet measured. A walk of a heavy checkout's
  * objects maps its packs: the gits the kernel killed on 4 November held
  * 4.7 to 5.6 GB each as file pages (5FWIUS).
  */
@@ -68,7 +68,7 @@ export const NEEDS_GIB: Readonly<Record<Kind, number>> = {
 };
 
 /**
- * The memory a push of World is held to need, in GiB, when it leaves out
+ * The memory a push of a heavy checkout is held to need, in GiB, when it leaves out
  * its LFS scan (pushes.ts) and has never been seen to run. With the scan
  * left out a push sends a few commits rather than walking the packs: on
  * 10 November four peaked at 2.9 to 3.2 MB and ran 3 to 14 s, yet each
@@ -89,7 +89,7 @@ export const PUSH_GIB = 0.25;
 export const LIGHT_GIB = 1;
 
 /**
- * How many walks of World's git objects run at once while memory
+ * How many walks of a heavy checkout's git objects run at once while memory
  * pressure stays under {@link ONE_WALK_FROM_PRESSURE}, past which one
  * does ({@link walksAtOnce}). From 08:04 to 08:22 on 4 November the kernel killed six times
  * while 3 to 5 ran at once from different sessions' trees, each mapping
@@ -103,9 +103,9 @@ export const WALKS_AT_ONCE = 2;
 
 /**
  * The memory pressure, the share of the last minute every task stalled
- * (`full avg60`), in percent, from which walks of World's objects go one
+ * (`full avg60`), in percent, from which walks of a heavy checkout's objects go one
  * at a time. At 06:08 on 21 November it read 13.6 to 17.8 while two
- * World rebases of 3.8 and 3.9 GB, a push's LFS scan of 2.3 GB and a
+ * rebases in a heavy checkout of 3.8 and 3.9 GB, a push's LFS scan of 2.3 GB and a
  * `git log -S` of 1.3 GB ran side by side, and core.nix's own small git
  * calls took 9 to 70 s each (80ECO2). Beside one another, each walk
  * evicts the packs the next one maps.
@@ -113,7 +113,7 @@ export const WALKS_AT_ONCE = 2;
 export const ONE_WALK_FROM_PRESSURE = 5;
 
 /**
- * How many walks of World's objects may run at once while `fullMinute`
+ * How many walks of a heavy checkout's objects may run at once while `fullMinute`
  * is the memory pressure read, or nothing where none is read: one from
  * {@link ONE_WALK_FROM_PRESSURE}, else {@link WALKS_AT_ONCE}.
  */

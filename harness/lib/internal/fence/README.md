@@ -195,11 +195,19 @@ would miss what another binds over it.
   default, with who started it, or with none and its starter's why.
   It holds what a fenced session there is refused, as each tool that
   starts one says it, and what a refusal ends on in a session begun
-  fenced by default: its starter's address and how that cell begins
-  it again with none. A hypha's listing speaks only for the start it
+  fenced by default: its starter's address, how that cell begins
+  it again with none, and what brings back what its node refuses a
+  session it saw fenced (the node lowering the fence it kept, asked
+  by `lib/mesh/fence-lowering.ts`). A hypha's listing speaks only for the start it
   was written for, within minutes of it, and the next start there
   that says no none takes it off, so a none said once lifts no fence
   declared later.
+- **`fence-begun-again.ts`**: what a start that begins an ended
+  session again with none does about the fence its node kept for it:
+  the listings read first and put back where the node refuses to
+  lower it, so nothing is lifted over a no, and what the start's
+  answer says of a lowering made, of a node older than the ask, of
+  none asked, and of a session a host or a holder still has.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
@@ -354,7 +362,9 @@ would miss what another binds over it.
   it, says it first was. On a worker machine, where no person is
   there to remove a record, a process that refuses a home only
   because its own install holds or lies in it writes no record of
-  it, and a read that keeps a home records it again as it stands.
+  it, and a read that keeps a home records it again as it stands. A
+  process the test runner started writes a record only in the run's
+  temp folder, and says where it wrote none.
 - **`fence-seed.ts`**: those own homes seeded from what the person's
   programs already downloaded (cargo's crates, index and git clones),
   copied one way by reflink, again at most every ten minutes.

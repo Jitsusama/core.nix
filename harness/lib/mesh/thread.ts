@@ -12,6 +12,7 @@
  */
 
 import { ALL } from "./group.ts";
+import { shortOf } from "./hearers.ts";
 import { fromOwnProcess, type Message } from "./message.ts";
 
 /** Reads a message by id, as a transport does. */
@@ -163,8 +164,10 @@ export function mayReplace(replacement: Message, original: Message): boolean {
 }
 
 /**
- * The message an id names, written whole or as its last part (the
- * eight characters after its final dash), when exactly one matches.
+ * The message an id names, written whole, as its short form (the eight
+ * characters it ends on) or as all of its last part, which a session
+ * on an older harness is shown for an id that names its hearers there
+ * (hearers.ts), when exactly one matches.
  */
 export function idNamed(
 	written: string,
@@ -173,6 +176,8 @@ export function idNamed(
 	const one = written.trim();
 	if (one === "") return undefined;
 	if (ids.includes(one)) return one;
-	const matching = ids.filter((id) => id.endsWith(`-${one}`));
+	const matching = ids.filter(
+		(id) => id.endsWith(`-${one}`) || shortOf(id) === one,
+	);
 	return matching.length === 1 ? matching[0] : undefined;
 }

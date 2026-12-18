@@ -17,8 +17,10 @@ thread or one person's mentions, with the fields `latest`,
 tells no message's text, author or channel's name). They name a
 calendar too, as core's reader says it (its
 `modules/google/senses.json`): the calendar whole
-(`calendar/WORD/events`, with `events`, `underway`, `soon` and
-`moved`) and one meeting (`calendar/WORD/events/ID`, with `starts`,
+(`calendar/WORD/events`, with `events`, `underway`, `soon`,
+`waiting`, `moved` and `change`, the last so a cell that works on
+new meetings is told of no move that makes none) and one meeting
+(`calendar/WORD/events/ID`, with `starts`,
 `ends`, `state`, `guests` and `answer`), in times, counts and fixed
 words, never a meeting's title, a person or its place. Beside it
 they name `calendar/WORD-near`, with `near` and `since`: whether a
@@ -48,9 +50,11 @@ are all a session knows of the unit, and no cell stands by to say
 it. And they name
 the calls a machine writes down, as core's reader says them (its
 `modules/call-transcripts/senses.json`): the calls whole
-(`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)
-and one call (`calls/WORD/calls/STAMP`, with `starts`, `ends` and
-`state`), never a word of a transcript, which the cell told reads on
+(`calls/WORD/calls`, with `underway`, `latest`, `ended`, `summed`
+and `sort`) and one call (`calls/WORD/calls/STAMP`, with `starts`,
+`ends`, `state` and `sort`), `sort` saying a Tuple call from one
+held at a meeting of the calendar, which is not proof of a Google
+Meet, never a word of a transcript, which the cell told reads on
 the machine that holds it. Joel asked on 6 December for receptors to
 be "the one avenue to get live updates on delta prs, github prs,
 slack messages, calendar events, transcription transcripts, call
@@ -142,6 +146,30 @@ given back to that watch rather than lowered, so the watch hears
 on. An answer holding only watches' records spends none of a
 wait's asks, and a want refused at the cell's cap says how many
 senses are watches', which the tool doesn't drop.
+`sources` asks the machine's node what may be sensed there
+(`mycelium senseable --session ADDRESS`, read by
+`lib/mesh/senseable.ts`): every source in brief with the units of
+the machine's table open to the cell that asks, or one source in
+full, by its name or by words of what it says of itself, with the
+shape a unit of it takes and each field. Joel asked on 18 December
+that every source be "filterable, discoverable, and easily connected
+to any cell that needs it"; the tool's own words name each source by
+hand, so a source a machine's table came to say was one no cell
+could find, and a cell learnt which units were open to it by being
+refused one. The node answers from the table it runs by, so a new
+source shows with nothing here changed. What it says is the
+machine's own configuration, held all the same to names, units of
+the source and one plain line a sentence before it is shown. Under
+the sources it says what the machine's sessions want and are refused
+(the node's `unmet`): each source wanted, one nothing there says
+among them, by how many sessions want it, with the senses of a unit
+shut to their session or of no shape and each field its source lacks.
+Joel, the same day: "we need the receptor to grow to what is needed".
+A source named is said with what is wanted of it alone, and one
+looked for that nothing says is told who else wants it. A node
+of a build from before it answered is said so, and the tool's words
+are then all there is to go by
+([`extensions/mesh-workflow/tools/sense-sources.ts`](../tools/sense-sources.ts)).
 Loaded on demand.
 
 The tool loads on demand, so a session is led to it by three

@@ -6,9 +6,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hearersOf } from "../../../lib/mesh/hearers.ts";
 import { type Message, messageFrom } from "../../../lib/mesh/message.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { keptIn } from "../../../lib/mesh/worker-link.ts";
+import { isBareId } from "../../../lib/mesh/worker-said.ts";
 import { createWorkerSends } from "../../../lib/mesh/worker-sends.ts";
 import { until } from "../../support/until.ts";
 import {
@@ -59,6 +61,31 @@ describe("sending through the link", () => {
 			filed(join(dir, "messages")),
 			"the folder holds nothing of it",
 		).toEqual([]);
+	});
+
+	it("names in a send's id the addresses it concerns, read from the folder for an answer", () => {
+		const messages = join(dir, "messages");
+		const asked: Message = {
+			...message(stamped(60_000)),
+			from: "KP0L6A",
+			to: ["@W0RK3R", "@4U90K6"],
+			intent: "question",
+		};
+		keptIn(messages)(heardAs(asked));
+		const { transport, relayed } = sending();
+
+		const sent = transport.send({ ...DRAFT, to: ["@KP0L6A"] });
+		const answer = transport.send({ ...DRAFT, to: ["@KP0L6A"], re: asked.id });
+
+		expect(hearersOf(sent.id)).toEqual(["KP0L6A"]);
+		expect(hearersOf(answer.id), "whoever its question reached too").toEqual([
+			"KP0L6A",
+			"W0RK3R",
+			"4U90K6",
+		]);
+		expect(relayed.map((one) => one.id)).toEqual([sent.id, answer.id]);
+		// The shape a node keeps a worker's message under (its id_parts).
+		expect(isBareId(sent.id), sent.id).toBe(true);
 	});
 
 	it("reads its own send back, and lists it in its place, until the node answers for it", async () => {

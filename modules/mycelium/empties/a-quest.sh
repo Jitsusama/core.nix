@@ -189,7 +189,7 @@ fits_again() {
 	case "$fits" in
 	yes) return ;;
 	no) why="its hypha goes whole, and a session of it fits no more, $3" ;;
-	*) why="its quest has other sessions on $from than it had, $3" ;;
+	*) why="its hypha has other sessions on $from than it had, $3" ;;
 	esac
 	fits=no
 	for n in "${still[@]+"${still[@]}"}"; do

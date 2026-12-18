@@ -1,8 +1,8 @@
 /**
- * git, first on the PATH of a shell whose fetch of World's main another
+ * git, first on the PATH of a shell whose fetch of a heavy checkout's main another
  * job has just made (fetched.ts).
  *
- * A plain fetch of origin's main in World's repository is answered from
+ * A plain fetch of origin's main in a heavy checkout's repository is answered from
  * the `origin/main` the other fetch left: FETCH_HEAD is written as git
  * writes it, and a line says the fetch was answered. Every other git
  * command, and a fetch of anything else, runs the real git, found on the
@@ -16,7 +16,7 @@
  * `mainFetchOf` (heavy-walks.ts's `answersFetch`), so the fetch it
  * answers is the one this answers.
  *
- * Run as `node fetched-git.mjs <its folder> <World's git> <git's args>`
+ * Run as `node fetched-git.mjs <its folder> <the checkout's git> <git's args>`
  * by the `git` wrapper fetched.ts places. Plain `.mjs` because node runs
  * it directly, from where consumers install this package, and won't
  * strip types there.
@@ -140,7 +140,7 @@ export function pathPast(path, folder) {
 
 /**
  * Answers a fetch of main from `origin/main`, or says it can't: not in
- * World's repository, or no such ref.
+ * a heavy checkout's repository, or no such ref.
  *
  * @param {{ at: string | undefined, quiet: boolean, writesHead: boolean }} fetch
  * @param {string} world
@@ -161,7 +161,7 @@ function answer(fetch, world, env) {
 	try {
 		if (realpathSync(common) !== realpathSync(world)) return false;
 	} catch {
-		// Either folder unreadable: not World's, as far as this can tell.
+		// Either folder unreadable: not a heavy checkout's, as far as this can tell.
 		return false;
 	}
 	const commit = git(
