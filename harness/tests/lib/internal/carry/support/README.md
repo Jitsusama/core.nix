@@ -26,6 +26,9 @@ committed and files never added, all through real git.
 - `arriving.ts`: a session carried into a handover and arrived on the
   other machine, for the tests of arriving, and what a machine hands
   an arrival with the steers that wait on its session.
+- `left-scratch.ts`: a scratch whose one session was carried away,
+  its carry's done file and what the landing's node hands of it, for
+  the tests of what the machine it left lets go of that scratch.
 - `scratch-left.ts`: the scratch a carried session leaves, what its
   done file and its arrival say of it, and an arrival that keeps what
   it was told of the scratch, for the tests of a scratch going with a

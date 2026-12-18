@@ -207,7 +207,8 @@ const CACHE = "cache";
 export const BULK = "bulk";
 const OUTSIDE_WRITES = "outside-writes.jsonl";
 const BUILT = ["target", "node_modules"];
-const NIX_LINK = /^result(-.*)?$/;
+/** The names a build links its result by, in small letters. */
+export const NIX_LINK = /^result(-.*)?$/;
 
 /** Whether `name`, as it is spelled, is one of the harness's own. */
 function isOwn(name: string): boolean {

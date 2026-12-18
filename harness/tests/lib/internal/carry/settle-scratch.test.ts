@@ -2,117 +2,41 @@
  * Letting go of what a scratch still holds on the machine its session
  * left: only on the landing's word that it holds all of it, held
  * against this machine's own copy of the archive, entry by entry, and
- * never what was written here since, what a process works in, or a
- * repository.
+ * never what was written here since, what a process works in, a
+ * repository, or what its hypha shares.
  */
 
-import { createHash } from "node:crypto";
 import * as disk from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	doneFileOf,
-	type Handover,
-	readHandover,
-} from "../../../../lib/internal/carry/handover.ts";
+import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type LeftAsked,
 	type LeftLine,
-	restsOn,
 	shedLeft,
 } from "../../../../lib/internal/carry/settle-scratch.ts";
+import {
+	A,
+	ARCHIVE,
+	doneAnew,
+	landed,
+	left,
+	type Machine,
+	machine as machineIn,
+} from "./support/left-scratch.ts";
 import { folder, removeAll } from "./support/machines.ts";
-import { carriedAway, SESSION } from "./support/settling.ts";
+import { SESSION } from "./support/settling.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
+const machine = () => machineIn(made);
 
-const A = "QEST-20261116-A";
-const ARCHIVE = `${SESSION}.scratch.tar`;
+const ONLY =
+	"is neither in the archive that went nor made again by this machine's rules, so this machine holds the only copy of it.";
+const LINKED =
+	"A link stands on the way to the scratch or to its handover folder, so what lies there may be another's.";
 const FIRST =
-	"No settle on this machine had named an entry of a scratch that would go, so this one names it and takes none.";
-
-/** A machine: a home, a root of scratches and the record its settles keep. */
-function machine() {
-	return {
-		home: folder(made, "home"),
-		root: folder(made, "scratches"),
-		state: join(folder(made, "state"), "carry-settle"),
-	};
-}
-type Machine = ReturnType<typeof machine>;
-
-/**
- * The scratch of `hypha` on the machine kestrel, its one session
- * carried away: a note of 5 bytes and a run's log of 4 that went, a
- * folder of build output of 1 and a temporary folder that stayed,
- * with what `more` writes in it before it is packed.
- */
-async function left(
-	at: Machine,
-	hypha = A,
-	more: (scratch: string) => void = () => {},
-) {
-	const scratch = join(at.root, hypha);
-	for (const [path, holds] of [
-		["notes.md", "kept\n"],
-		["runs/one/log.txt", "ran\n"],
-		["node_modules/x/i.js", "x"],
-		["tmp/build/out.o", "built"],
-	] as const) {
-		disk.mkdirSync(join(scratch, path, ".."), { recursive: true });
-		disk.writeFileSync(join(scratch, path), holds);
-	}
-	more(scratch);
-	const from = join(scratch, "handover", "kestrel");
-	await carriedAway({ home: at.home, from }, hypha, [], scratch);
-	return { scratch, from };
-}
-
-/** The done file of the carry in `from`, as it is read. */
-function doneIn(from: string): Handover {
-	const done = readHandover(doneFileOf(from, SESSION));
-	if (done === undefined) throw new Error("no done file was written");
-	return done;
-}
-
-/** The done file in `from` written anew as `change` makes it. */
-function doneAnew(
-	from: string,
-	change: (done: Record<string, unknown>) => Record<string, unknown>,
-): void {
-	const file = doneFileOf(from, SESSION);
-	const done = JSON.parse(disk.readFileSync(file, "utf8"));
-	disk.writeFileSync(file, JSON.stringify(change(done)));
-}
-
-/**
- * What the node of osprey hands of the carry in `from`: its arrival
- * there whole, a second after the done file was written, the scratch
- * laid whole and the archive taken by its bytes and sum, but for what
- * `over` says of that arrival.
- */
-function landed(from: string, over: Record<string, unknown> = {}) {
-	const packed = disk.readFileSync(join(from, ARCHIVE));
-	const at = new Date(Date.parse(String(doneIn(from).at)) + 1000).toISOString();
-	return {
-		on: "osprey",
-		arrival: {
-			session: SESSION,
-			at,
-			whole: true,
-			from: "kestrel",
-			scratch: { laid: true, files: 2, stayed: [] },
-			scratchTaken: {
-				file: ARCHIVE,
-				bytes: packed.length,
-				sha256: createHash("sha256").update(packed).digest("hex"),
-				at,
-			},
-			...over,
-		},
-	};
-}
+	"No settle on this machine had named an entry of a scratch that would go, so this one names it and takes none. The same asking made again takes it.";
 
 /** An asking of the carry in `from`, and what it said and whether a carry lay there. */
 async function asked(at: Machine, from: string, over: Partial<LeftAsked> = {}) {
@@ -124,6 +48,8 @@ async function asked(at: Machine, from: string, over: Partial<LeftAsked> = {}) {
 		handed: over.handed ?? landed(from),
 		apart: false,
 		seated: () => undefined,
+		away: () => true,
+		shared: () => [],
 		holderOf: async () => undefined,
 		openIn: async () => undefined,
 		state: at.state,
@@ -230,10 +156,182 @@ describe("an entry of a scratch a session left", () => {
 		const { lines } = await asked(at, from);
 
 		expect(stayed(lines, scratch)).toEqual({
-			runs: '"runs/one/later.txt" is neither in the archive that went nor named by the done file as made again, so this machine holds the only copy of it.',
+			runs: `"runs/one/later.txt" ${ONLY}`,
 		});
 		expect(standing(scratch)).toEqual(["handover", "runs", "tmp"]);
 	});
+
+	it("stays where a file was made here in the place of a folder that went, or a link lies in it", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at, A, (top) => {
+			disk.mkdirSync(join(top, "labs", "empty"), { recursive: true });
+			disk.writeFileSync(join(top, "labs", "try.txt"), "tried\n");
+		});
+		disk.rmdirSync(join(scratch, "labs", "empty"));
+		disk.writeFileSync(join(scratch, "labs", "empty"), "made since\n");
+		disk.symlinkSync("/etc/hostname", join(scratch, "runs", "one", "link"));
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({
+			labs: `"labs/empty" ${ONLY}`,
+			runs: `"runs/one/link" ${ONLY}`,
+		});
+		expect(disk.readFileSync(join(scratch, "labs", "empty"), "utf8")).toBe(
+			"made since\n",
+		);
+	});
+
+	it("stays where the done file calls made again what this machine's rules don't, by its name or by what it is", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at, A, (top) => {
+			disk.mkdirSync(join(top, "labs", "result-final"), { recursive: true });
+			disk.writeFileSync(join(top, "labs", "result-final", "out.txt"), "x");
+		});
+		doneAnew(from, (done) => {
+			const scratch = done.scratch as { stayed: object[] };
+			const forged = { path: "runs/", why: "build output", needed: false };
+			return {
+				...done,
+				scratch: { ...scratch, stayed: [...scratch.stayed, forged] },
+			};
+		});
+		disk.writeFileSync(join(scratch, "runs", "one", "later.txt"), "since\n");
+		disk.mkdirSync(join(scratch, "node_modules2"));
+		disk.writeFileSync(join(scratch, "node_modules2", "i.js"), "y");
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({
+			labs: `"labs/result-final/out.txt" ${ONLY}`,
+			node_modules2: `"node_modules2/i.js" ${ONLY}`,
+			runs: `"runs/one/later.txt" ${ONLY}`,
+		});
+		expect(disk.existsSync(join(scratch, "node_modules")), "its build").toBe(
+			false,
+		);
+	});
+
+	it("stays where a file in it was written, to the same bytes and time, while an entry before it was judged", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		const log = join(scratch, "runs", "one", "log.txt");
+
+		const { lines } = await asked(at, from, {
+			holderOf: async (path) => {
+				if (!path.endsWith("node_modules")) return undefined;
+				const { atime, mtime } = disk.statSync(log);
+				disk.writeFileSync(log, "RAN\n");
+				disk.utimesSync(log, atime, mtime);
+				return undefined;
+			},
+		});
+
+		expect(stayed(lines, scratch)).toEqual({
+			runs: '"runs/one/log.txt" was written here since it was held against the archive, so this machine holds the newer one.',
+		});
+		expect(disk.readFileSync(log, "utf8")).toBe("RAN\n");
+	});
+
+	it("stays where the landing left a file of it unlaid, a newer one standing there", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		const unlaid = [{ path: "runs/one/log.txt", why: "newer here" }];
+		const handed = landed(from, {
+			scratch: { laid: true, files: 1, stayed: unlaid },
+		});
+
+		const { lines } = await asked(at, from, { handed });
+
+		expect(stayed(lines, scratch)).toEqual({
+			runs: 'osprey left "runs/one/log.txt" unlaid, a newer one standing there, so this machine holds the only copy of it as it went.',
+		});
+		expect(standing(scratch)).toEqual(["handover", "runs", "tmp"]);
+	});
+
+	it("stays where its hypha's share names it, since a file removed from it goes on every machine sharing it", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		const asks: string[] = [];
+
+		const { lines } = await asked(at, from, {
+			shared: (hypha) => {
+				asks.push(hypha);
+				return ["handover", "runs"];
+			},
+		});
+
+		expect(stayed(lines, scratch)).toEqual({
+			runs: "Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it.",
+		});
+		expect(asks).toEqual([A]);
+		expect(standing(scratch)).toEqual(["handover", "runs", "tmp"]);
+	});
+
+	it("stays where it couldn't be read through in time", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		let clock = Date.now();
+
+		const { lines } = await asked(at, from, {
+			// Half a minute passes at each look at the clock.
+			now: () => {
+				clock += 30_000;
+				return clock;
+			},
+		});
+
+		expect(stayed(lines, scratch).runs).toBe(
+			"It holds more than 500000 entries or couldn't be read through in 20 seconds, so whether all of it went can't be told.",
+		);
+		expect(disk.existsSync(join(scratch, "notes.md")), "a file alone").toBe(
+			false,
+		);
+	});
+
+	it("stays where a session of its hypha is seated here by the time it would go", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		let asks = 0;
+
+		const { lines } = await asked(at, from, {
+			seated: () => {
+				asks += 1;
+				return asks < 3 ? undefined : "Session s-9 of its hypha runs here.";
+			},
+		});
+
+		expect(lines.map(({ did, why }) => [did, why])).toEqual([
+			["let go", undefined],
+			["stays", "Session s-9 of its hypha runs here."],
+			["stays", "Session s-9 of its hypha runs here."],
+		]);
+		expect(standing(scratch)).toEqual(["handover", "notes.md", "runs", "tmp"]);
+	});
+
+	it.skipIf(process.getuid?.() === 0)(
+		"is said kept, and the asking answers so, where its removal began and didn't finish",
+		async () => {
+			const at = await machineThatListed();
+			const { scratch, from } = await left(at);
+			const closed = join(scratch, "runs", "one");
+			disk.chmodSync(closed, 0o500);
+
+			const { ran, lines } = await asked(at, from).finally(() =>
+				disk.chmodSync(closed, 0o700),
+			);
+
+			expect(ran).toBe("kept");
+			expect(lines.at(-1)).toEqual({
+				kind: "scratch",
+				path: join(scratch, "runs"),
+				did: "kept",
+				why: "Its removal began and didn't finish, so part of it may be gone (the system's rm refused it). The same asking made again takes what is left of it, once what stopped it is mended.",
+			});
+			expect(recorded(at).at(-1)).toMatchObject({ did: "kept" });
+			expect(disk.existsSync(join(closed, "log.txt")), "its log").toBe(true);
+		},
+	);
 
 	it("stays where a file in it was written here after it was packed", async () => {
 		const at = await machineThatListed();
@@ -385,6 +483,66 @@ describe("a scratch a session left stays whole", () => {
 		expect(asks, "none is left out").toEqual([`${A} but ""`]);
 	});
 
+	it("where this machine's records don't say the session is away on a carry it hasn't come back from", async () => {
+		const asks: string[] = [];
+		const why = await whole(
+			() => {},
+			() => ({
+				away: (session) => {
+					asks.push(session);
+					return false;
+				},
+			}),
+		);
+
+		expect(why).toBe(
+			"This machine's own records don't say the session is away on a carry it hasn't come back from, so the scratch here may be the one it works in.",
+		);
+		expect(asks).toEqual([SESSION]);
+	});
+
+	it("where this machine can't read what its hypha shares", async () => {
+		const why = await whole(
+			() => {},
+			() => ({ shared: () => "unread" }),
+		);
+
+		expect(why).toBe(
+			"This machine's record of what its hypha shares can't be read, so which folders of the scratch are named for sharing can't be told.",
+		);
+	});
+
+	it("where the done file of another session carried from its hypha says something needed stayed", async () => {
+		const why = await whole(({ from }) =>
+			doneAnew(
+				from,
+				(done) => ({
+					...done,
+					session: "s-2",
+					scratch: {
+						stayed: [{ path: "big.bin", why: "too large", needed: true }],
+						stayedNeeded: 1,
+					},
+				}),
+				"s-2",
+			),
+		);
+
+		expect(why).toBe(
+			'The done file of "s-2", carried from this hypha too, says "big.bin" stayed here and is needed, so this machine holds the only copy of it.',
+		);
+	});
+
+	it("where the done file of another session carried from its hypha can't be read", async () => {
+		const why = await whole(({ from }) =>
+			disk.writeFileSync(doneFileOf(from, "s-2"), "{"),
+		);
+
+		expect(why).toBe(
+			"The done file of \"s-2\", carried from this hypha too, can't be read, so what it says stayed here can't be told.",
+		);
+	});
+
 	it("where this machine's own copy of the archive is gone", async () => {
 		const why = await whole(({ from }) => disk.unlinkSync(join(from, ARCHIVE)));
 
@@ -429,10 +587,21 @@ describe("a scratch a session left stays whole", () => {
 
 		const { lines } = await asked(at, from);
 
-		expect(lines.map((line) => line.why)).toEqual([
-			"A link stands on the way to the scratch or to its handover folder, so what lies there may be another's.",
-		]);
+		expect(lines.map((line) => line.why)).toEqual([LINKED]);
 		expect(standing(aside), "nothing went").toHaveLength(5);
+	});
+
+	it("where a link stands for its handover folder", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		const aside = join(folder(made, "aside"), "kestrel");
+		disk.renameSync(from, aside);
+		disk.symlinkSync(aside, from);
+
+		const { lines } = await asked(at, from);
+
+		expect(lines.map((line) => line.why)).toEqual([LINKED]);
+		expect(standing(scratch), "nothing went").toHaveLength(5);
 	});
 });
 
@@ -451,159 +620,18 @@ describe("a session no carry of which lies on a machine", () => {
 		expect(standing(scratch)).toHaveLength(5);
 	});
 
-	it("is so where its done file names another hypha than the one its handover lies in", async () => {
+	it.each([
+		["another hypha than the one its handover lies in", "quest", "QEST-1-B"],
+		["another session than the one asked of", "session", "s-2"],
+	])("is so where its done file names %s", async (_what, names, other) => {
 		const at = machine();
 		const { from } = await left(at);
 		const handed = landed(from);
-		doneAnew(from, (done) => ({ ...done, quest: "QEST-20261116-B" }));
+		doneAnew(from, (done) => ({ ...done, [names]: other }));
 
 		const { ran, lines } = await asked(at, from, { handed });
 
-		expect(ran, "no carry of that hypha").toBe(false);
+		expect(ran, "no carry of it").toBe(false);
 		expect(lines).toEqual([]);
 	});
 });
-
-describe("what a landing's word gives a letting-go to rest on", () => {
-	/** A carry's done file and what osprey hands of it. */
-	async function carry() {
-		const { from } = await left(machine());
-		return { done: doneIn(from), handed: landed(from), from };
-	}
-
-	it("is the machine landed on and the archive it took, where the word is of this carry laid whole", async () => {
-		const { done, handed } = await carry();
-
-		expect(restsOn(done, handed, "kestrel")).toEqual({
-			on: "osprey",
-			taken: handed.arrival.scratchTaken,
-		});
-	});
-
-	it.each([
-		["names no machine", () => ({ arrival: {} }), /names no machine/],
-		[
-			"is of another session",
-			(h: Handed) => over(h, { session: "s-2" }),
-			/isn't that this session arrived there whole/,
-		],
-		[
-			"is of an arrival that didn't come whole",
-			(h: Handed) => over(h, { whole: false }),
-			/isn't that this session arrived there whole/,
-		],
-		[
-			"names no machine it came from, as an older harness's doesn't",
-			(h: Handed) => over(h, { from: undefined }),
-			/doesn't name this machine as the one the session came from/,
-		],
-		[
-			"names another machine it came from",
-			(h: Handed) => over(h, { from: "skiff" }),
-			/doesn't name this machine as the one the session came from/,
-		],
-		[
-			"is stamped before this carry's done file",
-			(h: Handed) => over(h, { at: "2026-12-01T00:00:00.000Z" }),
-			/is of an earlier carry/,
-		],
-		[
-			"bears no time",
-			(h: Handed) => over(h, { at: undefined }),
-			/is of an earlier carry/,
-		],
-		[
-			"says the scratch wasn't laid",
-			(h: Handed) => over(h, { scratch: { laid: false, stayed: [] } }),
-			/doesn't say the scratch was laid whole there/,
-		],
-		[
-			"says more of the scratch is still to come",
-			(h: Handed) =>
-				over(h, { scratch: { laid: true, stayed: [], more: { bytes: 1 } } }),
-			/doesn't say the scratch was laid whole there/,
-		],
-		[
-			"names no archive taken",
-			(h: Handed) => over(h, { scratchTaken: undefined }),
-			/doesn't say it held the archive against the scratch it laid and took it away/,
-		],
-		[
-			"names an archive taken by no SHA-256",
-			(h: Handed) =>
-				over(h, {
-					scratchTaken: { ...h.arrival.scratchTaken, sha256: "abc" },
-				}),
-			/doesn't say it held the archive against the scratch it laid and took it away/,
-		],
-		[
-			"names an archive of another name taken",
-			(h: Handed) =>
-				over(h, {
-					scratchTaken: {
-						...h.arrival.scratchTaken,
-						file: "s-2.scratch.tar",
-					},
-				}),
-			/took an archive of another name/,
-		],
-	])("is nothing where the word %s", async (_what, change, why) => {
-		const { done, handed } = await carry();
-
-		const rests = restsOn(done, change(handed), "kestrel");
-
-		expect(rests).toEqual({ why: expect.stringMatching(why) });
-	});
-
-	it.each([
-		[
-			"says part of the scratch crossed ahead",
-			(scratch: Record<string, unknown>) => ({
-				...scratch,
-				ahead: { files: 1 },
-			}),
-			/crossed ahead of the carry/,
-		],
-		[
-			"names no one archive, as a scratch in parts doesn't",
-			({ file: _file, ...scratch }: Record<string, unknown>) => scratch,
-			/names no one archive the scratch went in/,
-		],
-		[
-			"doesn't say what stayed",
-			({ stayed: _stayed, ...scratch }: Record<string, unknown>) => scratch,
-			/doesn't say what of the scratch stayed here/,
-		],
-		[
-			"names something needed that stayed",
-			(scratch: Record<string, unknown>) => ({
-				...scratch,
-				stayed: [{ path: "big.bin", why: "too large", needed: true }],
-				stayedNeeded: 1,
-			}),
-			/says "big.bin" stayed here and is needed/,
-		],
-		[
-			"counts something needed that stayed without naming it",
-			(scratch: Record<string, unknown>) => ({ ...scratch, stayedNeeded: 2 }),
-			/counts 2 needed that stayed here without naming them/,
-		],
-	])("is nothing where the done file %s", async (_what, change, why) => {
-		const { from, handed } = await carry();
-		doneAnew(from, (done) => ({
-			...done,
-			scratch: change(done.scratch as Record<string, unknown>),
-		}));
-
-		const rests = restsOn(doneIn(from), handed, "kestrel");
-
-		expect(rests).toEqual({ why: expect.stringMatching(why) });
-	});
-});
-
-type Handed = ReturnType<typeof landed>;
-
-/** What was handed with its arrival saying `change` over what it said. */
-function over(handed: Handed, change: Record<string, unknown>) {
-	return { on: handed.on, arrival: { ...handed.arrival, ...change } };
-}

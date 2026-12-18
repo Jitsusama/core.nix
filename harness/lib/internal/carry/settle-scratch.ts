@@ -22,29 +22,47 @@
  * from this machine, stamped no earlier than this carry's done file,
  * and says the scratch was laid whole and its archive taken; the done
  * file names that one archive, nothing that stayed and is needed, and
- * no part that crossed ahead or apart; no session of the hypha is
- * seated here, the one carried among them; and this machine's own
- * copy of the archive, still beside its done file, is held against
- * the scratch (scratch-held.ts) and is the archive the landing took,
- * by bytes and sum. A done file gives no sum, so the copy is what
- * ties the landing's word to this carry: where it is gone, the
- * scratch stays.
+ * no part that crossed ahead or apart, and no other session's done
+ * file beside it says something needed stayed; this machine's own
+ * records say the session is away on a carry it hasn't come back
+ * from; no session of the hypha is seated here, the one carried
+ * among them; and this machine's own copy of the archive, still
+ * beside its done file, is held against the scratch
+ * (scratch-held.ts) and is the archive the landing took, by bytes
+ * and sum. A done file gives no sum, so the copy is what ties the
+ * landing's word to this carry: where it is gone, the scratch stays.
+ *
+ * That word is no more than a claim: it lies, on the machine landed
+ * on, where a fenced command of the hypha can write, as its record
+ * and the archive there do. What makes letting go safe is that this
+ * machine's own copy of the archive stays, so each file that goes
+ * for standing in it is still in that copy. Nothing may take that
+ * copy on the strength of the same word.
  *
  * Then each entry right in the scratch is judged alone, but the
  * harness's own names and the temporary folder, which a settle of the
  * trees sheds by its own terms. One goes only where every file in it
- * is in that archive, standing here byte for byte as it went, or lies
- * under a path the done file says stayed and isn't needed; no process
- * stands in it or holds a file open in it; and no repository lies in
- * it. A file written since it was packed, and one made since, each
- * keeps its entry, and is said. Nothing goes at all where this
- * process can't see the machine's processes, as in a fence's own
- * process space.
+ * is in that archive, standing here byte for byte as it went and
+ * unwritten since it was held against it, or lies under a folder the
+ * done file says stayed that this machine's own rules call made
+ * again (build output by its name, a cache by its tag); no process
+ * stands in it or holds a file open in it; no repository lies in it;
+ * the landing left none of its files unlaid; and the hypha's share
+ * doesn't name it, since a file removed from a folder named for
+ * sharing is taken away on every machine sharing it. A file written
+ * since it was packed, and one made since, each keeps its entry, and
+ * is said. Nothing goes at all where this process can't see the
+ * machine's processes, as in a fence's own process space.
  *
  * A machine takes none until an asking of it has named one that would
- * go: that asking lists each and leaves them. Every line said is
- * written in the machine's own record (settle-temp.ts's), and each
- * going before it begins, with the landing's word it rests on.
+ * go: that asking lists each and leaves them, and the same asking
+ * made again takes them. Nothing of an asking is kept but that mark
+ * and its lines, so one may be made again with the same word as
+ * often as a node likes; a landing says its word once more when it
+ * takes the archive, and whoever hands it on asks once for each.
+ * Every line said is written in the machine's own record
+ * (settle-temp.ts's), and each going before it begins, with the
+ * landing's word it rests on.
  *
  * What it doesn't do: touch a tree, the folder a session began in or
  * a temporary folder; take the archive's own copy, or anything else
@@ -61,34 +79,41 @@ import {
 	mkdirSync,
 	readdirSync,
 	realpathSync,
+	type Stats,
 } from "node:fs";
 import { lstat, opendir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { removeNamedIn } from "../files/remove-tree.ts";
-import { isMachineName } from "../machine/machine.ts";
+import { removalReason, removeNamedIn } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
-import { CLOCKS_DIFFER_MS } from "./arrival-home.ts";
-import { sameMachine } from "./carried-join.ts";
 import {
 	doneFileOf,
+	doneNames,
 	HANDOVER,
 	type Handover,
 	readHandover,
 	sizeIn,
 } from "./handover.ts";
-import { heldFolder, NOT_HELD, saidOfHeld } from "./held-folder.ts";
+import { heldFolder, NOT_HELD } from "./held-folder.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDS,
 	type Bounds,
 	isHarnessOwn,
+	NIX_LINK,
 	packedSaidIn,
+	staysByName,
+	WHY,
 } from "./scratch-goes.ts";
-import { type ArchiveSaid, held, quoted } from "./scratch-held.ts";
-import { archiveNamedIn } from "./scratch-laid.ts";
-import { WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
-import { archiveIn, laidWhole } from "./scratch-taken.ts";
+import { held, quoted } from "./scratch-held.ts";
+import { isTagged, WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
+import {
+	isHanded,
+	neededIn,
+	type Rests,
+	restsOn,
+	unlaidIn,
+} from "./settle-scratch-rests.ts";
 import { recorded } from "./settle-temp.ts";
 
 /** The folder right in a scratch that is its hypha's temporary one. */
@@ -97,12 +122,9 @@ const TMP = "tmp";
 /** What a bare repository holds right in it, by which one is known. */
 const BARE = ["HEAD", "objects", "refs"] as const;
 
-/** A SHA-256 as a record writes one. */
-const SUM = /^[0-9a-f]{64}$/;
-
 /** Why the first asking on a machine takes none. */
 const FIRST =
-	"No settle on this machine had named an entry of a scratch that would go, so this one names it and takes none.";
+	"No settle on this machine had named an entry of a scratch that would go, so this one names it and takes none. The same asking made again takes it.";
 
 /** One line said of a scratch left, or of one entry right in it. */
 export interface LeftLine {
@@ -110,110 +132,14 @@ export interface LeftLine {
 	readonly kind: "scratch";
 	/** The entry, whole; the scratch itself where nothing of it is judged. */
 	readonly path: string;
-	/** `listed`: it would go, and the machine had named none before it. */
-	readonly did: "let go" | "listed" | "stays";
+	/**
+	 * `listed`: it would go, and the machine had named none before it.
+	 * `kept`: its removal began and didn't finish, so part may be gone.
+	 */
+	readonly did: "let go" | "listed" | "stays" | "kept";
 	/** The bytes its files hold. */
 	readonly bytes?: number;
 	readonly why?: string;
-}
-
-/** What a landing's word gives a letting-go to rest on. */
-export interface Rests {
-	/** The machine the session landed on, as its node was proved. */
-	readonly on: string;
-	/** The archive that machine held against the scratch it laid, and took. */
-	readonly taken: ArchiveSaid & { readonly at: string };
-}
-
-/**
- * Whether `handed` reads as what a landing's node hands: the machine
- * it landed on, by a machine's name, and its arrival's word, a
- * record. What it says is judged by {@link restsOn}.
- */
-export function isHanded(
-	handed: unknown,
-): handed is { on: string; arrival: Record<string, unknown> } {
-	return (
-		isRecord(handed) && isMachineName(handed.on) && isRecord(handed.arrival)
-	);
-}
-
-/** The first path `done` says stayed and is needed, or how many it only counts. */
-function neededIn(done: Handover): string | undefined {
-	const said = packedSaidIn(done.scratch);
-	if (said === undefined) {
-		return "This carry's done file doesn't say what of the scratch stayed here, so whether something needed did can't be told.";
-	}
-	const needed = said.stayed.filter((one) => one.needed);
-	const [first] = needed;
-	if (first !== undefined) {
-		return `This carry's done file says ${quoted(first.path)} stayed here and is needed, so this machine holds the only copy of it.`;
-	}
-	return said.stayedNeeded > 0
-		? `This carry's done file counts ${said.stayedNeeded} needed that stayed here without naming them, so this machine holds the only copy of each.`
-		: undefined;
-}
-
-/**
- * What `handed`, a landing's word of the carry `done` from the
- * machine `here`, gives a letting-go to rest on, or why it gives
- * none: this module's one judgement of the two records, which reads
- * no disk. The archive it names is still to be held against this
- * machine's own copy.
- */
-export function restsOn(
-	done: Handover,
-	handed: unknown,
-	here: string,
-): Rests | { readonly why: string } {
-	if (!isHanded(handed)) {
-		return { why: "What was handed names no machine and its arrival." };
-	}
-	const { on, arrival } = handed;
-	if (arrival.session !== done.session || arrival.whole !== true) {
-		return {
-			why: `What ${on} said isn't that this session arrived there whole.`,
-		};
-	}
-	if (typeof arrival.from !== "string" || !sameMachine(arrival.from, here)) {
-		return {
-			why: `What ${on} said doesn't name this machine as the one the session came from, as a harness from before this doesn't.`,
-		};
-	}
-	const came = Date.parse(String(arrival.at));
-	if (!(Date.parse(String(done.at)) <= came + CLOCKS_DIFFER_MS)) {
-		return {
-			why: `What ${on} said is stamped before this carry's done file was written, so it is of an earlier carry.`,
-		};
-	}
-	if (!laidWhole(arrival.scratch)) {
-		return { why: `${on} doesn't say the scratch was laid whole there.` };
-	}
-	const taken = archiveIn(arrival.scratchTaken);
-	if (taken === undefined || !SUM.test(taken.sha256)) {
-		return {
-			why: `${on} doesn't say it held the archive against the scratch it laid and took it away, by its bytes and SHA-256, so nothing says the scratch is whole there.`,
-		};
-	}
-	const { scratch } = done;
-	if (isRecord(scratch) && scratch.ahead !== undefined) {
-		return {
-			why: "Part of the scratch crossed ahead of the carry, and nothing here holds that part against what landed.",
-		};
-	}
-	const name = archiveNamedIn(done);
-	if (name === undefined) {
-		return {
-			why: "This carry's done file names no one archive the scratch went in, as one that crossed in parts doesn't, so none can be held against what landed.",
-		};
-	}
-	if (name !== taken.file) {
-		return {
-			why: `${on} took an archive of another name than this carry's done file gives its own.`,
-		};
-	}
-	const needed = neededIn(done);
-	return needed === undefined ? { on, taken } : { why: needed };
 }
 
 /** One asking: the carry it settles, what was handed, and this machine's ways. */
@@ -229,6 +155,16 @@ export interface LeftAsked {
 	readonly apart: boolean;
 	/** Why a session of a hypha, any but the one named, may run here. */
 	readonly seated: (hypha: string, but: string) => string | undefined;
+	/**
+	 * Whether this machine's own records say a session is away on a
+	 * carry from here that it hasn't come back from.
+	 */
+	readonly away: (session: string) => boolean;
+	/**
+	 * The folders of a hypha's scratch that its share names, or
+	 * `unread` where this machine can't say which are.
+	 */
+	readonly shared: (hypha: string) => readonly string[] | "unread";
 	/** Why something live here stands in a folder, or nothing. */
 	readonly holderOf: (folder: string) => Promise<string | undefined>;
 	/**
@@ -272,22 +208,77 @@ function scratchOf(from: string, here: string): string | undefined {
 }
 
 /**
- * The paths `done` says stayed and aren't needed, as they lie in the
- * scratch `top`: what is made again wherever a session runs, so it
- * goes with its entry though no machine holds another copy.
+ * Whether what lies at `path` in the scratch `top` is made again
+ * wherever a session runs, by this machine's own rules as it stands
+ * now: build output by its name, a folder or a link, but under a
+ * name a build links its result by only a link, since a folder so
+ * named may be a session's own; or a folder its tag marks a cache.
  */
-function unneededIn(done: Handover, top: string): string[] {
+async function madeAgainHere(top: string, path: string): Promise<boolean> {
+	const last = basename(path);
+	try {
+		const stands = await lstat(join(top, path));
+		if (staysByName(last, !path.includes("/")) === WHY.built) {
+			const linked = NIX_LINK.test(last.toLowerCase());
+			return stands.isSymbolicLink() || (stands.isDirectory() && !linked);
+		}
+		return stands.isDirectory() && (await isTagged(join(top, path)));
+	} catch {
+		// Nothing there, or not ours to read: nothing says it is made again.
+		return false;
+	}
+}
+
+/**
+ * The paths `done` says stayed and aren't needed, as they lie in the
+ * scratch `top`, where this machine's own rules call each made again
+ * ({@link madeAgainHere}): it goes with its entry though no machine
+ * holds another copy, so a done file's word alone, which a fenced
+ * command can write, lets none go.
+ */
+async function madeAgainIn(done: Handover, top: string): Promise<string[]> {
 	const { scratch } = done;
 	if (!isRecord(scratch) || !Array.isArray(scratch.stayed)) return [];
-	return scratch.stayed.flatMap((one: unknown) => {
-		if (!isRecord(one) || one.needed !== false) return [];
-		if (typeof one.path !== "string") return [];
+	const paths: string[] = [];
+	for (const one of scratch.stayed as unknown[]) {
+		if (!isRecord(one) || one.needed !== false) continue;
+		if (typeof one.path !== "string") continue;
 		const within = one.path.startsWith(`${top}/`)
 			? one.path.slice(top.length + 1)
 			: one.path;
 		const path = within.replace(/\/+$/, "");
-		return path === "" || path.startsWith("/") ? [] : [path];
-	});
+		if (path === "" || path.startsWith("/")) continue;
+		if (await madeAgainHere(top, path)) paths.push(path);
+	}
+	return paths;
+}
+
+/** A file as it stood when it was held against the archive. */
+interface Stood {
+	readonly place: string;
+	readonly size: number;
+	readonly written: number;
+	readonly changed: number;
+}
+
+/** `stats` as {@link Stood} keeps a file. */
+const stoodAs = (stats: Stats): Stood => ({
+	place: `${stats.dev}:${stats.ino}`,
+	size: stats.size,
+	written: stats.mtimeMs,
+	changed: stats.ctimeMs,
+});
+
+/** What of the scratch went, as one asking read it. */
+interface Went {
+	/** Whether a path in the scratch went with the carry or is made again. */
+	readonly went: (path: string) => boolean;
+	/**
+	 * Whether the file at a path, as it stands now, is still the one
+	 * that was held against the archive; so too one the archive
+	 * doesn't hold, which is made again.
+	 */
+	readonly asHeld: (path: string, now: Stats) => boolean;
 }
 
 /** What a look through one entry found. */
@@ -296,12 +287,15 @@ type Looked =
 	| { readonly repository: string }
 	/** Something in it that didn't go and isn't said to be made again. */
 	| { readonly only: string }
+	/** A file in it written since it was held against the archive. */
+	| { readonly since: string }
 	| undefined;
 
 /**
  * Looks through the entry `name` of the scratch `top`: the bytes its
  * files hold where each of them `went`; or the first repository lying
- * in it, a bare one too; or the first thing that didn't go; or
+ * in it, a bare one too; or the first thing that didn't go; or the
+ * first file written since it was held against the archive; or
  * nothing where it holds more entries than are looked through, the
  * look ran out of time or a folder of it can't be read. No link is
  * followed, and one is asked after as a file is.
@@ -309,7 +303,7 @@ type Looked =
 async function lookedThrough(
 	top: string,
 	name: string,
-	went: (path: string) => boolean,
+	{ went, asHeld }: Went,
 	until: number,
 	now: () => number,
 ): Promise<Looked> {
@@ -319,7 +313,8 @@ async function lookedThrough(
 		const first = await lstat(join(top, name));
 		if (!first.isDirectory()) {
 			if (name === ".git") return { repository: name };
-			return went(name) ? { bytes: first.size } : { only: name };
+			if (!went(name)) return { only: name };
+			return asHeld(name, first) ? { bytes: first.size } : { since: name };
 		}
 		const folders = [name];
 		for (let at = folders.pop(); at !== undefined; at = folders.pop()) {
@@ -340,7 +335,11 @@ async function lookedThrough(
 				const path = `${at}/${entry.name}`;
 				if (entry.isDirectory()) folders.push(path);
 				else if (!went(path)) return { only: path };
-				else if (entry.isFile()) bytes += (await lstat(join(top, path))).size;
+				else if (entry.isFile()) {
+					const stands = await lstat(join(top, path));
+					if (!asHeld(path, stands)) return { since: path };
+					bytes += stands.size;
+				}
 			}
 		}
 	} catch {
@@ -351,16 +350,18 @@ async function lookedThrough(
 }
 
 /** One asking, with what it read once for every entry. */
-interface Pass {
+interface Pass extends Went {
 	readonly asked: LeftAsked;
 	readonly hypha: string;
 	/** The scratch, as the disk names it. */
 	readonly top: string;
 	readonly rests: Rests;
-	/** Whether a path in the scratch went with the carry or is made again. */
-	readonly went: (path: string) => boolean;
 	/** The files the archive holds that stand newer here than they went. */
 	readonly newer: readonly string[];
+	/** The files the landing left unlaid, a newer one standing there. */
+	readonly unlaid: readonly string[];
+	/** The folders right in the scratch that the hypha's share names. */
+	readonly shared: readonly string[];
 	/** Whether an asking before this one named an entry that would go. */
 	readonly listed: boolean;
 	readonly now: () => number;
@@ -383,57 +384,85 @@ const within = (path: string, folder: string): boolean =>
 	path === folder || path.startsWith(`${folder}/`);
 
 /**
- * Lets the one entry `name` go, or says why it stays; answers whether
- * it was named as one that would go on a machine that had named none.
+ * Why the entry `name` stays whatever a look through it finds, by
+ * what the asking read once: a file of it standing newer here, one
+ * the landing left unlaid, or the hypha's share naming it.
  */
-async function shedOne(pass: Pass, name: string): Promise<boolean> {
+function staysUnlooked(pass: Pass, name: string): string | undefined {
+	const newer = pass.newer.find((one) => within(one, name));
+	if (newer !== undefined) {
+		return `${quoted(newer)} was written here after it was packed, so this machine holds the newer one.`;
+	}
+	const unlaid = pass.unlaid.find((one) => within(one, name));
+	if (unlaid !== undefined) {
+		return `${pass.rests.on} left ${quoted(unlaid)} unlaid, a newer one standing there, so this machine holds the only copy of it as it went.`;
+	}
+	return pass.shared.includes(name)
+		? "Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it."
+		: undefined;
+}
+
+/** Why the entry at `path` stays for what a `looked` through it found, or its bytes. */
+function staysLooked(looked: Looked): string | { readonly bytes: number } {
+	if (looked === undefined) {
+		return `It holds more than ${WEIGHED_MOST} entries or couldn't be read through in ${WEIGHED_FOR_MS / 1000} seconds, so whether all of it went can't be told.`;
+	}
+	if ("repository" in looked) {
+		return `A repository lies in it at ${quoted(looked.repository)}.`;
+	}
+	if ("only" in looked) {
+		return `${quoted(looked.only)} is neither in the archive that went nor made again by this machine's rules, so this machine holds the only copy of it.`;
+	}
+	if ("since" in looked) {
+		return `${quoted(looked.since)} was written here since it was held against the archive, so this machine holds the newer one.`;
+	}
+	return looked;
+}
+
+/** Why something live keeps the entry at `path`, asked as late as may be. */
+async function liveIn(
+	asked: LeftAsked,
+	path: string,
+): Promise<string | undefined> {
+	const holder = await asked.holderOf(path);
+	if (holder !== undefined) return holder;
+	const open = await asked.openIn(path);
+	if (open === "untold") {
+		return "This machine doesn't say which files its processes hold open, so whether one works in it can't be told.";
+	}
+	return open === undefined
+		? undefined
+		: `Process ${open} has a file open in it.`;
+}
+
+/** What became of one entry: `listed` on a machine that had named none. */
+type Became = "stays" | "listed" | "let go" | "kept";
+
+/** Lets the one entry `name` go, or says why it stays. */
+async function shedOne(pass: Pass, name: string): Promise<Became> {
 	const { asked, hypha, top, now } = pass;
 	const path = join(top, name);
 	const line = { kind: "scratch", path } as const;
-	const stays = (why: string): boolean => {
+	const stays = (why: string): Became => {
 		said(asked, hypha, now, { ...line, did: "stays", why });
-		return false;
+		return "stays";
 	};
-	const newer = pass.newer.find((one) => within(one, name));
-	if (newer !== undefined) {
-		return stays(
-			`${quoted(newer)} was written here after it was packed, so this machine holds the newer one.`,
-		);
-	}
-	const holder = await asked.holderOf(path);
-	if (holder !== undefined) return stays(holder);
-	const open = await asked.openIn(path);
-	if (open === "untold") {
-		return stays(
-			"This machine doesn't say which files its processes hold open, so whether one works in it can't be told.",
-		);
-	}
-	if (open !== undefined)
-		return stays(`Process ${open} has a file open in it.`);
-	const looked = await lookedThrough(
-		top,
-		name,
-		pass.went,
-		now() + WEIGHED_FOR_MS,
-		now,
+	const unlooked = staysUnlooked(pass, name);
+	if (unlooked !== undefined) return stays(unlooked);
+	const looked = staysLooked(
+		await lookedThrough(top, name, pass, now() + WEIGHED_FOR_MS, now),
 	);
-	if (looked === undefined) {
-		return stays(
-			`It holds more than ${WEIGHED_MOST} entries or couldn't be read through in ${WEIGHED_FOR_MS / 1000} seconds, so whether all of it went can't be told.`,
-		);
-	}
-	if ("repository" in looked) {
-		return stays(`A repository lies in it at ${quoted(looked.repository)}.`);
-	}
-	if ("only" in looked) {
-		return stays(
-			`${quoted(looked.only)} is neither in the archive that went nor named by the done file as made again, so this machine holds the only copy of it.`,
-		);
-	}
+	if (typeof looked === "string") return stays(looked);
+	// Asked after the look, which may take long, and so nearest the
+	// removal: what began to work in it meanwhile keeps it.
+	const live = await liveIn(asked, path);
+	if (live !== undefined) return stays(live);
 	if (!pass.listed) {
 		said(asked, hypha, now, { ...line, did: "listed", ...looked, why: FIRST });
-		return true;
+		return "listed";
 	}
+	const seated = asked.seated(hypha, "");
+	if (seated !== undefined) return stays(seated);
 	const folder = heldFolder(top);
 	if (folder === undefined) return stays(`${top} ${NOT_HELD}.`);
 	try {
@@ -445,14 +474,17 @@ async function shedOne(pass: Pass, name: string): Promise<boolean> {
 		}
 		removeNamedIn(folder.at, name);
 	} catch (error) {
-		return stays(
-			`It wouldn't go whole, and part of it may be gone: ${saidOfHeld(folder, top, error)}`,
-		);
+		// What the system's own tool said names files in the entry, an
+		// earlier writer's choice of words, so only pi's own is passed on.
+		const reason = removalReason(error) ?? "the system's rm refused it";
+		const why = `Its removal began and didn't finish, so part of it may be gone (${reason.replaceAll(folder.at, () => top)}). The same asking made again takes what is left of it, once what stopped it is mended.`;
+		said(asked, hypha, now, { ...line, did: "kept", why });
+		return "kept";
 	} finally {
 		folder.close();
 	}
 	said(asked, hypha, now, { ...line, did: "let go", ...looked });
-	return false;
+	return "let go";
 }
 
 /**
@@ -468,8 +500,9 @@ function entriesOf(top: string): string[] {
 
 /**
  * What this machine's own copy of the archive `rests` names says,
- * held against the scratch `top`: each path it holds and the files
- * that stand newer, or why nothing rests on it.
+ * held against the scratch `top`: each file it holds that stands as
+ * it went, as it stood then, and the files that stand newer, or why
+ * nothing rests on it.
  */
 function ownCopy(
 	asked: LeftAsked,
@@ -477,19 +510,27 @@ function ownCopy(
 	top: string,
 	rests: Rests,
 ):
-	| { readonly holds: ReadonlySet<string>; readonly newer: readonly string[] }
+	| {
+			readonly holds: ReadonlyMap<string, Stood>;
+			readonly newer: readonly string[];
+	  }
 	| { readonly why: string } {
 	const { on, taken } = rests;
-	const holds = new Set<string>();
+	const holds = new Map<string, Stood>();
 	const bytes = sizeIn(done, taken.file);
 	const proof = held({
 		archive: join(asked.from, taken.file),
 		scratch: top,
 		bounds: asked.bounds ?? BOUNDS,
 		...(bytes === undefined ? {} : { bytes }),
-		// Only what stands as it went has its copy in the archive.
-		leftHere: (entry, how) => {
-			if (how === "same") holds.add(entry.path);
+		// Nothing is flushed: the archive stays, and what stands goes.
+		flush: { file() {}, folder() {} },
+		// Only a file that stands as it went has its copy in the archive:
+		// a folder it names may stand here as a file made since.
+		leftHere: (entry, how, stood) => {
+			if (how === "same" && !entry.folder && stood !== undefined) {
+				holds.set(entry.path, stoodAs(stood));
+			}
 		},
 	});
 	if (proof === undefined) {
@@ -512,18 +553,103 @@ function ownCopy(
 }
 
 /**
+ * Why another session's done file in the handover folder `from`
+ * keeps the scratch, which is its hypha's and so theirs too: one
+ * that can't be read, or that says something needed stayed here.
+ */
+function othersKeep(from: string, session: string): string | undefined {
+	for (const name of doneNames(readdirSync(from))) {
+		if (name === session) continue;
+		const other = readHandover(doneFileOf(from, name));
+		if (other === undefined) {
+			return `The done file of ${quoted(name)}, carried from this hypha too, can't be read, so what it says stayed here can't be told.`;
+		}
+		const needed = neededIn(
+			packedSaidIn(other.scratch),
+			`The done file of ${quoted(name)}, carried from this hypha too,`,
+		);
+		if (needed !== undefined) return needed;
+	}
+	return undefined;
+}
+
+/**
+ * What one asking reads once for every entry of the scratch `top`,
+ * or why the scratch stays whole.
+ */
+async function passOf(
+	asked: LeftAsked,
+	done: Handover,
+	top: string,
+	now: () => number,
+): Promise<Pass | { readonly why: string }> {
+	const { session, handed } = asked;
+	const hypha = done.quest;
+	const rests = restsOn(done, handed, asked.here);
+	if ("why" in rests) return rests;
+	const others = othersKeep(asked.from, session);
+	if (others !== undefined) return { why: others };
+	if (!asked.away(session)) {
+		return {
+			why: "This machine's own records don't say the session is away on a carry it hasn't come back from, so the scratch here may be the one it works in.",
+		};
+	}
+	// None is left out: the session carried may have come back since.
+	const seated = asked.seated(hypha, "");
+	if (seated !== undefined) return { why: seated };
+	const shared = asked.shared(hypha);
+	if (shared === "unread") {
+		return {
+			why: "This machine's record of what its hypha shares can't be read, so which folders of the scratch are named for sharing can't be told.",
+		};
+	}
+	const listed = existsSync(listedMark(asked.state));
+	const copy = ownCopy(asked, done, top, rests);
+	if ("why" in copy) return copy;
+	const made = await madeAgainIn(done, top);
+	const { holds, newer } = copy;
+	const unlaid = isHanded(handed) ? unlaidIn(handed.arrival.scratch) : [];
+	return {
+		asked,
+		hypha,
+		top,
+		rests,
+		newer,
+		unlaid: unlaid ?? [],
+		shared,
+		listed,
+		now,
+		went: (path) => holds.has(path) || made.some((one) => within(path, one)),
+		asHeld: (path, stands) => {
+			const stood = holds.get(path);
+			if (stood === undefined) return true;
+			const as = stoodAs(stands);
+			return (
+				as.place === stood.place &&
+				as.size === stood.size &&
+				as.written === stood.written &&
+				as.changed === stood.changed
+			);
+		},
+	};
+}
+
+/**
  * Lets go of what the scratch of the carry in `asked.from` still
  * holds, entry by entry, or says in one line why the scratch stays;
- * answers whether there was a carry of the session to judge. Never
- * throws: what it can't do it says as a scratch that stays.
+ * answers whether there was a carry of the session to judge, and
+ * `kept` where a removal of it began and didn't finish. Never throws:
+ * what it can't do it says as a scratch that stays.
  */
-export async function shedLeft(asked: LeftAsked): Promise<boolean> {
+export async function shedLeft(asked: LeftAsked): Promise<boolean | "kept"> {
 	const now = asked.now ?? Date.now;
 	const done = readHandover(doneFileOf(asked.from, asked.session));
 	const hypha = basename(dirname(dirname(asked.from)));
-	// The hypha is the one the handover folder lies in, whatever a done
-	// file a fenced command may have written names.
+	// The hypha is the one the handover folder lies in, and the session
+	// the one asked of, whatever a done file a fenced command may have
+	// written names.
 	if (done === undefined || done.quest !== hypha) return false;
+	if (done.session !== asked.session) return false;
 	const whole = dirname(dirname(asked.from));
 	const stays = (why: string): boolean => {
 		said(asked, hypha, now, {
@@ -546,27 +672,15 @@ export async function shedLeft(asked: LeftAsked): Promise<boolean> {
 				"A link stands on the way to the scratch or to its handover folder, so what lies there may be another's.",
 			);
 		}
-		const rests = restsOn(done, asked.handed, asked.here);
-		if ("why" in rests) return stays(rests.why);
-		// None is left out: the session carried may have come back since.
-		const seated = asked.seated(hypha, "");
-		if (seated !== undefined) return stays(seated);
-		const listed = existsSync(listedMark(asked.state));
-		const copy = ownCopy(asked, done, top, rests);
-		if ("why" in copy) return stays(copy.why);
-		const unneeded = unneededIn(done, top);
-		const went = (path: string): boolean =>
-			copy.holds.has(path) || unneeded.some((one) => within(path, one));
-		const pass = { asked, hypha, top, rests, went, listed, now, ...copy };
-		let named = false;
-		for (const name of entriesOf(top)) {
-			if (await shedOne(pass, name)) named = true;
-		}
-		if (named) {
+		const pass = await passOf(asked, done, top, now);
+		if ("why" in pass) return stays(pass.why);
+		const became = new Set<Became>();
+		for (const name of entriesOf(top)) became.add(await shedOne(pass, name));
+		if (became.has("listed")) {
 			mkdirSync(asked.state, { recursive: true });
 			writeWhole(listedMark(asked.state), `${new Date(now()).toISOString()}\n`);
 		}
-		return true;
+		return became.has("kept") ? "kept" : true;
 	} catch (error) {
 		return stays(`The scratch couldn't be looked at: ${messageOf(error)}`);
 	}

@@ -40,8 +40,19 @@ const HANDED = JSON.stringify({
 	arrival: { session: SESSION, whole: true, at: "2026-11-07T21:00:00.000Z" },
 });
 
+/** The settle of the session's scratch, asked `--landed` under `env`. */
+const settled = (env: NodeJS.ProcessEnv) =>
+	landedSaid(env, HANDED, "settle", QUEST, "--session", SESSION, "--landed");
+
+/** Why a scratch stays whole where the asking sees no process of the machine. */
+const APART =
+	"This settle runs in a process space of its own, where it can't see whether a process of the machine works in the scratch, so nothing of it goes.";
+/** Why one stays whole on a word that names no machine the session came from. */
+const NOT_FROM =
+	"What elsewhere-machine said doesn't name this machine as the one the session came from, as a harness from before this doesn't.";
+
 describe("pi-carry settle --landed", () => {
-	it("judges the scratch a carry left here by what was handed, taking none on a machine's first asking", {
+	it("judges the scratch a carry left here by what was handed, and keeps it whole where that rests nothing", {
 		timeout: 60_000,
 	}, async () => {
 		const { cache, from } = await leavingAndArriving(made, QUEST, SESSION);
@@ -57,19 +68,9 @@ describe("pi-carry settle --landed", () => {
 		const carried = await piCarry(from.env, QUEST, "--to", "elsewhere-machine");
 		expect(carried.code, "it left whole").toBe(0);
 
-		const { code, lines } = landedSaid(
-			from.env,
-			HANDED,
-			"settle",
-			QUEST,
-			"--session",
-			SESSION,
-			"--landed",
-		);
+		const { code, lines } = settled(from.env);
 
 		expect(code).toBe(0);
-		// What was handed names no archive taken, so the scratch stays
-		// whole, whatever this machine says of its processes.
 		expect(lines).toEqual([
 			{
 				kind: "scratch",
@@ -78,6 +79,9 @@ describe("pi-carry settle --landed", () => {
 				why: expect.any(String),
 			},
 		]);
+		// What was handed names no machine the session came from, which
+		// is said unless this run sees no process of the machine at all.
+		expect([APART, NOT_FROM]).toContain((lines[0] as { why: string }).why);
 		expect(existsSync(join(scratch, "notes.md")), "the note").toBe(true);
 		expect(
 			existsSync(join(scratch, "handover", thisMachine())),
@@ -90,15 +94,7 @@ describe("pi-carry settle --landed", () => {
 	}, async () => {
 		const { from } = await leavingAndArriving(made, QUEST, SESSION);
 
-		const { code, lines } = landedSaid(
-			from.env,
-			HANDED,
-			"settle",
-			QUEST,
-			"--session",
-			SESSION,
-			"--landed",
-		);
+		const { code, lines } = settled(from.env);
 
 		expect(code).toBe(1);
 		expect(lines).toEqual([

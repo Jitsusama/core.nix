@@ -8,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import { ASKED_WRONGLY } from "../../../../lib/internal/carry/help.ts";
 import {
 	HANDED_MOST,
+	handedOn,
 	type LandedWays,
 	landedAnswered,
+	opensHere,
 } from "../../../../lib/internal/carry/settle-scratch-here.ts";
 
 const HYPHA = "QEST-20261116-AAAAAA";
@@ -113,7 +115,7 @@ describe("a settle asked with what its landing said", () => {
 			expect(lines).toEqual([
 				{
 					kind: "failed",
-					why: `What was handed on standard input is no JSON object of at most ${HANDED_MOST} bytes naming the machine landed on and its arrival, so nothing was looked at: hand {"on", "arrival"} on a pipe, then close it.`,
+					why: `What was handed on standard input is no JSON object of at most ${HANDED_MOST} bytes naming the machine landed on and its arrival, closed within 20 seconds, so nothing was looked at: hand {"on", "arrival"} on a pipe, then close it.`,
 				},
 			]);
 		},
@@ -146,5 +148,76 @@ describe("a settle asked with what its landing said", () => {
 
 		expect(code).toBe(1);
 		expect(lines).toEqual([{ kind: "failed", why }]);
+	});
+
+	it("ends 1 with the lines said and no other where an entry's removal began and didn't finish", async () => {
+		const kept = {
+			kind: "scratch",
+			path: "/scratch/runs",
+			did: "kept",
+		} as const;
+		const { code, lines } = await answered(
+			["settle", HYPHA],
+			{ session: "s-1" },
+			{
+				shed: async ({ say }) => {
+					say(kept);
+					return "kept";
+				},
+			},
+		);
+
+		expect(code).toBe(1);
+		expect(lines).toEqual([kept]);
+	});
+});
+
+/** Standard input that hands `pieces`, then ends or, `open`, never does. */
+async function* input(pieces: readonly string[], open = false) {
+	for (const piece of pieces) yield Buffer.from(piece);
+	if (open) await new Promise(() => {});
+}
+
+describe("what standard input hands a settle", () => {
+	it("is read to its end", async () => {
+		expect(await handedOn(input(['{"on":', '"osprey"}']))).toBe(
+			'{"on":"osprey"}',
+		);
+	});
+
+	it.each([
+		["holds more than is read", () => input(["x".repeat(HANDED_MOST), "x"])],
+		["is a terminal", () => Object.assign(input(["{}"]), { isTTY: true })],
+		["isn't closed in time", () => input(["{}"], true)],
+	])("is nothing where it %s", async (_what, made) => {
+		expect(await handedOn(made(), 50)).toBeUndefined();
+	});
+});
+
+describe("the process with a file open in a folder, on a machine with no /proc", () => {
+	const NONE = "/nowhere/proc";
+	const said = (code: number, stdout: string) => async () => ({
+		code,
+		stdout,
+		stderr: "",
+	});
+
+	it("is the one lsof names with a file in it, read once for every folder asked of", async () => {
+		let runs = 0;
+		const openIn = opensHere(async () => {
+			runs += 1;
+			return said(0, "p41\nn/scratch/runs/one/log.txt\np42\nn/elsewhere\n")();
+		}, NONE);
+
+		expect(await openIn("/scratch/runs")).toBe(41);
+		expect(await openIn("/scratch/notes.md")).toBeUndefined();
+		expect(runs).toBe(1);
+	});
+
+	it.each([
+		["ended badly, having named some", said(1, "p42\nn/elsewhere\n")],
+		["named no open file at all", said(0, "")],
+	])("can't be told where lsof %s", async (_what, exec) => {
+		expect(await opensHere(exec, NONE)("/scratch/runs")).toBe("untold");
 	});
 });

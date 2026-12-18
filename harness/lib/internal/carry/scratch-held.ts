@@ -98,9 +98,11 @@ export interface Holding {
 	 * For the machine a scratch left (settle-scratch.ts), which asks
 	 * what of the scratch the archive holds a copy of: told how each
 	 * file and folder the archive holds stands, and one that is gone
-	 * is then no lack, since what is gone needs no copy.
+	 * is then no lack, since what is gone needs no copy. A file that
+	 * stands is told as it `stood` before its bytes were read, so a
+	 * writing of it since shows against that.
 	 */
-	readonly leftHere?: (entry: TarEntry, how: Stands) => void;
+	readonly leftHere?: (entry: TarEntry, how: Stands, stood?: Stats) => void;
 }
 
 /**
@@ -218,9 +220,15 @@ function ownFolder(folder: string, known: Map<string, boolean>): boolean {
  * as itself or gone; a file the same as `body`, newer where it
  * differs and was written later, changed where it differs and
  * wasn't, joined where an earlier entry stood as that very file, or
- * gone. A file that stands is flushed to the disk.
+ * gone. A file that stands is flushed to the disk, and `seen` as it
+ * stood before its bytes were read.
  */
-function standingAs(looked: Looked, entry: TarEntry, body: Body): Stands {
+function standingAs(
+	looked: Looked,
+	entry: TarEntry,
+	body: Body,
+	seen: (stood: Stats) => void,
+): Stands {
 	const { top, folders } = looked;
 	const names = entry.path.split("/");
 	if (names.some((name) => name === "" || name === "." || name === "..")) {
@@ -247,6 +255,7 @@ function standingAs(looked: Looked, entry: TarEntry, body: Body): Stands {
 		// Newer as the laying says it: later than the second the entry names.
 		if (!same && !(stood.mtimeMs > entry.modified * 1000)) return "changed";
 		looked.flush.file(fd);
+		seen(stood);
 		return same ? "same" : "newer";
 	} finally {
 		closeSync(fd);
@@ -329,9 +338,11 @@ function heldAgainst(
 		const { entry } = read;
 		at += BLOCK;
 		if (at + entry.size > size) return { why: "it ends inside a file" };
-		const how = standingAs(looked, entry, { fd, at, size: entry.size });
+		const stood: Stats[] = [];
+		const body = { fd, at, size: entry.size };
+		const how = standingAs(looked, entry, body, (as) => stood.push(as));
 		at += entry.size + paddingAfter(entry.size);
-		holding.leftHere?.(entry, how);
+		holding.leftHere?.(entry, how, stood[0]);
 		if (how === "newer") newer.push(entry.path);
 		if (how === "same" || how === "newer") continue;
 		if (how === "gone" && holding.leftHere !== undefined) continue;

@@ -193,6 +193,8 @@ export function shedsHere(
 	here: string = thisMachine(),
 ): {
 	readonly seated: (hypha: string, but: string) => string | undefined;
+	/** Whether a session is away on a carry from here it hasn't come back from. */
+	readonly away: (session: string) => boolean;
 	readonly temp: TempShed;
 } {
 	let logs: Map<string, string> | undefined;
@@ -216,6 +218,7 @@ export function shedsHere(
 	const temps = questTempsRoot();
 	return {
 		seated: (hypha, but) => seatedIn(sessionRegistryDir(), hypha, but, seats),
+		away: seats.away,
 		temp: {
 			roots: [workspaces, cacheWorkspacesRoot()],
 			...(temps === undefined ? {} : { temps }),

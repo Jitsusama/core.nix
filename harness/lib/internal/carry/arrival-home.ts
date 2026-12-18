@@ -252,6 +252,25 @@ export function wordHome(
 }
 
 /**
+ * Puts `more` in the word home of `session`'s arrival that came
+ * whole, `word` as {@link wordHome} read it, with the rest of that
+ * word as it reads: what the arrival said of itself, how long its
+ * steps took among it, stays said, where saying the record anew
+ * would drop what no record keeps. Throws as {@link sayArriving}
+ * does.
+ */
+export function sayMoreHome(
+	scratch: string,
+	session: string,
+	word: Readonly<Record<string, unknown>>,
+	more: Required<Pick<ArrivalRecord, "scratchTaken">> &
+		Partial<Pick<ArrivalRecord, "from">>,
+): void {
+	const whole = word as Extract<ArrivalHome, { readonly whole: true }>;
+	put(scratch, session, { ...whole, ...more });
+}
+
+/**
  * Puts in its quest's outbox that `session`'s arrival is under way
  * since `at`, over any word before it. Throws, putting nothing, under
  * a name a node takes no file by or through a link.

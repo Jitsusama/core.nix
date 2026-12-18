@@ -15,9 +15,11 @@
  * session began in and no temporary folder is touched, so a settle
  * of the trees stays the one road to those. It ends 0 where it ran,
  * each line saying what went and what stays and why; 1 where no
- * carry of the session lies here, a `failed` line saying so; and 64,
- * with nothing looked at, where it was asked wrongly or what was
- * handed is no such object.
+ * carry of the session lies here, a `failed` line saying so, or the
+ * removal of an entry began and didn't finish, its line saying
+ * `kept`; and 64, with nothing looked at, where it was asked wrongly
+ * or what was handed is no such object: a terminal hands none, and
+ * a pipe not closed within {@link WEIGHED_FOR_MS} is read no longer.
  */
 
 import { existsSync } from "node:fs";
@@ -26,18 +28,16 @@ import { createTreeMemory } from "../../core/work/memory.ts";
 import { namesHere } from "../machine/machine.ts";
 import { inOwnPidNamespace } from "../process/pid-namespace.ts";
 import { isHyphaId } from "../quest/creation/id.ts";
+import { sharedScratchFolders } from "../quest/workspace/scratch-elsewhere.ts";
 import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { treeRecordDir } from "../work-records.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
+import { WEIGHED_FOR_MS } from "./scratch-tagged.ts";
 import { holderIn, lsofCwds, type ProcessCwd, processCwds } from "./settle.ts";
 import { handoverHere } from "./settle-here.ts";
-import {
-	isHanded,
-	type LeftAsked,
-	type LeftLine,
-	shedLeft,
-} from "./settle-scratch.ts";
+import { type LeftAsked, type LeftLine, shedLeft } from "./settle-scratch.ts";
+import { isHanded } from "./settle-scratch-rests.ts";
 import { openIn, shedsHere } from "./settle-temp.ts";
 import { answeredOut } from "./shed-ended.ts";
 
@@ -50,7 +50,7 @@ const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const HOW =
 	"Say whose scratch to let go here, alone, with what its landing said on standard input: pi-carry settle <hypha> --session <id> --landed. Only a settle takes --landed, and never beside --tree.";
 
-const UNREAD = `What was handed on standard input is no JSON object of at most ${HANDED_MOST} bytes naming the machine landed on and its arrival, so nothing was looked at: hand {"on", "arrival"} on a pipe, then close it.`;
+const UNREAD = `What was handed on standard input is no JSON object of at most ${HANDED_MOST} bytes naming the machine landed on and its arrival, closed within ${WEIGHED_FOR_MS / 1000} seconds, so nothing was looked at: hand {"on", "arrival"} on a pipe, then close it.`;
 
 /** One asking, as the machine's ways take it. */
 interface Asking {
@@ -69,35 +69,60 @@ export interface LandedWays {
 	readonly read: () => Promise<string | undefined>;
 	/**
 	 * Lets the scratch go as {@link shedLeft} does; answers whether a
-	 * carry of the session lay here, or why that can't be told.
+	 * carry of the session lay here, `kept` where a removal of it
+	 * began and didn't finish, or why none of that can be told.
 	 */
-	readonly shed: (asking: Asking) => Promise<boolean | { untold: string }>;
+	readonly shed: (
+		asking: Asking,
+	) => Promise<boolean | "kept" | { untold: string }>;
 }
 
-/** Standard input to its end, or nothing past {@link HANDED_MOST}. */
-async function handedOn(): Promise<string | undefined> {
-	const pieces: Buffer[] = [];
-	let bytes = 0;
-	for await (const piece of process.stdin) {
-		bytes += piece.length;
-		if (bytes > HANDED_MOST) return undefined;
-		pieces.push(piece);
+/**
+ * What `input` holds to its end, or nothing where it holds more than
+ * {@link HANDED_MOST}, is a terminal, which hands nothing and never
+ * ends, or isn't closed within `withinMs`: a node that asked is never
+ * left waiting on a pipe it forgot to close.
+ */
+export async function handedOn(
+	input: AsyncIterable<Buffer> & { readonly isTTY?: boolean },
+	withinMs: number = WEIGHED_FOR_MS,
+): Promise<string | undefined> {
+	if (input.isTTY === true) return undefined;
+	let stop: () => void = () => {};
+	const late = new Promise<undefined>((ended) => {
+		const clock = setTimeout(ended, withinMs, undefined);
+		stop = () => clearTimeout(clock);
+	});
+	const whole = (async () => {
+		const pieces: Buffer[] = [];
+		let bytes = 0;
+		for await (const piece of input) {
+			bytes += piece.length;
+			if (bytes > HANDED_MOST) return undefined;
+			pieces.push(piece);
+		}
+		return Buffer.concat(pieces).toString("utf8");
+	})();
+	try {
+		return await Promise.race([whole, late]);
+	} finally {
+		stop();
 	}
-	return Buffer.concat(pieces).toString("utf8");
 }
 
 /**
  * The process with a file open in `folder`, as this machine says it:
  * by /proc where there is one; else by `lsof`, read once an asking,
- * as a Mac has it, and `untold` where that names no open file at
- * all, since this process alone holds several.
+ * as a Mac has it, and `untold` where that didn't end well or names
+ * no open file at all, since this process alone holds several: one
+ * stopped part way says some of them, which is no whole list.
  */
-function opensHere(exec: Exec, proc = "/proc"): LeftAsked["openIn"] {
+export function opensHere(exec: Exec, proc = "/proc"): LeftAsked["openIn"] {
 	let files: Promise<ProcessCwd[]> | undefined;
 	return async (folder) => {
 		if (existsSync(proc)) return openIn(folder, proc);
 		files ??= exec("lsof", ["-n", "-Fn"]).then(
-			(said) => lsofCwds(said.stdout),
+			(said) => (said.code === 0 ? lsofCwds(said.stdout) : []),
 			() => [],
 		);
 		const open = await files;
@@ -114,13 +139,15 @@ function opensHere(exec: Exec, proc = "/proc"): LeftAsked["openIn"] {
  */
 function waysHere(self: number): LandedWays {
 	return {
-		read: handedOn,
+		read: () => handedOn(process.stdin),
 		shed: async ({ hypha, session, handed, say }) => {
 			const workspaces = questWorkspacesRoot();
 			const found = handoverHere(workspaces, hypha, session, namesHere());
 			if ("untold" in found) return found;
 			const { from, here } = found;
-			const exec = spawnExec();
+			// Given a clock, since an `lsof` that waits on a dead mount
+			// would hold the asking with no line said.
+			const exec = spawnExec({ timeoutMs: WEIGHED_FOR_MS });
 			const sheds = shedsHere(workspaces, here);
 			let cwds: Promise<ProcessCwd[]> | undefined;
 			return shedLeft({
@@ -130,6 +157,8 @@ function waysHere(self: number): LandedWays {
 				handed,
 				apart: inOwnPidNamespace(),
 				seated: sheds.seated,
+				away: sheds.away,
+				shared: (shared) => sharedScratchFolders(shared),
 				holderOf: (folder) =>
 					holderIn(folder, {
 						brokerHolds: async (held) =>
@@ -190,6 +219,7 @@ export async function landedAnswered(
 	try {
 		const ran = await ways.shed({ hypha, session, handed, say });
 		if (ran === true) return 0;
+		if (ran === "kept") return 1;
 		const why =
 			ran === false
 				? `This machine holds no done file of session ${session} in hypha ${hypha}'s handover, so no carry of it left a scratch here to let go.`

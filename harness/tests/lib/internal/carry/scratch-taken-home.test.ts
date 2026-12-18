@@ -17,7 +17,7 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	arrivalHomeOf,
@@ -25,7 +25,15 @@ import {
 	wordHome,
 } from "../../../../lib/internal/carry/arrival-home.ts";
 import type { ArrivalRecord } from "../../../../lib/internal/carry/arrival-record.ts";
-import { takesLaid } from "../../../../lib/internal/carry/scratch-taken.ts";
+import {
+	doneFileOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
+import {
+	takenSaidHome,
+	takesLaid,
+} from "../../../../lib/internal/carry/scratch-taken.ts";
+import { restsOn } from "../../../../lib/internal/carry/settle-scratch-rests.ts";
 import { SESSION } from "./support/arriving.ts";
 import {
 	AFTER,
@@ -34,16 +42,20 @@ import {
 	iso,
 	laidFrom,
 	recorded,
+	recordedAnew,
 } from "./support/laid-from.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
+/** How long the arrival's steps took, as its own word home says it. */
+const TIMED = { arrive: { ms: 1200, steps: { trees: 800 } } };
+
 /**
  * A session on a room whose scratch was laid from its archive, the
- * word home saying so as the laying said it, and a taking as that
- * room's `pi-carry lays` asks it.
+ * word home saying so as the arrival said it, with how long its
+ * steps took, and a taking as that room's `pi-carry lays` asks it.
  */
 async function laidOnRoom() {
 	const one = await laidFrom(made);
@@ -51,6 +63,8 @@ async function laidOnRoom() {
 	const record = recorded(scratch) as unknown as ArrivalRecord;
 	sayArrivalHome(scratch, SESSION, record, []);
 	const file = arrivalHomeOf(scratch, SESSION);
+	const said = JSON.parse(readFileSync(file, "utf8"));
+	writeFileSync(file, JSON.stringify({ ...said, timed: TIMED }));
 	return {
 		...one,
 		file,
@@ -80,7 +94,25 @@ describe("a room that took the archive a scratch came in", () => {
 				sha256: one.sha256,
 				at: iso(AFTER),
 			},
+			timed: TIMED,
 		});
+	});
+
+	it("says what the machine it left rests a letting-go on, by that machine's own judge of the carry's done file", async () => {
+		const one = await laidOnRoom();
+		one.takes();
+		const done = readHandover(
+			doneFileOf(join(one.scratch, "handover", "kestrel"), SESSION),
+		);
+		if (done === undefined) throw new Error("no done file crossed");
+
+		const rests = restsOn(
+			done,
+			{ on: "osprey", arrival: one.word() },
+			"kestrel",
+		);
+
+		expect(rests).toEqual({ on: "osprey", taken: one.word().scratchTaken });
 	});
 
 	it("says it once, since a node passes on every writing of the word", async () => {
@@ -106,10 +138,16 @@ describe("a room that took the archive a scratch came in", () => {
 		expect(one.word()).toEqual(later);
 	});
 
-	it("writes no word where none was said, as on a machine that isn't a room", async () => {
+	it("writes no word where none was said, on a room or off one", async () => {
 		const one = await laidFrom(made);
+		const { workspaces } = one;
 
-		const took = one.takes();
+		const took = takesLaid({
+			workspaces,
+			session: SESSION,
+			now: AFTER,
+			room: true,
+		});
 
 		expect(took?.taken, "the archive went").toBe(true);
 		expect(wordHome(one.scratch, SESSION)).toBeUndefined();
@@ -119,7 +157,34 @@ describe("a room that took the archive a scratch came in", () => {
 		).toBe(false);
 	});
 
-	it("says why the word didn't go where it couldn't be put, and the asking after says it", async () => {
+	it("writes no word of an archive the record names taken and not held, as one written by something else does", async () => {
+		const one = await laidOnRoom();
+		one.takes();
+		const { scratchTaken: _taken, ...before } = one.word();
+		writeFileSync(one.file, JSON.stringify(before));
+		recordedAnew(one.scratch, (record) => ({
+			...record,
+			scratchArchive: {
+				...(record.scratchArchive as object),
+				sha256: "0".repeat(64),
+			},
+		}));
+
+		const unsaid = takenSaidHome(one.scratch, SESSION);
+
+		expect(unsaid).toBeUndefined();
+		expect(one.word()).toEqual(before);
+	});
+
+	it("answers why, and throws nothing, where the record can't be read", async () => {
+		const scratch = folder(made, "scratch");
+
+		expect(takenSaidHome(scratch, SESSION)).toMatch(
+			/^The machine it left hasn't been told the archive of its scratch was taken away here, since the same couldn't be said home: /,
+		);
+	});
+
+	it("says why the word didn't go where it couldn't be put, at every asking it doesn't, and the asking after says it", async () => {
 		const one = await laidOnRoom();
 		const outbox = dirname(one.file);
 		const before = one.word();
@@ -130,17 +195,20 @@ describe("a room that took the archive a scratch came in", () => {
 		symlinkSync(aside, outbox);
 
 		const took = one.takes();
+		const again = one.takes(AFTER + 30_000);
 		rmSync(outbox);
 		mkdirSync(outbox);
 		writeFileSync(one.file, JSON.stringify(before));
 		const after = one.takes(AFTER + 60_000);
 
-		expect(took?.taken, "the archive went all the same").toBe(true);
-		expect(took?.unsaid).toEqual([
+		const unsaid = [
 			expect.stringMatching(
 				/^The machine it left hasn't been told the archive of its scratch was taken away here, since the same couldn't be said home: /,
 			),
-		]);
+		];
+		expect(took?.taken, "the archive went all the same").toBe(true);
+		expect(took?.unsaid).toEqual(unsaid);
+		expect(again, "with no archive left to take").toEqual({ unsaid });
 		expect(after, "no archive stands to take").toBeUndefined();
 		expect(one.word().scratchTaken).toMatchObject({ sha256: one.sha256 });
 	});
