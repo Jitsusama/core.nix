@@ -1,51 +1,8 @@
-//! What a pass waits for: the landing to hold the file that names
-//! it before any part is sent, and its parts to lie there as that
-//! file names them.
+//! What a pass waits for: its parts to lie at the landing as the
+//! file that names them says.
 
 use super::super::{Outcome, pass, refusals};
 use super::{HERE, Told, asked, fared, laid, named, packed};
-
-// The landing takes a part only under an ahead file it holds, and
-// gives a pass up after a few streams that staged nothing, so no
-// send is asked before it says it holds the file.
-#[test]
-fn no_send_is_asked_until_the_landing_says_it_holds_the_file_that_names_the_pass() {
-    let mut road = Told::packing([packed(3, 1)]);
-    road.unheld = 2;
-    road.names = Ok(vec![named(3, 1)]);
-    road.sends = [Ok(vec![fared(3, 1, 300, true)])].into();
-    road.lays = [laid(3)].into();
-
-    let outcome = pass(&mut road, &asked());
-
-    assert_eq!(outcome, Outcome::Stands(3), "the pass stands once it crossed");
-    assert_eq!(
-        road.did(),
-        "pack, bind, held, wait moved, held, wait still, held, send 3, named 3, lay, keep 3",
-        "the send is asked before the landing holds the file, or the wait for it is told \
-         otherwise than as moved first and still after"
-    );
-}
-
-#[test]
-fn a_landing_that_never_holds_the_file_fails_the_pass_and_nothing_is_sent_or_laid() {
-    let mut road = Told::packing([packed(3, 1)]);
-    road.unheld = usize::MAX;
-    road.waits = 2;
-
-    let outcome = pass(&mut road, &asked());
-
-    assert_eq!(
-        outcome,
-        Outcome::Failed(refusals::never_held(HERE, &asked(), 3)),
-        "a landing that never held the file is said otherwise"
-    );
-    assert_eq!(
-        road.did(),
-        "pack, bind, held, wait moved, held, wait still, held, wait still",
-        "a pass whose file never crossed is sent or laid all the same"
-    );
-}
 
 // A look that finds no byte more than the one before says so to the
 // wait, which gives the pass up once its parts stood still too long.
@@ -69,7 +26,7 @@ fn parts_that_stand_still_are_waited_on_as_still_and_fail_the_pass_once_given_up
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, send 3, wait moved, fared 3, wait moved, fared 3, wait still",
+        "pack, bind, send 3, wait moved, fared 3, wait moved, fared 3, wait still",
         "a look that found no byte more is waited on as one that moved, or the pass is laid"
     );
 }
@@ -95,7 +52,7 @@ fn parts_that_landed_with_another_sum_than_the_file_names_now_fail_the_pass_unla
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, send 1, named 1",
+        "pack, bind, send 1, named 1",
         "a pass whose parts aren't the file's is laid or kept"
     );
 }

@@ -14,15 +14,15 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Packed {
     /// It packed a pass: its number, how many parts the node is to
-    /// send, and whether it is bare, naming the session's trees and
-    /// holding nothing of the scratch.
+    /// send, and whether it names the session's trees alone,
+    /// holding nothing of the scratch, which its line says as `bare`.
     Pass {
         /// The pass's number, from one.
         pass: u64,
         /// How many parts it lies in.
         parts: u64,
         /// Whether it holds nothing of the scratch.
-        bare: bool,
+        no_scratch: bool,
     },
     /// Nothing changed since a pass that stands whole at the
     /// landing: its number, and whether its file names the session's
@@ -140,7 +140,7 @@ pub fn packed(code: Option<i32>, output: &[u8]) -> Result<Packed, Unpacked> {
         (Some(pass), Some(parts)) => Ok(Packed::Pass {
             pass,
             parts,
-            bare: line["bare"] == Value::Bool(true),
+            no_scratch: line["bare"] == Value::Bool(true),
         }),
         _ => Err(Unpacked::of(format!(
             "its line names no pass, none that stands and no why: {}",

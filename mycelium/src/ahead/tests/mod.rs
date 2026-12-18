@@ -49,12 +49,12 @@ fn fared(pass: u64, number: u8, sent: u64, landed: bool) -> BulkPart {
     }
 }
 
-/// A pass of `parts` parts, none of it bare.
+/// A pass of `parts` parts, holding some of the scratch.
 fn packed(pass: u64, parts: u64) -> Result<Packed, Unpacked> {
     Ok(Packed::Pass {
         pass,
         parts,
-        bare: false,
+        no_scratch: false,
     })
 }
 
@@ -72,9 +72,6 @@ struct Told {
     packs: VecDeque<Result<Packed, Unpacked>>,
     /// What the node answers a bind.
     binds: Result<(), String>,
-    /// How many looks find the landing without the ahead file
-    /// before one finds it held.
-    unheld: usize,
     /// What the ahead file names, at whichever pass is asked.
     names: Result<Vec<Named>, String>,
     /// What the node answers each send, in their order.
@@ -93,13 +90,11 @@ struct Told {
 
 impl Told {
     /// A road whose harness answers `packs` and whose every other
-    /// ask goes well: the landing holds the ahead file at the first
-    /// look and waits are granted without end.
+    /// ask goes well, with waits granted without end.
     fn packing(packs: impl IntoIterator<Item = Result<Packed, Unpacked>>) -> Self {
         Self {
             packs: packs.into_iter().collect(),
             binds: Ok(()),
-            unheld: 0,
             names: Ok(Vec::new()),
             sends: VecDeque::new(),
             looks: VecDeque::new(),
@@ -130,13 +125,6 @@ impl Road for Told {
     fn bind(&mut self, _: &Asked) -> Result<(), String> {
         self.did.push("bind".to_owned());
         self.binds.clone()
-    }
-
-    fn held(&mut self, _: &Asked) -> Result<bool, String> {
-        self.did.push("held".to_owned());
-        let held = self.unheld == 0;
-        self.unheld = self.unheld.saturating_sub(1);
-        Ok(held)
     }
 
     fn named(&mut self, _: &Asked, pass: u64) -> Result<Vec<Named>, String> {

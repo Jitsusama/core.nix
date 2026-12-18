@@ -21,11 +21,11 @@ const SESSION: usize = 40;
 /// The way every refusal here ends on: a pass asked again packs what
 /// changed since the last that stood, and a carry ordered with no
 /// pass brings the scratch whole.
-const WAY: &str = "ask it again, or carry it whole";
+const WAY: &str = "ask for it again, or carry the session with no pass";
 
 /// Why no pass stands where the harness packed one that holds
 /// nothing of the scratch: it names the session's trees alone.
-pub const BARE: &str = "its pass names its trees and holds nothing of its scratch";
+pub const NO_SCRATCH: &str = "its pass names its trees and holds nothing of its scratch";
 
 /// `said`, another program's words, with no control character as
 /// itself, by its two ends where it is longer than `most` characters.
@@ -38,7 +38,7 @@ fn quoted(said: &str, most: usize) -> String {
 #[must_use]
 pub fn unpacked(here: &str, of: &Asked, why: &str) -> String {
     let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 100);
+    let why = quoted(why, 80);
     format!("{here} packed no pass ahead of {session}: {why}; {WAY}")
 }
 
@@ -47,7 +47,7 @@ pub fn unpacked(here: &str, of: &Asked, why: &str) -> String {
 #[must_use]
 pub fn unlaid(of: &Asked, pass: u64, why: &str) -> String {
     let (to, session) = (short(&of.to, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 90);
+    let why = quoted(why, 85);
     format!("{to} laid no pass {pass} of {session}: {why}; {WAY}")
 }
 
@@ -63,18 +63,6 @@ pub fn another_laid(here: &str, of: &Asked, (sent, stands): (u64, u64)) -> Strin
     )
 }
 
-/// What is said where the landing never came to say it holds the
-/// file that names pass `pass`, which `here` bound to it.
-#[must_use]
-pub fn never_held(here: &str, of: &Asked, pass: u64) -> String {
-    let (here, to) = (short(here, MACHINE), short(&of.to, MACHINE));
-    let session = short(&of.session, SESSION);
-    format!(
-        "{to} never said it holds the file naming pass {pass} of {session}, which {here} \
-         bound to it; {WAY}"
-    )
-}
-
 /// What is said where the parts the landing holds of pass `pass`
 /// aren't those the ahead file on `here` names now, by their names,
 /// bytes or sums: the same whatever is unlike.
@@ -83,8 +71,8 @@ pub fn another_pass(here: &str, of: &Asked, pass: u64) -> String {
     let (here, to) = (short(here, MACHINE), short(&of.to, MACHINE));
     let session = short(&of.session, SESSION);
     format!(
-        "{to} holds parts of pass {pass} of {session} other than {here}'s ahead file names \
-         now; {WAY}"
+        "{to} holds parts of pass {pass} of {session} other than those {here}'s ahead file \
+         names; {WAY}"
     )
 }
 
@@ -103,6 +91,6 @@ pub fn stood_still(here: &str, of: &Asked, pass: u64) -> String {
 #[must_use]
 pub fn unkept(here: &str, of: &Asked, pass: u64, why: &str) -> String {
     let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 70);
+    let why = quoted(why, 65);
     format!("{here}'s harness kept no pass {pass} of {session} as landed: {why}; {WAY}")
 }

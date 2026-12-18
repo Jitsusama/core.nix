@@ -16,9 +16,9 @@
 //! 1. the harness packs a pass ([`Road::pack`]), or says the pass
 //!    that stands, or that none is due;
 //! 2. the node binds the pass to the landing ([`Road::bind`]), which
-//!    has the landing hold the hypha, and the landing comes to hold
-//!    the file that names the pass ([`Road::held`]), since it takes
-//!    a part and lays a pass only under one;
+//!    answers once the landing holds the hypha and the file that
+//!    names the pass, since it takes a part and lays a pass only
+//!    under one;
 //! 3. the node sends the pass's parts and is asked how each fares
 //!    until every one lies there or one is refused ([`Road::send`],
 //!    [`Road::fared`]), a pass of no part aside, and each is held to
@@ -84,6 +84,9 @@ pub struct Laid {
     pub whole_next: bool,
     /// Why none was laid, in the landing's words.
     pub why: Option<String>,
+    /// Whether the pass laid holds nothing of the scratch: its
+    /// session's trees alone.
+    pub no_scratch: bool,
 }
 
 /// A part of a pass as the session's ahead file names it.
@@ -114,20 +117,13 @@ pub trait Road {
     fn pack(&mut self, of: &Asked, whole: bool) -> Result<Packed, Unpacked>;
 
     /// Has the node bind the pass the ahead file stands at to the
-    /// landing, which has the landing hold the hypha.
+    /// landing, answered once the landing holds the hypha and that
+    /// file as it stands here now.
     ///
     /// # Errors
     ///
     /// The node's refusal, in its words.
     fn bind(&mut self, of: &Asked) -> Result<(), String>;
-
-    /// Whether the landing says it holds the session's ahead file
-    /// as it stands here now.
-    ///
-    /// # Errors
-    ///
-    /// Where what the landing holds can't be told, why.
-    fn held(&mut self, of: &Asked) -> Result<bool, String>;
 
     /// The parts the session's ahead file names for pass `pass`, as
     /// it stands here now, in its order.
@@ -152,10 +148,9 @@ pub trait Road {
     /// The node's refusal, in its words.
     fn fared(&mut self, of: &Asked, pass: u64) -> Result<Vec<BulkPart>, String>;
 
-    /// Waits before the next look at what a pass waits for, the
-    /// landing to hold its file or its parts to lie there, told
-    /// whether the last look found it further on than the one
-    /// before. Not so once it has stood still for as long as a pass
+    /// Waits before the next look at whether a pass's parts lie at
+    /// the landing, told whether the last look found them further
+    /// on than the one before. Not so once it has stood still for as long as a pass
     /// waits, or whoever asked the pass has stopped.
     fn wait(&mut self, moved: bool) -> bool;
 
@@ -214,7 +209,7 @@ fn taken(road: &mut impl Road, of: &Asked, whole: bool) -> Taken {
     };
     // Whether the harness has yet to keep the pass as landed: one it
     // says stands is kept so already.
-    let (pass, parts, bare, unkept) = match packed {
+    let (pass, parts, no_scratch, unkept) = match packed {
         Packed::Not(why) => return Taken::Ended(Outcome::Not(why)),
         Packed::Stands {
             pass,
@@ -226,13 +221,17 @@ fn taken(road: &mut impl Road, of: &Asked, whole: bool) -> Taken {
             pass,
             renamed: true,
         } => (pass, 0, false, false),
-        Packed::Pass { pass, parts, bare } => (pass, parts, bare, true),
+        Packed::Pass {
+            pass,
+            parts,
+            no_scratch,
+        } => (pass, parts, no_scratch, true),
     };
-    if let Err(why) = bound(road, of, pass) {
+    if let Err(why) = road.bind(of) {
         return Taken::Ended(Outcome::Failed(why));
     }
     if parts > 0
-        && !bare
+        && !no_scratch
         && let Err(why) = sent(road, of, pass)
     {
         return Taken::Ended(Outcome::Failed(why));
@@ -241,10 +240,10 @@ fn taken(road: &mut impl Road, of: &Asked, whole: bool) -> Taken {
         Ok(laid) => laid,
         Err(why) => return Taken::Ended(Outcome::Failed(why)),
     };
-    if bare {
+    if no_scratch {
         // It holds nothing of the scratch, so none of it stands
         // there, whatever the landing laid of its trees.
-        return Taken::Ended(Outcome::Not(refusals::BARE.to_owned()));
+        return Taken::Ended(Outcome::Not(refusals::NO_SCRATCH.to_owned()));
     }
     match laid.pass {
         Some(stands) if stands == pass => {}
@@ -262,32 +261,16 @@ fn taken(road: &mut impl Road, of: &Asked, whole: bool) -> Taken {
             };
         }
     }
+    if laid.no_scratch {
+        // The landing's word of what it laid stands over the
+        // harness's of what it packed.
+        return Taken::Ended(Outcome::Not(refusals::NO_SCRATCH.to_owned()));
+    }
     if unkept && let Err(said) = road.keep(of, pass) {
         let why = refusals::unkept(road.here(), of, pass, &said);
         return Taken::Ended(Outcome::Failed(why));
     }
     Taken::Ended(Outcome::Stands(pass))
-}
-
-/// Has the node bind pass `pass` to the landing and waits for the
-/// landing to say it holds the file that names it, since it takes
-/// no part and lays no pass before.
-///
-/// # Errors
-///
-/// The node's refusal of the bind, in its words; why what the
-/// landing holds can't be told; and, in these hands' own, a landing
-/// that never came to hold the file for as long as a pass waits.
-fn bound(road: &mut impl Road, of: &Asked, pass: u64) -> Result<(), String> {
-    road.bind(of)?;
-    let mut first = true;
-    while !road.held(of)? {
-        if !road.wait(first) {
-            return Err(refusals::never_held(road.here(), of, pass));
-        }
-        first = false;
-    }
-    Ok(())
 }
 
 /// Whether each of `fares`, the parts a look found, lies at the

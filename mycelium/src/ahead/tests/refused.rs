@@ -26,7 +26,7 @@ fn a_harness_that_packs_no_pass_fails_it_in_its_words_and_nothing_is_asked_of_th
     assert_eq!(
         why,
         "skiff packed no pass ahead of 0193-ab: No pass of 0193-ab's scratch was written: its \
-         parts couldn't be written; ask it again, or carry it whole",
+         parts couldn't be written; ask for it again, or carry the session with no pass",
         "a pass the harness didn't pack is said otherwise"
     );
     assert_eq!(road.did(), "pack", "a pass never packed is taken further");
@@ -61,7 +61,7 @@ fn a_send_the_node_refuses_fails_the_pass_in_the_nodes_words_and_nothing_is_laid
     assert_eq!(why, refusal, "the node's refusal is said in other words");
     assert_eq!(
         road.did(),
-        "pack, bind, held, send 3",
+        "pack, bind, send 3",
         "a pass the node sent none of is looked at or laid"
     );
 }
@@ -81,7 +81,7 @@ fn a_part_refused_fails_the_pass_in_the_words_it_was_given_up_in_and_nothing_is_
     assert_eq!(why, refusal, "a part's refusal is said in other words");
     assert_eq!(
         road.did(),
-        "pack, bind, held, send 3, wait moved, fared 3",
+        "pack, bind, send 3, wait moved, fared 3",
         "a pass with a part refused is waited on further, or laid"
     );
 }
@@ -98,7 +98,7 @@ fn a_lay_the_node_refuses_fails_the_pass_in_its_words_and_nothing_is_kept() {
     assert_eq!(why, refusal, "the node's refusal is said in other words");
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay",
+        "pack, bind, lay",
         "a pass never laid is kept as landed"
     );
 }
@@ -118,12 +118,12 @@ fn a_landing_that_lays_none_fails_the_pass_in_its_words_and_it_isnt_kept_or_pack
     assert_eq!(
         why,
         "tern laid no pass 4 of 0193-ab: another process lays a pass of this session's; ask \
-         it again, or carry it whole",
+         for it again, or carry the session with no pass",
         "a pass the landing didn't lay is said otherwise"
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay",
+        "pack, bind, lay",
         "a pass the landing didn't lay is kept as landed, or packed again"
     );
 }
@@ -137,13 +137,13 @@ fn a_landing_that_says_another_pass_stands_fails_the_pass_and_it_isnt_kept() {
 
     assert_eq!(
         why,
-        "tern says pass 3 of 0193-ab stands there, not pass 4, which skiff sent; ask it \
-         again, or carry it whole",
+        "tern says pass 3 of 0193-ab stands there, not pass 4, which skiff sent; ask for it \
+         again, or carry the session with no pass",
         "a landing that laid another pass is said otherwise"
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay",
+        "pack, bind, lay",
         "a pass the landing doesn't say stands is kept as landed"
     );
 }
@@ -161,7 +161,7 @@ fn a_harness_that_keeps_no_pass_as_landed_fails_it_though_the_landing_laid_it() 
     assert_eq!(
         why,
         "skiff's harness kept no pass 3 of 0193-ab as landed: Pass 3 is none this machine \
-         sent tern of 0193-ab's scratch.; ask it again, or carry it whole",
+         sent tern of 0193-ab's scratch.; ask for it again, or carry the session with no pass",
         "a pass the harness didn't keep as landed is said to stand"
     );
 }
@@ -187,7 +187,6 @@ fn each_refusal_of_the_hands_names_a_machine_first_ends_on_a_way_and_keeps_its_b
         (refusals::unpacked(&here, &of, &long), &from_here),
         (refusals::unlaid(&of, most, &long), &from_there),
         (refusals::another_laid(&here, &of, (most, most)), &from_there),
-        (refusals::never_held(&here, &of, most), &from_there),
         (refusals::another_pass(&here, &of, most), &from_there),
         (refusals::stood_still(&here, &of, most), &from_here),
         (refusals::unkept(&here, &of, most, &long), &from_here),
@@ -203,7 +202,7 @@ fn each_refusal_of_the_hands_names_a_machine_first_ends_on_a_way_and_keeps_its_b
             "a refusal names no machine first, by its two ends: {refusal}"
         );
         assert!(
-            refusal.ends_with("; ask it again, or carry it whole"),
+            refusal.ends_with("; ask for it again, or carry the session with no pass"),
             "a refusal ends on no way: {refusal}"
         );
     }
@@ -217,8 +216,8 @@ fn a_refusal_quotes_another_programs_words_with_no_control_character_as_itself()
 
     assert_eq!(
         refusal,
-        "tern laid no pass 2 of 0193-ab: its folder\\nis\\tgone\\u{1b}[0m; ask it again, or \
-         carry it whole",
+        "tern laid no pass 2 of 0193-ab: its folder\\nis\\tgone\\u{1b}[0m; ask for it again, \
+         or carry the session with no pass",
         "a landing's words reach a refusal with a control character as itself"
     );
 }

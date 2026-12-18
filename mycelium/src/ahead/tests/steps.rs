@@ -25,7 +25,7 @@ fn a_pass_with_parts_is_bound_sent_laid_and_kept_in_that_order() {
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, send 3, wait moved, fared 3, wait moved, fared 3, named 3, lay, \
+        "pack, bind, send 3, wait moved, fared 3, wait moved, fared 3, named 3, lay, \
          keep 3",
         "the steps of a pass are taken in another order, or one of them twice or never"
     );
@@ -87,26 +87,25 @@ fn a_pass_whose_file_was_written_anew_is_bound_and_laid_and_neither_sent_nor_kep
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay",
+        "pack, bind, lay",
         "a pass whose file alone was written anew takes other steps than the bind and the lay"
     );
 }
 
-// A bare pass names the session's trees and holds nothing of the
+// A pass of no scratch names the session's trees and holds nothing of the
 // scratch, so the landing is asked to lay it and no pass of the
 // scratch stands there: the carry is ordered with none.
 #[test]
-fn a_bare_pass_is_bound_and_laid_and_no_pass_of_the_scratch_stands() {
+fn a_pass_of_no_scratch_is_bound_and_laid_and_no_pass_of_the_scratch_stands() {
     let mut road = Told::packing([Ok(Packed::Pass {
         pass: 1,
         parts: 0,
-        bare: true,
+        no_scratch: true,
     })]);
-    // The landing lays a bare pass as one that isn't whole.
     road.lays = [Ok(Laid {
-        pass: None,
-        whole_next: true,
-        why: Some("pass 1 was laid but for files it left out".to_owned()),
+        pass: Some(1),
+        no_scratch: true,
+        ..Laid::default()
     })]
     .into();
 
@@ -114,13 +113,42 @@ fn a_bare_pass_is_bound_and_laid_and_no_pass_of_the_scratch_stands() {
 
     assert_eq!(
         outcome,
-        Outcome::Not(refusals::BARE.to_owned()),
-        "a bare pass leaves a pass standing, or fails, where it holds nothing of the scratch"
+        Outcome::Not(refusals::NO_SCRATCH.to_owned()),
+        "a pass of no scratch leaves a pass standing, or fails"
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay",
-        "a bare pass is sent, kept or packed again whole"
+        "pack, bind, lay",
+        "a pass of no scratch is sent, kept or packed again whole"
+    );
+}
+
+// The landing reads the pass it lays, and its word that it holds
+// nothing of the scratch stands over the harness's: a pass numbered
+// in an order there would leave out files the landing never held.
+#[test]
+fn a_pass_the_landing_says_holds_no_scratch_stands_as_none_and_is_never_kept() {
+    let mut road = Told::packing([packed(2, 1)]);
+    road.names = Ok(vec![named(2, 1)]);
+    road.sends = [Ok(vec![fared(2, 1, 300, true)])].into();
+    road.lays = [Ok(Laid {
+        pass: Some(2),
+        no_scratch: true,
+        ..Laid::default()
+    })]
+    .into();
+
+    let outcome = pass(&mut road, &asked());
+
+    assert_eq!(
+        outcome,
+        Outcome::Not(refusals::NO_SCRATCH.to_owned()),
+        "a pass the landing says holds no scratch is said to stand"
+    );
+    assert_eq!(
+        road.did(),
+        "pack, bind, send 2, named 2, lay",
+        "a pass the landing says holds no scratch is kept as landed"
     );
 }
 
@@ -135,7 +163,7 @@ fn a_pass_of_no_part_is_bound_laid_and_kept_and_no_send_is_asked() {
     assert_eq!(outcome, Outcome::Stands(4), "a pass of no part stands too");
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay, keep 4",
+        "pack, bind, lay, keep 4",
         "a pass of no part asks a send, or isn't kept as landed"
     );
 }

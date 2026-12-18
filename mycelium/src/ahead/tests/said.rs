@@ -15,7 +15,10 @@ fn answered(code: i32, line: &str) -> Result<Packed, Unpacked> {
 fn a_pass_packed_is_read_by_its_number_and_how_many_parts_the_node_sends() {
     let read = answered(
         0,
-        r#"{"kind":"ahead","session":"0193-ab","pass":3,"after":2,"parts":2,"files":40,"bytes":123456,"gone":1}"#,
+        concat!(
+            r#"{"kind":"ahead","session":"0193-ab","pass":3,"after":2,"parts":2,"#,
+            r#""files":40,"bytes":123456,"gone":1}"#
+        ),
     );
 
     assert_eq!(
@@ -23,17 +26,20 @@ fn a_pass_packed_is_read_by_its_number_and_how_many_parts_the_node_sends() {
         Ok(Packed::Pass {
             pass: 3,
             parts: 2,
-            bare: false
+            no_scratch: false
         }),
         "a pass's line is read otherwise than as its number and its parts"
     );
 }
 
 #[test]
-fn a_bare_pass_is_read_as_one_that_holds_nothing_of_the_scratch() {
+fn a_pass_said_bare_is_read_as_one_that_holds_nothing_of_the_scratch() {
     let read = answered(
         0,
-        r#"{"kind":"ahead","session":"0193-ab","pass":1,"after":0,"files":0,"bytes":0,"gone":0,"bare":true,"parts":0}"#,
+        concat!(
+            r#"{"kind":"ahead","session":"0193-ab","pass":1,"after":0,"files":0,"#,
+            r#""bytes":0,"gone":0,"bare":true,"parts":0}"#
+        ),
     );
 
     assert_eq!(
@@ -41,9 +47,9 @@ fn a_bare_pass_is_read_as_one_that_holds_nothing_of_the_scratch() {
         Ok(Packed::Pass {
             pass: 1,
             parts: 0,
-            bare: true
+            no_scratch: true
         }),
-        "a bare pass's line is read as a pass of the scratch"
+        "a line that says bare is read as a pass of the scratch"
     );
 }
 
@@ -183,7 +189,10 @@ fn a_harness_that_ends_with_no_answer_says_how_it_ended_and_asks_for_no_whole_pa
     );
     assert_eq!(
         said(a_pass_of_no_number),
-        r#"its line names no pass, none that stands and no why: {"kind":"ahead","pass":0,"session":"0193-ab"}"#,
+        concat!(
+            "its line names no pass, none that stands and no why: ",
+            r#"{"kind":"ahead","pass":0,"session":"0193-ab"}"#
+        ),
         "a line that names no pass is said otherwise than with the line"
     );
     assert_eq!(
@@ -210,7 +219,10 @@ fn a_pass_kept_as_landed_is_read_by_its_number_and_a_refusal_by_its_why() {
     assert_eq!(
         landed(
             1,
-            r#"{"kind":"failed","why":"Pass 3 is none this machine sent tern of 0193-ab's scratch."}"#,
+            concat!(
+                r#"{"kind":"failed","why":"#,
+                r#""Pass 3 is none this machine sent tern of 0193-ab's scratch."}"#
+            ),
             3
         ),
         Err("Pass 3 is none this machine sent tern of 0193-ab's scratch.".to_owned()),

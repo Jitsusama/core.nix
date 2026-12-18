@@ -31,7 +31,7 @@ fn a_harness_that_says_only_a_whole_pass_can_be_next_is_asked_once_more_for_one(
     );
     assert_eq!(
         road.did(),
-        "pack, pack whole, bind, held, send 1, named 1, lay, keep 1",
+        "pack, pack whole, bind, send 1, named 1, lay, keep 1",
         "a harness that asks for a whole pass isn't asked one, or is asked it otherwise"
     );
 }
@@ -63,7 +63,7 @@ fn a_landing_that_says_only_a_whole_pass_can_be_laid_next_has_the_pass_taken_aga
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay, pack whole, bind, held, send 5, named 5, lay, keep 5",
+        "pack, bind, lay, pack whole, bind, send 5, named 5, lay, keep 5",
         "a pass the landing couldn't build on is kept as landed, or isn't taken again whole"
     );
 }
@@ -81,7 +81,7 @@ fn a_whole_pass_that_is_asked_whole_again_fails_and_no_third_is_taken() {
         outcome,
         Outcome::Failed(
             "skiff packed no pass ahead of 0193-ab: its scratch changed under the pass; ask \
-             it again, or carry it whole"
+             for it again, or carry the session with no pass"
                 .to_owned()
         ),
         "a whole pass that failed is said otherwise than in its own failure's words"
@@ -110,15 +110,15 @@ fn a_whole_pass_the_landing_cant_lay_fails_in_the_landings_words_and_no_third_is
     assert_eq!(
         outcome,
         Outcome::Failed(
-            "tern laid no pass 5 of 0193-ab: its disk is past its line; ask it again, or \
-             carry it whole"
+            "tern laid no pass 5 of 0193-ab: its disk is past its line; ask for it again, or \
+             carry the session with no pass"
                 .to_owned()
         ),
         "a whole pass the landing couldn't lay is said otherwise"
     );
     assert_eq!(
         road.did(),
-        "pack, bind, held, lay, pack whole, bind, held, lay",
+        "pack, bind, lay, pack whole, bind, lay",
         "a pass is taken more than once more, whole, or the whole one is kept as landed"
     );
 }
