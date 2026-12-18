@@ -564,3 +564,57 @@ fn a_link_leaves_in_hand_no_more_of_what_it_was_handed_than_a_hold_may_hold() {
         "and one more is judged as any is"
     );
 }
+
+// A measure of a node with 41 links: each held back the same hour
+// of messages and kept a copy of its own of every id and of what
+// each message names, some 56 MiB of the 731 MiB the node held.
+// So links that hold back one message keep one copy of its id and
+// of what it names.
+#[test]
+fn links_that_hold_back_one_message_keep_one_copy_of_its_id_and_of_what_it_names() {
+    let known = std::sync::Arc::new(usable::Known::of(&[], 0));
+    let lives = usable::Lives::among(known, "tern", true);
+    let body = serde_json::json!({"from": "TIDE01", "to": ["@TIDE02"]});
+    let mut links = [HeldBack::default(), HeldBack::default()];
+    for held in &mut links {
+        let (usable, aim) = lives.judged(&body, |_| None);
+        assert!(
+            !usable && aim.is_some(),
+            "a worker no session of which is the peer can't use it"
+        );
+        held.hold(word(SENT, 1), aim);
+    }
+    let kept = |held: &HeldBack| {
+        let (id, by) = held.held.iter().next().expect("the one held");
+        let HeldBy::Aim(aim) = by else {
+            panic!("it is held by what was kept of it: {by:?}");
+        };
+        let peer = aim.peers().next().expect("the peer it names");
+        (id.as_ptr(), peer.as_ptr())
+    };
+    let [kestrel, osprey] = &links;
+    assert_eq!(
+        kept(kestrel),
+        kept(osprey),
+        "the two links keep the one copy of its id and of the peer it names"
+    );
+}
+
+// The same measure: what a link keeps of each message beside what
+// links share is kept once a link, in the map of what it holds
+// back, where an id took 24 bytes and what one is judged by 96.
+// A link keeps there a name for the id, and for what the message
+// names with what the link itself found of what it answers.
+#[test]
+fn a_link_keeps_of_each_message_it_holds_back_only_a_name_for_what_links_share() {
+    let mut held = HeldBack::default();
+    held.hold(word(SENT, 1), None);
+    let id = held.held.keys().next().expect("the one held");
+    assert_eq!(
+        (size_of_val(id) <= 16, size_of::<HeldBy>() <= 32),
+        (true, true),
+        "an id is kept in {} bytes and what it is held by in {}",
+        size_of_val(id),
+        size_of::<HeldBy>()
+    );
+}

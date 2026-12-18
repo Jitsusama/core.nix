@@ -48,6 +48,7 @@ use crate::forage;
 use crate::stimuli::speaks_as_node;
 
 mod known;
+mod one;
 
 /// The addresses a session a link's far end sent says messages reach it
 /// by: those its presence is judged by, its own id, and the address it
