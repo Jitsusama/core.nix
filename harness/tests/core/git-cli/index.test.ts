@@ -10,6 +10,21 @@ describe("detectUnquotedCommitHeredoc", () => {
 		expect(detectUnquotedCommitHeredoc(cmd, cmd)).toMatch(/unquoted delimiter/);
 	});
 
+	it("ends on the ways a commit that wanted the trailer expanded can take", () => {
+		const cmd = "git commit -F- <<EOF\nfix: x\n\n$PI_CO_AUTHOR\nEOF";
+		const refused = detectUnquotedCommitHeredoc(cmd, cmd) ?? "";
+
+		expect(refused).toContain(
+			"Leave the Co-Authored-By trailer out: the commit hook adds it",
+		);
+		expect(refused).toContain("or commit with `work record`");
+		expect(
+			refused.endsWith(
+				"git commit -F- <<'EOF'\ntype(scope): subject\n\nWhy, not what.\nEOF",
+			),
+		).toBe(true);
+	});
+
 	it("allows a quoted heredoc delimiter", () => {
 		const cmd = "git commit -F - <<'EOF'\nsubject\nEOF";
 		expect(detectUnquotedCommitHeredoc(cmd, cmd)).toBeNull();
