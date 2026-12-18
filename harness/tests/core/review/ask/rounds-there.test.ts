@@ -59,7 +59,7 @@ describe("what the act's program is asked", () => {
 	});
 
 	it("takes before its word the repositories it answers for", () => {
-		const of = ["github:example/", "delta:shop/world"];
+		const of = ["github:example/", "forge:example/tools"];
 
 		const words = of.flatMap((one) => ["--of", one]);
 
