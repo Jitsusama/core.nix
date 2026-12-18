@@ -7629,8 +7629,24 @@ A start may say `"settled"`: a list of the ids of lines the
 session it brings in took on the machine it leaves, oldest first. A
 list keeps what is shaped as a line's id, the last 1024 of those,
 and passes over the rest, and a word that is no list says none;
-neither costs the start anything else. One left out says none, and
-a node from before the word reads past it.
+neither costs the start anything else. One left out says none. A
+node from before the word reads past it, and writes none on a start
+it relays, so a start that crosses such a node lands saying none
+and each line wakes the session once. It is never an asker's
+word: the node that counts a start drops whatever `settled` it was
+handed. Where the start is its own carry's arrival that lands a
+session parked, the node says its own: each line its record of
+lines settled (`roused`, The Store) holds for that session whose id
+says it was sent inside the hour a link holds a line back to send
+again. A node a start is relayed to keeps the list only where the
+start's `arrival_kept` is kept by its proof, the start is the
+arrival that lands a session parked, and its own machine declares
+`lands_parked`: each line said goes into its own `roused` for that
+session before a look judges a line for it, so a line the link
+sends again after the session wakes it for nothing. Any other
+relayed start's list is dropped, and the start goes on. Known wrong:
+a line on its way as the list is read is in no list, and wakes the
+session once where it lands.
 
 A start a node relays for a carry's arrival may say `"none_joined":
 true`: no terminal ever joined the session it brings. It is never

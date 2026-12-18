@@ -10,6 +10,12 @@
 //! start lands on keeps that word only as it keeps a starter said: of
 //! that machine's arrival, word for word, relayed over a link a key
 //! proved and asked by the end holding its claim on that machine.
+//!
+//! The lines the session took where it left ([`Start::settled`]) go
+//! by the same two hands: said by the node that carries the session
+//! on, off its own record, of an arrival that lands it parked and
+//! no other start, and kept where that arrival lands by the proof
+//! the carry's word is kept by.
 
 use super::super::{Shared, link_end};
 use crate::store::Store;
@@ -60,12 +66,41 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) -> ArrivalKept {
         let said = std::mem::take(&mut asked.arrival_kept).said();
+        // Whatever an asker said there: the word is a node's alone.
+        let settled = std::mem::take(&mut asked.settled);
+        let lands = |asked: &Start| {
+            let lands = crate::carry::parked_arrival(&asked.command)?;
+            Some(lands.arrives.session.to_owned())
+        };
         let Some((from, ends)) = relayed else {
             asked.arrival_kept = self.arrival_kept(by, asked).is_some().into();
+            // Said only by a carry this node carries on, which asks
+            // on a thread of its own, so the look this waits on
+            // holds up no other ask.
+            if asked.arrival_kept.said()
+                && self.carry_starts.is_some()
+                && let Some(session) = lands(asked)
+            {
+                asked.settled = self.settled_for(&session);
+            }
             return ArrivalKept::Unsaid;
         };
         asked.arrival_kept = (said && ends && Self::arrives_from(from, asked)).into();
+        if asked.arrival_kept.said()
+            && let Some(session) = lands(asked)
+            && self.lands_parked_here()
+        {
+            self.rouse_carried(&session, &settled);
+        }
         asked.arrival_kept
+    }
+
+    /// Whether this machine declares that its launcher lands a
+    /// carried session parked ([`crate::declared::lands_parked`]):
+    /// the word a node that sends one here judged by, so a machine
+    /// that never said it keeps nothing said of such a landing.
+    fn lands_parked_here(&self) -> bool {
+        crate::declared::lands_parked(crate::declared::kept(&self.declared).as_ref())
     }
 
     /// Whether a relay from `from` taken as the person's has the

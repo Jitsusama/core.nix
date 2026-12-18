@@ -2,6 +2,10 @@
 
 What `../rouse.rs` keeps apart from itself for its length:
 
+- `carried.rs`: the lines a session took on the machine a carry
+  takes it from. What the node it leaves says it settled for it, on
+  the start that lands it parked, and how the node it lands on
+  settles those before a look judges a line against it.
 - `claimed.rs`: a parked hold its node claimed for a carry, as a
   look reads it. One file beside the hold says so, and a look that
   finds it writes that hold no wake and settles nothing for it.
