@@ -271,7 +271,9 @@ describe("restore verb", () => {
 
 		const result = await restoreNow();
 
-		expect(result.message).toContain("No session here was running");
+		expect(result.message).toContain(
+			"No session here that a boot's end took is still to come back.",
+		);
 		expect(result.message).toContain(
 			"QEST-20261029-SAK9FZ on kestrel: ssh -t kestrel mycelium attach 9f2c1a07",
 		);

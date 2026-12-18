@@ -4,7 +4,7 @@
  * never deleted, so a watcher always finds one complete answer.
  *
  * Its shape is the launcher's contract (Y2YBTS, 29 October): the boot
- * the sessions ran in, and one entry per session, which the launcher
+ * that ended last, and one entry per session, which the launcher
  * reopens through its own resume, in a window of its own under a login
  * shell. The launcher compares `boot` with this boot's id, and while
  * they match, or `sessions` is empty, it has nothing to offer, but for
@@ -15,6 +15,14 @@
  * marked `parked` was asleep when the boot ended, parked while idle,
  * and reopens as any other: idle by its log, it parks again within its
  * first minute, so it comes back as it was.
+ * What an earlier boot's end took is offered beside the last boot's
+ * until it runs again, the person lets it go or its hypha is sealed
+ * (../sessions/boots-ended.ts): until 18 December a second boot
+ * before all were back offered only the short boot's between. What
+ * the person said where the offer is shown, a boot put off or a
+ * session forgotten, is read back by whoever writes this file
+ * (../sessions/boots-kept.ts), since a put-off names one boot and the
+ * file names another once a later one ends.
  * A parked session of a quest since concluded or retired isn't offered,
  * since its work is done and it parked for having nothing left to do.
  * One marked `hosted` ran in a shared pi host, which brings the
@@ -59,11 +67,11 @@ import { lastingViewWords } from "../../session/host-holds.ts";
 import type { MoveNote } from "../../session/move.ts";
 import { holderCommand } from "../../session/park.ts";
 import { atomicWriteFile } from "../io.ts";
+import { type BootsEnded, lastBootSessions } from "../sessions/boots-ended.ts";
 import {
 	carriedOnElsewhere,
 	closeRecord,
 	hostKeeps,
-	lastBootSessions,
 	type SessionRecord,
 } from "../sessions/session-registry.ts";
 import type { CarriedHome } from "./carried.ts";
@@ -170,7 +178,7 @@ export interface RestorePlacing {
 /** The whole file. */
 export interface RestoreFile {
 	readonly v: typeof RESTORE_FILE_VERSION;
-	/** The boot the sessions ran in, absent when none can be named. */
+	/** The boot that ended last, absent when none can be named. */
 	readonly boot?: string;
 	readonly sessions: readonly RestoreEntry[];
 }
@@ -198,8 +206,30 @@ export function restoreFilePath(
 }
 
 /**
- * What the file says for these records, seen from `thisBoot`. A record
- * another boot left open is read as having ended at its heartbeat.
+ * The records as a boot's end left them, seen from `thisBoot`: one
+ * another boot left open is read as having ended at its heartbeat, as
+ * a probe would decide.
+ */
+export function leftByBoots(
+	stored: readonly SeenRecord[],
+	thisBoot: string | undefined,
+): SessionRecord[] {
+	return stored.map(({ record, heartbeatAt }) => {
+		const boot = record.process?.bootToken;
+		const leftOpen =
+			record.closedAt === undefined &&
+			boot !== undefined &&
+			thisBoot !== undefined &&
+			boot !== thisBoot;
+		return leftOpen
+			? closeRecord(record, "died", new Date(heartbeatAt))
+			: record;
+	});
+}
+
+/**
+ * What the file says for these records, seen from `thisBoot`
+ * ({@link leftByBoots}).
  */
 export function restoreFileOf(
 	stored: readonly SeenRecord[],
@@ -211,9 +241,15 @@ export function restoreFileOf(
 		undefined,
 	/** Sessions carried here, read by `carriedEntry`. */
 	carried: readonly RestoreEntry[] = [],
-	/** The boot this boot already named as the last, by `bootEndedBefore`. */
-	ended?: string,
-	/** Whether a quest is still live, so a session parked on it returns. */
+	/**
+	 * What is kept of the boots that ended (`keepBootsEnded`), or the
+	 * one boot this boot already named as the last, by `bootEndedBefore`.
+	 */
+	ended?: string | BootsEnded,
+	/**
+	 * Whether a quest is still live, so a session parked on it returns,
+	 * and one an earlier boot than the last lost.
+	 */
 	live: (questId: string) => boolean = () => true,
 	/** Sessions their hosts let go, read by `releasedEntry`. */
 	released: readonly RestoreEntry[] = [],
@@ -238,18 +274,8 @@ export function restoreFileOf(
 	const unreleased = (entry: RestoreEntry) => !letGo.has(entry.id);
 	// A record exists only once a pi has run the session on this machine.
 	const ranHere = new Set(stored.map(({ record }) => record.sessionId));
-	const records = stored.map(({ record, heartbeatAt }) => {
-		const boot = record.process?.bootToken;
-		const leftOpen =
-			record.closedAt === undefined &&
-			boot !== undefined &&
-			thisBoot !== undefined &&
-			boot !== thisBoot;
-		return leftOpen
-			? closeRecord(record, "died", new Date(heartbeatAt))
-			: record;
-	});
-	const found = lastBootSessions(records, thisBoot, ended);
+	const records = leftByBoots(stored, thisBoot);
+	const found = lastBootSessions(records, thisBoot, ended, live);
 	const parked = found.parked.filter(
 		(record) => record.quest === undefined || live(record.quest),
 	);

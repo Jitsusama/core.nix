@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { lastBootSessions } from "../../../../../lib/internal/quest/sessions/boots-ended.ts";
 import {
 	closeRecord,
-	lastBootSessions,
 	lastOpenAt,
 	lastOpenOnQuest,
 	markSignalled,

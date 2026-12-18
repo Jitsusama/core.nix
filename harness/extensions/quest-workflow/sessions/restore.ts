@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { currentBootToken } from "../../../lib/internal/boot-token.ts";
 import { machineBooted } from "../../../lib/internal/machine/booted.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { realmSegments } from "../../../lib/internal/machine/realm.ts";
 import { sessionsDir, stateDir } from "../../../lib/internal/paths.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { extractTitle } from "../../../lib/internal/quest/documents/quest-doc.ts";
@@ -20,6 +21,7 @@ import { takeUpCarried } from "../../../lib/internal/quest/reopening/carried.ts"
 import { viewerWasClosed } from "../../../lib/internal/quest/reopening/closed-viewers.ts";
 import {
 	bootEndedBefore,
+	leftByBoots,
 	type RestoreEntry,
 	releasedEntry,
 	restoreFileOf,
@@ -32,12 +34,20 @@ import {
 	windowsNotePath,
 	windowsToReopen,
 } from "../../../lib/internal/quest/reopening/windows-elsewhere.ts";
+import {
+	type BootsEnded,
+	type LastBootSessions,
+	lastBootSessions,
+} from "../../../lib/internal/quest/sessions/boots-ended.ts";
+import {
+	bootsEndedPath,
+	keepBootsEnded,
+	personsWordAt,
+} from "../../../lib/internal/quest/sessions/boots-kept.ts";
 import { indexSessionFiles } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import {
 	carriedOnElsewhere,
 	hostKeeps,
-	type LastBootSessions,
-	lastBootSessions,
 	recentlyClosed,
 	restorable,
 	type SessionRecord,
@@ -87,8 +97,9 @@ export function restorableSessions(
 
 /**
  * What restore offers after a boot: the lost sessions that were running
- * when the last boot ended, and the rest of the lost, only to be named
- * (see `lastBootSessions`).
+ * when a boot ended and are not back or let go, and the rest of the
+ * lost, only to be named (see `lastBootSessions`). Given `live`, a
+ * sealed hypha lets go what an earlier boot than the last lost.
  */
 export function lastBootRestorable(
 	saved: (sessionId: string) => boolean = savedSessions(),
@@ -96,13 +107,19 @@ export function lastBootRestorable(
 	parentOf: (sessionId: string) => string | undefined = logParents(
 		indexSessionFiles(sessionsDir()),
 	),
+	live?: (questId: string) => boolean,
 ): LastBootSessions {
 	const lost = new Set(
 		restorableSessions(saved).map((record) => record.sessionId),
 	);
 	const records = loadRecords().map((entry) => entry.record);
 	const hostHas = keptByHost();
-	const found = lastBootSessions(records, thisBoot, endedBoot(thisBoot));
+	const found = lastBootSessions(
+		records,
+		thisBoot,
+		bootsKept(records, thisBoot),
+		live,
+	);
 	const kept = (list: SessionRecord[]) =>
 		list.filter((record) => lost.has(record.sessionId));
 	const offered = kept(found.offered);
@@ -149,14 +166,15 @@ export function refreshRestoreFile(
 		const thisBoot = currentBootToken();
 		const logs = indexSessionFiles(sessionsDir());
 		const note = readWindowsNote(windowsNotePath(stateDir("quest-workflow")));
+		const stored = loadRecords();
 		const file = restoreFileOf(
-			loadRecords(),
+			stored,
 			thisBoot,
 			(questId) => questTitle(questsRoot, questId),
 			savedSessions(),
 			(lastBoot) => windowsToReopen(note, thisBoot, lastBoot),
 			carriedHome(questsRoot),
-			endedBoot(thisBoot, stateHome),
+			bootsKept(leftByBoots(stored, thisBoot), thisBoot, stateHome),
 			(questId) => questLive(questsRoot, questId),
 			releasedHome(questsRoot),
 			{
@@ -190,6 +208,30 @@ function endedBoot(
 	stateHome: string = defaultStateHome(),
 ): string | undefined {
 	return bootEndedBefore(restoreFilePath(stateHome), thisBoot, machineBooted());
+}
+
+/**
+ * What is kept of the boots that ended once `records` are read from
+ * `thisBoot`, kept anew where the reading says more
+ * (lib/internal/quest/sessions/boots-kept.ts). What the person said
+ * of the offer is read from the file the desktop's sessions daemon
+ * keeps beside pi's state, `agents/reopen.json`, in the machine's home
+ * realm alone: no other realm's offer is shown there.
+ */
+function bootsKept(
+	records: readonly SessionRecord[],
+	thisBoot: string | undefined,
+	stateHome: string = defaultStateHome(),
+): BootsEnded {
+	const named = endedBoot(thisBoot, stateHome);
+	const word =
+		realmSegments().length === 0
+			? personsWordAt(join(stateHome, "agents", "reopen.json"))
+			: {};
+	return keepBootsEnded(bootsEndedPath(), records, thisBoot, {
+		...(named === undefined ? {} : { named }),
+		word,
+	});
 }
 
 /**
@@ -270,7 +312,7 @@ function questTitle(questsRoot: string, questId: string): string | undefined {
  * or retired is not. A quest that can't be read counts as live, since
  * nothing says its work is done.
  */
-function questLive(questsRoot: string, questId: string): boolean {
+export function questLive(questsRoot: string, questId: string): boolean {
 	let readme: string;
 	try {
 		readme = readFileSync(join(questsRoot, questId, "README.md"), "utf8");

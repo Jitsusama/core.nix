@@ -19,8 +19,11 @@ import {
 	utimesSync,
 } from "node:fs";
 import { join } from "node:path";
+import { currentBootToken } from "../../../lib/internal/boot-token.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
 import { forgetClosedViewer } from "../../../lib/internal/quest/reopening/closed-viewers.ts";
+import { offeredBack } from "../../../lib/internal/quest/sessions/boots-ended.ts";
+import { readBootsEnded } from "../../../lib/internal/quest/sessions/boots-kept.ts";
 import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.ts";
 import {
 	localProcessDeps,
@@ -171,12 +174,20 @@ export function recordSessionEnd(
  * Pruning refuses to forget a session it cannot prove is over,
  * because a tab that outlives the window is still a tab, and
  * dropping its record would make an open session disappear from
- * every view that asks.
+ * every view that asks. Nor is one restore still offers back
+ * forgotten, however long ago a boot's end took it: its record is
+ * the offer.
  */
 export function pruneClosedRecords(retentionDays: number): number {
+	const thisBoot = currentBootToken();
+	const boots = readBootsEnded();
 	const { dropped } = pruneRecords(
 		loadRecords().map((entry) => entry.record),
-		{ now: new Date(), retentionDays },
+		{
+			now: new Date(),
+			retentionDays,
+			keeps: (record) => offeredBack(record, thisBoot, boots),
+		},
 	);
 	for (const record of dropped) forgetRecord(record.sessionId);
 	return dropped.length;

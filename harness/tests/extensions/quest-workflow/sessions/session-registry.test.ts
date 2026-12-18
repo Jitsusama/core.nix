@@ -307,8 +307,12 @@ describe("following a session onto its quests", () => {
 		keepRecordTrue(input);
 
 		expect(readRecord("sess-1")?.closedAt).toBeUndefined();
+		// The ending names the boot it was in too, where the machine says one.
 		expect(readRecord("sess-1")?.endings).toEqual([
-			{ closedAt: NOW.toISOString(), endReason: "died" },
+			expect.objectContaining({
+				closedAt: NOW.toISOString(),
+				endReason: "died",
+			}),
 		]);
 	});
 

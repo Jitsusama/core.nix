@@ -85,6 +85,12 @@ export interface SessionRecord {
 export interface SessionEnding {
 	closedAt: string;
 	endReason: SessionEndReason;
+	/**
+	 * The boot it ended in, by the token of the process that ran it, so
+	 * a boot's end still reads from a session since run again
+	 * (boots-ended.ts). None in an ending kept before 18 December 2026.
+	 */
+	boot?: string;
 }
 
 /**
@@ -240,7 +246,8 @@ function isEndingList(value: unknown): boolean {
 		const e = entry as Record<string, unknown>;
 		return (
 			typeof e.closedAt === "string" &&
-			END_REASONS.includes(e.endReason as string)
+			END_REASONS.includes(e.endReason as string) &&
+			(e.boot === undefined || typeof e.boot === "string")
 		);
 	});
 }
@@ -255,18 +262,25 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * not yet repaired, and dropping it would lose a tab that could still
  * have been reopened. That makes the reader-side repair, which stamps
  * a record whose process a probe found gone, the thing that lets this
- * window ever apply.
+ * window ever apply. A record `keeps` answers for is kept however old:
+ * one restore still offers back is not yet over (boots-ended.ts).
  */
 export function pruneRecords(
 	records: readonly SessionRecord[],
-	opts: { now: Date; retentionDays: number },
+	opts: {
+		now: Date;
+		retentionDays: number;
+		keeps?: (record: SessionRecord) => boolean;
+	},
 ): { kept: SessionRecord[]; dropped: SessionRecord[] } {
 	const cutoff = opts.now.getTime() - opts.retentionDays * DAY_MS;
 	const kept: SessionRecord[] = [];
 	const dropped: SessionRecord[] = [];
 	for (const record of records) {
 		const closed = record.closedAt ? Date.parse(record.closedAt) : undefined;
-		if (closed !== undefined && !Number.isNaN(closed) && closed < cutoff) {
+		const old =
+			closed !== undefined && !Number.isNaN(closed) && closed < cutoff;
+		if (old && !opts.keeps?.(record)) {
 			dropped.push(record);
 		} else {
 			kept.push(record);
@@ -485,94 +499,6 @@ export function restorable(records: readonly SessionRecord[]): SessionRecord[] {
 }
 
 /**
- * How long before the last sighting of a boot a session may have been
- * seen last and still count as running when that boot ended. A signal
- * stamps the moment shutdown reached the session; a power-off leaves
- * only the last heartbeat, up to a minute earlier; and a shutdown that
- * stops its services one by one takes a few minutes more.
- */
-export const SHUTDOWN_SPREAD_MS = 5 * 60_000;
-
-/** What restore offers after a boot, and what it only mentions. */
-export interface LastBootSessions {
-	/** The boot they ran in, when one can be told apart from this one. */
-	readonly boot?: string;
-	/** Sessions running when that boot ended, most recently seen first. */
-	readonly offered: SessionRecord[];
-	/** Every other lost session, kept to be named, never offered. */
-	readonly older: SessionRecord[];
-	/**
-	 * Sessions parked in that boot and never started again, most
-	 * recently parked first: asleep when it ended, however long before.
-	 */
-	readonly parked: SessionRecord[];
-}
-
-/**
- * The sessions that were running when the last boot before this one
- * ended: the ones a power-off took away, and nothing lost before.
- *
- * Told from the records alone, so it reads the same on any platform.
- * The last boot is the newest `bootToken` other than this one's, and
- * its end the latest moment any of its records was seen. A session
- * counts when it last ran in that boot, ended `died` or `signalled`
- * rather than by a quit or a swap, and was seen within
- * {@link SHUTDOWN_SPREAD_MS} of that end. A session parked in that boot
- * counts apart, as `parked`, whenever it parked, since it was asleep
- * rather than gone when the boot ended: on 9 November a reboot's
- * Reopen Them All left out all eight parked sessions, whose records
- * said they had quit hours before. Without this boot's token
- * nothing can be told apart, and nothing is offered: restore's whole
- * trouble was offering what should not come back.
- *
- * A session run again takes this boot's token, so once every one the
- * last boot lost is back, the newest other token is a boot before it.
- * `ended`, the boot already worked out as the last this boot, is kept
- * instead, so what is offered empties rather than turning to an older
- * boot's sessions.
- */
-export function lastBootSessions(
-	records: readonly SessionRecord[],
-	thisBoot: string | undefined,
-	ended?: string,
-): LastBootSessions {
-	const lost = restorable(records);
-	if (thisBoot === undefined) return { offered: [], older: lost, parked: [] };
-	const named = ended !== undefined && ended !== thisBoot ? ended : undefined;
-	let boot: string | undefined = named;
-	let end = Number.NEGATIVE_INFINITY;
-	for (const record of records) {
-		const token = record.process?.bootToken;
-		const seen = Date.parse(record.closedAt ?? "");
-		if (token === undefined || token === thisBoot || Number.isNaN(seen)) {
-			continue;
-		}
-		if (named !== undefined && token !== named) continue;
-		if (seen > end) {
-			end = seen;
-			boot = token;
-		}
-	}
-	if (boot === undefined) return { offered: [], older: lost, parked: [] };
-	const lastBoot = boot;
-	const ranToTheEnd = (record: SessionRecord) =>
-		record.process?.bootToken === lastBoot &&
-		end - Date.parse(record.closedAt ?? "") <= SHUTDOWN_SPREAD_MS;
-	return {
-		boot: lastBoot,
-		offered: lost.filter(ranToTheEnd),
-		older: lost.filter((record) => !ranToTheEnd(record)),
-		parked: records
-			.filter(
-				(record) =>
-					record.endReason === "parked" &&
-					record.process?.bootToken === lastBoot,
-			)
-			.sort(newestClosedFirst),
-	};
-}
-
-/**
  * How far back a line of rollovers is followed: well past any real one,
  * and a stop for a loop of parents a damaged log could make.
  */
@@ -660,7 +586,7 @@ export function recentlyClosed(
 }
 
 /** Order closed records by when they closed, most recent first. */
-function newestClosedFirst(a: SessionRecord, b: SessionRecord): number {
+export function newestClosedFirst(a: SessionRecord, b: SessionRecord): number {
 	return (b.closedAt ?? "").localeCompare(a.closedAt ?? "");
 }
 
@@ -704,9 +630,13 @@ export function reopenRecord(
 		env,
 		...rest
 	} = record;
+	const boot = process?.bootToken;
 	const kept =
 		closedAt && endReason
-			? [...(endings ?? []), { closedAt, endReason }].slice(-MAX_ENDINGS)
+			? [
+					...(endings ?? []),
+					{ closedAt, endReason, ...(boot ? { boot } : {}) },
+				].slice(-MAX_ENDINGS)
 			: endings;
 	return {
 		...rest,

@@ -58,11 +58,17 @@ import {
 	renderListing,
 	renderRowBrief,
 } from "../render-rows.ts";
+import {
+	heldByNode,
+	heldSection,
+	type NodeAsked,
+} from "../sessions/node-holds.ts";
 import { pruneClosedRecords, seedLiveSessions } from "../sessions/records.ts";
 import { reopenLostSessions } from "../sessions/reopen.ts";
 import {
 	carriedHome,
 	lastBootRestorable,
+	questLive,
 	recentlyClosedSessions,
 	savedSessions,
 } from "../sessions/restore.ts";
@@ -311,7 +317,7 @@ function olderLostSection(older: readonly SessionRecord[]): string[] {
 	const rest = older.length - shown.length;
 	return [
 		"",
-		`Lost before the last boot ended, so not offered; name one with id to reopen it (${count(older.length, "session")}):`,
+		`Lost before a boot ended, or let go since, so not offered; name one with id to reopen it (${count(older.length, "session")}):`,
 		...shown.map(
 			(record) =>
 				`- ${record.quest ?? "(no hypha)"} ${record.cwd} (session ${record.sessionId}, lost ${record.closedAt})`,
@@ -421,6 +427,8 @@ export interface RestoreOptions extends TerminalCall {
 	readonly ids?: string;
 	/** The desktop launcher's call; its own `qs` call by default. */
 	readonly launcher?: LauncherCall;
+	/** How this machine's nodes are asked how sessions stand; theirs by default. */
+	readonly node?: NodeAsked;
 }
 
 /**
@@ -456,10 +464,17 @@ export async function restore(
 	// later read.
 	seedLiveSessions(claimedSessions(state));
 	const saved = savedSessions();
-	// Only what the last boot's end took away is offered: on 29 October
-	// restore offered 55 sessions going back to the 19th, and nobody
-	// could trust it to bring back just what was open.
-	const { offered, older } = lastBootRestorable(saved);
+	// Only what a boot's end took away is offered, each until it is back
+	// or let go: on 29 October restore offered 55 sessions going back to
+	// the 19th, and nobody could trust it to bring back just what was
+	// open.
+	const {
+		offered,
+		older,
+		boot: lastBoot,
+	} = lastBootRestorable(saved, undefined, undefined, (questId) =>
+		questLive(state.questsRoot, questId),
+	);
 	const allClosed = recentlyClosedSessions();
 	pruneClosedRecords(state.sessionRetentionDays);
 	// Naming sessions makes them the whole set: listed alone, and the
@@ -474,13 +489,17 @@ export async function restore(
 		closed = [];
 		olderLost = [];
 	}
+	// None is started beside one that runs: what a node here holds is
+	// left alone and named (sessions/node-holds.ts).
+	const held = await heldByNode(toRestore, opts.node);
+	toRestore = toRestore.filter((record) => !held.has(record.sessionId));
 	const thisBoot = currentBootToken();
 	const joins =
 		opts.ids === undefined
 			? windowsToReopen(
 					readWindowsNote(windowsNotePath(stateDir("quest-workflow"))),
 					thisBoot,
-					offered[0]?.process?.bootToken,
+					lastBoot,
 				)
 			: undefined;
 	const closedSection = [
@@ -488,6 +507,7 @@ export async function restore(
 		...(opts.ids === undefined
 			? carriedSection(carriedHome(state.questsRoot))
 			: []),
+		...heldSection(held),
 		...olderLostSection(olderLost),
 		...recentlyClosedSection(closed),
 	];
@@ -495,8 +515,8 @@ export async function restore(
 		return ok(
 			[
 				joins && joins.windows.length > 0
-					? "No session here was running when the last boot ended."
-					: "No session was running when the last boot ended; nothing to reopen.",
+					? "No session here that a boot's end took is still to come back."
+					: "No session a boot's end took is still to come back; nothing to reopen.",
 				...closedSection,
 			].join("\n"),
 			{ restore: { toRestore: [], recipe: [], recentlyClosed: closed } },
@@ -581,6 +601,7 @@ export async function restore(
 		`Reopened ${outcome.reopened.length + outcome.fresh.length} of ${count(opening.length, "session")}${outcome.used ? `, through ${outcome.used}` : ""}.`,
 		...outcome.notes.map((note) => `Note: ${note}.`),
 	];
+	lines.push(...heldSection(held));
 	if (outcome.woken.length > 0) {
 		lines.push(
 			"",
