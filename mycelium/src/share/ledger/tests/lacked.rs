@@ -204,6 +204,36 @@ fn this_machines_own_file_found_empty_is_said_changed() {
     );
 }
 
+// A day of a machine's journey may be kept in parts, the later ones
+// numbered after the day: `2026-12-18.2-from-tern.md`. A part ends in
+// its machine's name as the day's first file does, so what skiff
+// finds of tern's is no change of skiff's, and what it finds of its
+// own is. A number a part never bears, as `.1` and `.02`, changes
+// nothing here: the file is still named for tern.
+#[test]
+fn a_later_part_of_another_machines_day_is_no_change_of_this_machines() {
+    const SKIFFS_SECOND: &str = "attachments/journey/2026-12-18.2-from-skiff.md";
+    for terns in [
+        "attachments/journey/2026-12-18.2-from-tern.md",
+        "attachments/journey/2026-12-18.10-from-tern.md",
+        "attachments/journey/2026-12-18.1-from-tern.md",
+        "attachments/journey/2026-12-18.02-from-tern.md",
+    ] {
+        assert_eq!(
+            said_of(terns, &["tern", "skiff"], ""),
+            (Vec::new(), false),
+            "wanted nothing said changed and the entry as it was held, of {terns} that \
+             skiff finds empty"
+        );
+    }
+    assert_eq!(
+        said_of(SKIFFS_SECOND, &["tern", "skiff"], ""),
+        (vec![key(SKIFFS_SECOND)], true),
+        "wanted the later part named for skiff said changed, held empty at one more \
+         change of skiff's"
+    );
+}
+
 // A machine's sessions may name their files otherwise than its node
 // is named. A file named for a machine the ledger counts no change
 // of was written by no other machine, so it is said as any is: read
