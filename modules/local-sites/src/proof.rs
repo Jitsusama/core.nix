@@ -26,7 +26,10 @@
 //! proving opens in the person's own browser, in front of him. Neither
 //! cookie is carried out of his browser into one a session drives: the
 //! harness's cookie copy keeps both back
-//! (harness/lib/core/web/cookies/extract.ts).
+//! (harness/lib/core/web/cookies/extract.ts). The word kept before that
+//! copy held them back may sit in a session's browser, so it is no longer
+//! read: its file is removed and the word made anew under a name of its
+//! own, which proves his browser again at the next map he opens.
 //!
 //! The folder is taken as it is found. The harness makes it before each
 //! fence, so the server makes it only where it is missing, never removes
@@ -62,7 +65,11 @@ pub const UNPROVEN: &str = "this browser isn't proven as the person's, so it ask
      open the map again, which proves it";
 
 /// The file in the folder that holds the word.
-const WORD: &str = "word";
+const WORD: &str = "house-word";
+
+/// The file that held the word before the harness kept proving cookies
+/// out of the browsers sessions drive: a copy of that word may be out.
+const FORMER: &str = "word";
 
 /// What a ticket's file name begins with, the ticket following.
 const TICKET: &str = "ticket-";
@@ -93,6 +100,9 @@ impl Proof {
     /// new one where none was or what was left is no word.
     pub fn held(folder: &Path) -> Result<Self, String> {
         trusted(folder)?;
+        // A word copied out of his browser would otherwise act on the
+        // house for the cookie's 400 days, with no browser at all.
+        let _ = fs::remove_file(folder.join(FORMER));
         let word = if let Some(word) = word_in(folder) {
             word
         } else {
@@ -330,6 +340,21 @@ mod tests {
             .flatten()
             .collect();
         assert_eq!(left.len(), 1, "more than the word is left there: {left:?}");
+    }
+
+    #[test]
+    fn a_word_kept_before_cookies_were_held_back_proves_nothing() {
+        let folder = folder("former");
+        let former = "a".repeat(LETTERS);
+        fs::write(folder.join(FORMER), &former).expect("a word kept before");
+        let proof = Proof::held(&folder).expect("a start");
+        assert_ne!(proof.word, former, "the word kept before was kept");
+        let said = format!("proven={former}");
+        assert!(!proof.proven(Some(&said)), "the word kept before proved");
+        assert!(
+            !folder.join(FORMER).exists(),
+            "the word kept before is left"
+        );
     }
 
     #[test]

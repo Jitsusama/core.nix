@@ -65,7 +65,9 @@ which it follows by itself. The desktop hands that link to
 `local-sites --config FILE prove`, which lays a ticket beside the word
 and opens it in the browser; the browser then keeps the word as a cookie
 for 400 days, through its own restarts and the server's, and the page
-draws its acts. The server answers only its
+draws its acts. The word kept before the harness held proving cookies
+back from the browsers sessions drive is removed and made anew, so a
+copy taken then proves nothing. The server answers only its
 own names on
 loopback, and opens a feed only to its own pages.
 
