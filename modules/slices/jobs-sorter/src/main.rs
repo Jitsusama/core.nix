@@ -1457,12 +1457,11 @@ fn running_in(windows: &Windows) -> String {
         .under
         .iter()
         .flat_map(|slice| {
-            let mut units = homes(slice, windows.prefixes);
-            units.extend(homes(slice, windows.pis));
-            for prefix in services.clone() {
-                units.extend(hosts::units(slice, prefix));
-            }
-            units
+            hosts::named(slice, |name| {
+                is_home(name, windows.prefixes)
+                    || is_home(name, windows.pis)
+                    || services.clone().any(|prefix| hosts::is_unit(name, prefix))
+            })
         })
         .collect();
     units.sort();
@@ -3011,25 +3010,18 @@ fn sampled(listed: &str) -> Vec<Sample> {
         .collect()
 }
 
+/// Whether a cgroup of this name is a scope under one of `prefixes`.
 #[expect(
     clippy::case_sensitive_file_extension_comparisons,
     reason = "a systemd unit's suffix is case-sensitive"
 )]
+fn is_home(name: &str, prefixes: &[String]) -> bool {
+    name.ends_with(".scope") && prefixes.iter().any(|home| name.starts_with(home))
+}
+
+/// The scopes under `under` whose names start with one of `prefixes`.
 fn homes(under: &Path, prefixes: &[String]) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(under) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.ends_with(".scope") && prefixes.iter().any(|home| name.starts_with(home))
-                })
-        })
-        .collect()
+    hosts::named(under, |name| is_home(name, prefixes))
 }
 
 /// What's looked at for busy work under `under`: each terminal's scope
@@ -3040,11 +3032,9 @@ fn homes(under: &Path, prefixes: &[String]) -> Vec<PathBuf> {
 /// ceiling, Joel's typing into his sessions with it, and oomd ended 38
 /// small units beside them, holders and mycelium's node, freeing nothing.
 fn looked_at(under: &Path, prefixes: &[String], hosts: Option<&str>) -> Vec<PathBuf> {
-    let mut found = homes(under, prefixes);
-    if let Some(prefix) = hosts {
-        found.extend(hosts::units(under, prefix));
-    }
-    found
+    hosts::named(under, |name| {
+        is_home(name, prefixes) || hosts.is_some_and(|prefix| hosts::is_unit(name, prefix))
+    })
 }
 
 /// Where a scope's work goes back to: the cgroup of the process that
