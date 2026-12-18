@@ -1232,7 +1232,17 @@
     {
       "id": "agents:kept",
       "in": "agents",
-      "name": "Your Words"
+      "name": "Your Words",
+      "tells": {
+        "holding": "Words you typed for a session on another machine, kept after its row went. Read and copy each here; each stays until you forget it."
+      },
+      "said": {
+        "one": "for 1 session now gone",
+        "many": "for {count} sessions now gone",
+        "wasOn": "was on {machine}",
+        "keptOne": "1 kept",
+        "keptMany": "{count} kept"
+      }
     },
     {
       "id": "agents:step",
