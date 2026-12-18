@@ -210,7 +210,9 @@
 # own folder otherwise, as a run folder's run.sh); HGATE_ORIGIN, the
 # repository (the core repository otherwise); HGATE_RUNTIME, the store path
 # of the runtime pi's hosts are proven on, brought where the machine's
-# own link names none and the machine doesn't hold it.
+# own link names none and the machine doesn't hold it; HGATE_PAUSE,
+# the seconds before a read of origin that failed is tried again, and
+# as many more before each try after it, 5 where unsaid.
 #
 # It ends as the check did; 94 where git can't join the main named
 # and the head; 90 where the check passed and either left
@@ -235,6 +237,8 @@ MERGED=${MERGED:-}
 MAIN_SHA=${MAIN_SHA:-}
 ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
 RUNTIME=${HGATE_RUNTIME:-}
+PAUSE=${HGATE_PAUSE:-5}
+[[ -n $PAUSE && $PAUSE != *[!0123456789]* ]] || PAUSE=5
 PACKAGE=${HGATE_PACKAGE-harness}
 # How the run came by its folder, for a line that names it, so whoever
 # reads a 96 looks for the word where it is: told, or the run's own
@@ -331,6 +335,25 @@ bare() {
     GIT_COMMITTER_EMAIL=hgate-run@localhost GIT_COMMITTER_DATE='@0 +0000' \
     git -c core.attributesFile=/dev/null "$@"
 }
+# Git's read of origin, `$@` after the word git, tried again where it
+# fails: on 18 December 2026 the host refused four connections in
+# ten, a clone made once ended the run 96, and the next connection
+# was mostly taken. Four tries, the pause a step longer before each,
+# every failed try a note; one that outlasts them ends as its one try
+# did. Where git says origin holds nothing by the name asked, no
+# connection was refused, and it is asked once.
+from_origin() {
+  local try rc
+  for try in 1 2 3 4; do
+    git "$@" && return
+    rc=$?
+    [[ $try != 4 ]] || break
+    ! tail -n 3 "$here/out/clone.log" | grep -qE "couldn't find remote ref|not our ref" || break
+    say "note: git's $1 of origin ended $rc, try $try of 4, and is tried again in $((try * PAUSE)) s"
+    sleep "$((try * PAUSE))"
+  done
+  return "$rc"
+}
 # Ends the run as `$1`, said last, with nothing of the clone left.
 ended() {
   cd "$here" && rm -rf work before.git gate
@@ -358,7 +381,7 @@ say "tool git is ${version:0:60}"
 # origin/main would answer for main where main is asked by that name.
 # It is made from no template, so no attributes or config the account
 # lays in every clone shape what git makes here.
-git clone --quiet --no-checkout --no-tags --template= -- "$ORIGIN" work > out/clone.log 2>&1
+from_origin clone --quiet --no-checkout --no-tags --template= -- "$ORIGIN" work > out/clone.log 2>&1
 rc=$?
 say "part clone rc=$rc"
 [[ $rc == 0 ]] || {
@@ -366,7 +389,7 @@ say "part clone rc=$rc"
   ended 96
 }
 cd work || ended 96
-git fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >> ../out/clone.log 2>&1
+from_origin fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >> ../out/clone.log 2>&1
 # A head its branch has moved past is in no branch the clone brought.
 # A join is of a head by its id, whatever its branch has done since,
 # so for one origin is asked for it by that. What origin gives by an
@@ -374,7 +397,7 @@ git fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRA
 # Any other run is of a head a branch holds, and ends 96 below.
 by_id=
 if [[ -n $MAIN_SHA ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
-  git fetch --quiet --no-tags origin "$HEAD_SHA" >> ../out/clone.log 2>&1 && by_id=1
+  from_origin fetch --quiet --no-tags origin "$HEAD_SHA" >> ../out/clone.log 2>&1 && by_id=1
 fi
 tip=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH")
 main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
@@ -423,7 +446,7 @@ on_main() {
 # where it isn't: the ref may name a landing made since the clone.
 named_on_main() {
   on_main "$1" && return
-  git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
+  from_origin fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
   on_main "$1"
 }
 

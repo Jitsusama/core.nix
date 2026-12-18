@@ -40,6 +40,7 @@ import {
 	read,
 	SLOW,
 } from "./support/hgate-run.ts";
+import { refused, refusing } from "./support/refusing-git.ts";
 
 afterEach(keptGone);
 
@@ -604,5 +605,53 @@ describe("hgate-run.sh and the runtime pi's hosts are proven on", SLOW, () => {
 			`link names none, and ${runtime} couldn't be brought (out/runtime.log says why), so the gate`,
 		);
 		expect(result).toContain(", runtime none\n");
+	});
+});
+
+describe("hgate-run.sh under an origin that refuses connections", SLOW, () => {
+	it("reads origin again, saying each try, and judges the head", async () => {
+		const on = await kept();
+		const sha = await pushed(on);
+
+		// The clone's first two tries, and the first two of the branch's fetch.
+		const { code, result } = await ran(on, sha, refusing(on.bin, 2));
+
+		expect(code).toBe(0);
+		expect(refused(on.bin)).toEqual(["clone", "clone", "fetch", "fetch"]);
+		expect(result).toContain(
+			"note: git's clone of origin ended 128, try 1 of 4, and is tried again in 0 s\nnote: git's clone of origin ended 128, try 2 of 4, and is tried again in 0 s\npart clone rc=0\nnote: git's fetch of origin ended 128, try 1 of 4, and is tried again in 0 s\nnote: git's fetch of origin ended 128, try 2 of 4, and is tried again in 0 s\nbranch-tip ",
+		);
+		expect(read(join(on.run, "out", "clone.log"))).toContain(
+			"The requested URL returned error: 503",
+		);
+	});
+
+	it("ends 96 as it did where origin refuses every try", async () => {
+		const on = await kept();
+		const sha = await pushed(on);
+
+		const { code, result } = await ran(on, sha, refusing(on.bin, 99));
+
+		expect(code).toBe(96);
+		expect(refused(on.bin)).toEqual(["clone", "clone", "clone", "clone"]);
+		expect(result).toContain(
+			"try 3 of 4, and is tried again in 0 s\npart clone rc=128\nstopped: the clone failed, out/clone.log says why\n",
+		);
+	});
+
+	it("asks once for a branch origin says it doesn't hold", async () => {
+		const on = await kept();
+		const sha = await pushed(on);
+
+		const { code, result } = await ran(on, sha, {
+			...refusing(on.bin, 0),
+			BRANCH: "gone",
+		});
+
+		expect(code).toBe(0);
+		expect(read(join(on.run, "out", "clone.log"))).toContain(
+			"couldn't find remote ref refs/heads/gone",
+		);
+		expect(result).not.toContain("tried again");
 	});
 });

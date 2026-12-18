@@ -55,10 +55,10 @@ hgate-run.sh: bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(to
 hgate-run.sh: bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
 hgate-run.sh: bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
 hgate-run.sh: from=$main
+hgate-run.sh: from_origin fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
 hgate-run.sh: git -C ../before.git update-ref refs/heads/main "$before"
 hgate-run.sh: git archive "$laying" scripts 2>> ../out/clone.log | tar -x -C ../gate 2>> ../out/clone.log
 hgate-run.sh: git commit-tree --no-gpg-sign "$made" -p "$main" -p "$weighed" \
-hgate-run.sh: git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
 hgate-run.sh: git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main 2>> ../out/clone.log || {
 hgate-run.sh: git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
 hgate-run.sh: git update-ref refs/remotes/origin/main "$before"

@@ -26,7 +26,11 @@ each answer.
   Where the head moves a file
   `tools/merge-net/his-side.txt` lists, it says as it lays that a
   his-side reader must read the head, so the writer asks for that
-  read while the run goes and not at its end.
+  read while the run goes and not at its end. A read of origin that
+  fails is made again, three times more at the most and each said,
+  since a host that refuses one connection mostly takes the next; the
+  run it lays does the same of its clone and of each read of main,
+  and `hgate-run.sh` of its own.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
   on the run machine in its own folder. It first reads three of the
   repository's waiting lists (`waiting-lists.sh`), and ends `RED`

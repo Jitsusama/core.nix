@@ -94,7 +94,9 @@
 # HEAD_LANDS_ORIGIN, the repository; HEAD_LANDS_PACKAGE, its folder
 # the harness's gate judges, `harness` where unsaid; HEAD_LANDS_OWED,
 # the seconds it asks ready again for a his-side read, 900 where
-# unsaid, asked each fifteenth of them. What a run
+# unsaid, asked each fifteenth of them; HEAD_LANDS_PAUSE, the
+# seconds before a read of origin that failed is made again, and as
+# many more before each after it, 5 where unsaid. What a run
 # machine keeps (its tools' folders, its store's door, its account's
 # git settings) is said by the machine that lays the run, in lines
 # lay.sh writes ahead of this text, and nothing here names any.
@@ -110,6 +112,8 @@ GATES=3
 ASKS=4
 OWED=${HEAD_LANDS_OWED:-900}
 [[ -n $OWED && $OWED != *[!0123456789]* ]] || OWED=900
+PAUSE=${HEAD_LANDS_PAUSE:-5}
+[[ -n $PAUSE && $PAUSE != *[!0123456789]* ]] || PAUSE=5
 every=$((OWED / 15))
 [[ $every -ge 1 ]] || every=1
 here=$PWD
@@ -171,14 +175,27 @@ ended() {
 # The folder `$PACKAGE` as the commit `$1` holds it, in the clone,
 # into `folder`: nothing where the commit holds none.
 folder_at() { folder=$(git -C "$here/core" rev-parse --verify --quiet "$1:$PACKAGE") || folder=; }
+# A read of origin, `$@`, made again where it fails, three times
+# more at the most with a longer pause before each, and each a line
+# of the steps: on 18 December 2026 the host refused four connections
+# in ten, and a run that cloned once ended NOT RUN in a second.
+again() {
+  local try
+  for try in 1 2 3; do
+    "$@" && return
+    said "origin wasn't read, try $try of 4, and is read again in $((try * PAUSE)) s"
+    sleep "$((try * PAUSE))"
+  done
+  "$@"
+}
 # Origin's main as it is now, read into the clone and into `now`.
 main_now() {
-  git -C "$here/core" fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
+  again git -C "$here/core" fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
     >> "$out/clone.log" 2>&1
   now=$(git -C "$here/core" rev-parse --verify --quiet refs/remotes/origin/main)
 }
 
-step clone git clone --quiet "$ORIGIN" "$here/core" ||
+step clone again git clone --quiet "$ORIGIN" "$here/core" ||
   ended "NOT RUN" "the repository couldn't be cloned, which is the machine's or the host's and no word on the head" clone.log
 cd "$here/core" || ended "NOT RUN" "the clone left no folder" clone.log
 git checkout --quiet --detach refs/remotes/origin/main >> "$out/clone.log" 2>&1 ||

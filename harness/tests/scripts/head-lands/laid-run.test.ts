@@ -23,6 +23,7 @@ import "./gate-stand-in.sh";
 import "./net-stand-in.sh";
 import { program } from "../support/gate-there.ts";
 import { keptGone, pushed, read, SLOW } from "../support/hgate-run.ts";
+import { refused, refusing } from "../support/refusing-git.ts";
 import {
 	JOIN,
 	LISTS,
@@ -139,6 +140,31 @@ describe("a head's one run", SLOW, () => {
 		expect(read(join(on.run, "out", "gate1", "result.txt"))).toContain(
 			"the stand-in's run 1",
 		);
+	});
+
+	it("reads an origin that refuses connections again, saying each try, and lands the head", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		// The clone's first two tries, and the first two at main before ready.
+		const done = await ran(on, head, refusing(on.bin, 2));
+		expect(done.first).toMatch(/^GREEN: ready's yes is written on /);
+		expect(refused(on.bin)).toEqual(["clone", "clone", "fetch", "fetch"]);
+		expect(
+			done.said.match(
+				/^origin wasn't read, try [12] of 4, and is read again in 0 s, said /gm,
+			),
+		).toHaveLength(4);
+	});
+
+	it("ends NOT RUN as it did where origin refuses every try of the clone", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, refusing(on.bin, 99));
+		expect(done.first).toBe(
+			"NOT RUN: the repository couldn't be cloned, which is the machine's or the host's and no word on the head",
+		);
+		expect(refused(on.bin)).toEqual(new Array(4).fill("clone"));
+		expect(done.gates).toEqual([]);
 	});
 
 	it("ends RED on the checks, having waited for the gate, and asks ready nothing", async () => {

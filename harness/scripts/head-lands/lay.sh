@@ -102,7 +102,9 @@
 # laid-run.sh is read from in place of origin's main, for the head
 # that changes it; HEAD_LANDS_WAIT, the seconds it waits for the run's
 # end, three hours where unsaid; HEAD_LANDS_CORES, what the run asks
-# of the road, 48 where unsaid.
+# of the road, 48 where unsaid; HEAD_LANDS_PAUSE, the seconds before
+# a read of origin that failed is made again, and as many more before
+# each after it, 3 where unsaid.
 #
 # It ends 0 on a yes; 1 where the run ended with none, having printed
 # why; 3 where the wait ran out, the run still going; 64 for words of
@@ -146,6 +148,21 @@ refused() {
 # at `$1` characters where that is said.
 plain() { tr -d '\000-\010\013-\037\177' | cut -c1-"${1:-600}"; }
 
+# A read of origin, `$@`, made again where it fails, three times
+# more at the most with a longer pause before each, and each said: a
+# host that refuses one connection mostly takes the next, and a lay
+# that read it once ended 69 within a second of a fetch that passed.
+# What git says of a failure is the host's, and is not printed.
+of_origin() {
+  local try pause=${HEAD_LANDS_PAUSE:-3}
+  [[ -n $pause && $pause != *[!0123456789]* ]] || pause=3
+  for try in 1 2 3; do
+    "$@" 2> /dev/null && return
+    echo "head-lands: origin wasn't read, try $try of 4, and is read again in $((try * pause)) s" >&2
+    sleep "$((try * pause))"
+  done
+  "$@" 2> /dev/null
+}
 # Reads origin, refuses a head that can't land, and lays the run
 # `$tag` for the head `$h` of the branch `$b`, asked by `$a`.
 lay() {
@@ -153,7 +170,7 @@ lay() {
   local list all his
   origin=$(git remote get-url origin 2> /dev/null) ||
     refused 69 "this folder is no checkout with an origin, so nothing was read: run it from a checkout of the repository"
-  heads=$(git ls-remote origin refs/heads/main "refs/heads/$b" 2> /dev/null) ||
+  heads=$(of_origin git ls-remote origin refs/heads/main "refs/heads/$b") ||
     refused 69 "origin, $origin, couldn't be read, so nothing was laid"
   main=$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$heads") || main=
   tip=$(awk -v ref="refs/heads/$b" '$2 == ref { print $1 }' <<< "$heads") || tip=
@@ -161,7 +178,7 @@ lay() {
   [[ $tip == "$h" ]] ||
     refused 65 "origin's $b is at ${tip:-no commit}, not $h, so nothing was laid: push the head, or name the one origin holds"
   # Asked by name and kept under none: no ref of the checkout moves.
-  git fetch --quiet --no-tags origin refs/heads/main "refs/heads/$b" 2> /dev/null || true
+  of_origin git fetch --quiet --no-tags origin refs/heads/main "refs/heads/$b" || true
   if ! git cat-file -e "$main^{commit}" 2> /dev/null || ! git cat-file -e "$h^{commit}" 2> /dev/null; then
     refused 69 "origin's main $main and the head couldn't be fetched, or origin moved as they were, so nothing was read of them: run this again"
   fi
