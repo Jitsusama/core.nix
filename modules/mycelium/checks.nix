@@ -19414,6 +19414,39 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests, and `pi-carry`.
         "frame SettleLanded"
+        # A worker machine's node asking the machine that made it
+        # for the moves that machine holds a line of over some
+        # hours, in the lines `mycelium timings --moves` prints: a
+        # read, which changes nothing there. Each end says `moves`
+        # in its hello (`Realm::hello` of src/link/membership.rs),
+        # and one for an end that never said it is answered by the
+        # asking end and never sent (`cannot_carry` of
+        # src/link/asks/older.rs). The lines name every machine of
+        # the realm and each session moved, so the end hands the
+        # ask to its node only for a worker this machine dialled,
+        # only where something proved which machine that end is,
+        # only for 1 to 336 hours and one ask at a time over a
+        # link, and it runs beside a node (`moves_here` of
+        # src/link/asks/moves.rs); the frame names no machine, and
+        # the node is told the one the link proved. The node
+        # answers only an asker it proves the end of its link with
+        # that machine, as an asker that relays a start is, and
+        # only where its own book holds that machine standing
+        # (`moves_for` of src/node/machines_made/moves.rs). It reads
+        # its timings, its book, what each machine told it of its
+        # carries and a listing of its quests' scratch folders as
+        # it is asked, and keeps nothing for it between asks; the
+        # answer is the newest 256 moves at most, and one past
+        # 131,072 bytes is passed on to nobody. So by this frame a
+        # proved worker this machine made can read which sessions
+        # moved between which machines of the realm, when, and how
+        # long each step took, as often as one ask at a time lets
+        # it, and nothing of what a session said. It crosses no
+        # link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Moves"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

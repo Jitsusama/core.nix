@@ -1615,6 +1615,78 @@ of it took, left out where no line says, `end` is `ok`,
 `failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
 step that didn't happen is left out.
 
+### A Worker Machine Asks for the Hour's Moves
+
+`mycelium timings --moves` reads the folders of the account that runs
+it, and a session on a worker machine runs as an account of its own,
+whose folders hold none of them. So there, wherever it names no folder
+with `--state`, the command asks the machine's node at the worker
+socket it is told (The Worker Socket): `{"Moves": {"hours"}}`, the
+one line of a connection of its own. That node asks the machine that
+made it, over the link that reaches it now (A Link, `Moves`), and
+that machine's node reads its own folders as the command does there
+and writes the lines itself, so a worker machine prints what the same
+command prints on the machine that made it. The answer is `{"Ok":
+{"Moves": {"by", "line"?, "moves", "left_out"?, "alone"?, "why"?}}}`:
+`by` the machine whose node read them, `line` the one line, left out
+where there were no moves, and `moves` a line a move, the oldest
+first. It says 256 moves at most, the newest, and `left_out` how many
+older ones it leaves out, which the one line still counts. The command
+prints `line` and then each of `moves` as its output and nothing
+else there; of moves left out it says on its error stream `mycelium:
+BY left the N oldest moves of these hours out of the lines above,
+which its one line counts; ask for fewer hours to read each`.
+
+Each node reads as it is asked and keeps, counts and reads nothing
+for it between asks, and a worker machine's node asks only when a
+session does. `hours` is from 1 to 336, the fourteen days timings
+are kept, and any other is refused whole, never cut to fit: `HERE
+says the moves of 1 to 336 hours, and was asked for N: ask for hours
+within that`. An ask that says a word beside `hours` is refused,
+since a later word would narrow what is read and a node that dropped
+it would answer more than was asked.
+
+The machine asked answers by what it reads itself. The asker is the
+end of its link with `from`, proved as an asker that relays a start
+is, so only on a machine whose sessions run as an account apart from
+its node's, else ``HERE's node says the moves it holds only to the
+end of its link with a machine it made, which this asker isn't proved
+to be: run `mycelium timings --moves` on HERE``; a client, which says no
+`from`, is refused in the same words. And its book (`made.jsonl`)
+holds `from` standing, made by its realm's node or by a make that
+names no realm, else ``HERE's book of the machines it made holds none
+standing as "FROM", so it says its moves to none by that name: run
+`mycelium timings --moves` on HERE``. The log says nothing of a
+refusal, since whoever reaches the socket chooses how often it asks;
+it says each ask it answers, `FROM's node asks of the moves HERE
+holds over N hours: N said`.
+
+Where the machine that made it can't be asked, the worker machine's
+node answers the moves it holds itself, read as the command reads
+them, with `"alone": true` and in `why` one sentence saying why.
+The command prints those lines the same and says the sentence on its
+error stream, `mycelium: WHY`, so such an hour never reads as one in
+which nothing moved; and it ends well. The sentence opens `MAKER,
+which made HERE,` and goes on `runs a node from before this ask`,
+where that machine's node or a link to it doesn't know the ask;
+`wasn't reached`, where no link reaches it or the link dropped before
+it answered, the link's own word of which following; or `was asked
+and answered nothing in 30 s`; then `so these are the moves HERE's
+own node holds and no other machine's`. Where the node can't tell
+which machine made it, the sentence opens `HERE reads no machine as
+the one that made it`. The machine that made a worker machine is the
+one machine it asks, so while that machine is out of reach a worker
+machine reads no other machine's moves.
+
+Any other refusal fails the command, which prints no line: the worker
+machine's node's own, as of a strict hold; one the machine that made
+it said, passed on in its words; and an answer the node passes on to
+no session (The Worker Socket). Of a node from before the ask the
+command says `this machine's node is from before this ask of the
+hour's moves, so none are printed; ask again once it runs a build
+that takes the ask`, and of one that answers nothing in sixty seconds
+that it didn't, and to ask again.
+
 ### A Node Tells a Session to Carry Itself
 
 No session orders another's carry. A steer `{"act": "ordered-carry",
