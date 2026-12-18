@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { bringTempAcross } from "../../../../../lib/core/internal/quest/temp-across.ts";
+import { bringTempAcross } from "../../../../lib/core/internal/quest/temp-across.ts";
 
 let dir: string;
 let from: string;
