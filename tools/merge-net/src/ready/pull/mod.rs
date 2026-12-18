@@ -19,6 +19,7 @@ pub mod crosses;
 pub mod held;
 pub mod his_side;
 pub mod host;
+pub mod raised;
 pub mod still;
 pub mod tools;
 
