@@ -3972,34 +3972,46 @@ as an exception with the reason.
 What each studio round settled, newest first, with the reason.
 
 - **Two of Slack's own titles are known for what they are**
-  (2026-12-18). Known wrong, first: a second mention by the same
-  person in the same channel, inside half an hour of a first that
-  knocked and lies unread, makes no sound and lies with its letter.
-  Of 675 Slack notices kept over three days, 5 came with no
+  (2026-12-18). No sound changes by it. Of 675 Slack notices kept
+  over three days, 5 came with no
   workspace in their title, so in no shape the daemon knew, and each
   knocked by the rule that a shape not known still sounds. Their
   titles alone were read, a person's name passed on as no more than
   that it was one: three were "Reminder due", and two "<person>
-  mentioned you – #<channel>". Both are Slack's fixed words, its
-  format, and are read as such; no name of his, of a person or of a
-  channel is kept anywhere. A reminder that came due is to him, and
-  two are unrelated, so each knocks. A mention Slack says itself is
-  to him, and is of one conversation with the others of its person
-  and channel, so it knocks once while its letter lies unread, as a
-  direct message does, and another person's always knocks. Neither
-  changes what sounded before but the second mention above. The
-  rule for a shape not known stays for what is truly unforeseen, and
-  each such notice of a chat program is now said in the journal by
-  its id as it comes, heard or held, so the next kind Slack sends is
-  counted there and nobody reads a title to find it: this one took
-  two alarms worded too wide before it was read. Known wrong
-  besides: that a reminder due is one he set, or one set for him by
-  name, and no workflow's post is read from Slack's title alone and
-  unproven beyond it; the mention's title is matched with Slack's en
-  dash and a `#`, so one worded otherwise is a shape not known,
-  which knocks each time and is said; a mention Slack says so and
-  the same channel's notice in its usual shape are two
-  conversations, so each may knock; and no machine has run it.
+  mentioned you – #<channel>", and the five on his laptop match
+  those bytes whole. Both are Slack's fixed words, its format, and
+  are read as such; no name of his, of a person or of a channel is
+  kept anywhere. A reminder that came due is to him, and two are
+  unrelated, so each knocks. A mention Slack says itself is to him,
+  and each knocks too: holding it to a conversation's one knock was
+  weighed and dropped, since the shell tells a notice read in Slack
+  only by a title that names its workspace, so the letter of a
+  mention so titled would lie unread after he'd answered it there
+  and the same person's next would make no sound, a new ask gone
+  silent. The rule for a shape not known stays for what is truly
+  unforeseen, and each such notice of a chat program is now said in
+  the journal by its id as it comes, heard or held, so the next
+  kind Slack sends is counted there and nobody reads a title to
+  find it: this one took two alarms worded too wide before it was
+  read. The journal says as well what the shell's word of each
+  knock marked, by the id it named: that conversation on the notice
+  named, on the one that took its place, or nothing, as it's of no
+  conversation or none of it lies open and unread. A mark goes as
+  its notice is read and often lies on another than the one named,
+  so the notices kept couldn't show afterwards whether the shell's
+  word had come, and a rule made to catch its loss was taken out
+  for that. Known wrong: that a reminder due is one he set, or one
+  set for him by name, and no workflow's post is read from Slack's
+  title alone and unproven beyond it; a second reminder that comes
+  while the first's card lies open takes that card, as any two
+  under one title do, so both knock, the card says two and shows
+  the newer, and the first lies in History as read; a mention's
+  title is matched with Slack's en dash, a `#` and no space after
+  it, so one worded otherwise is a shape not known, which knocks
+  the same and is said; one of a shape not known that is said
+  again in place, or that happens to begin as a direct message's
+  or a channel's title does, is not said; the three journal lines
+  are printed by no case; and no machine has run it.
 - **A bot Slack's daemon knew stays known while it learns them
   again** (2026-12-17). With no bot typed, a boot left every bot's
   direct message knocking: Slack's daemon keeps the bots it learned
