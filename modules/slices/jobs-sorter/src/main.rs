@@ -114,7 +114,9 @@
 //! (`src/oom.rs`), the processes looked at for a session in jobs
 //! (`src/sessions.rs`), the scopes left where they are (`src/left.rs`) and
 //! the mesh's presences (`src/keep.rs`), as the door's were already
-//! (`src/known.rs`).
+//! (`src/known.rs`). The windows are weighed whole at a pass's end only
+//! while something stirs them, and each fifth pass besides
+//! (`src/stirred.rs`).
 //!
 //! Terminals sit in each `--under` slice: Joel's apps' and, apart from
 //! them, the agents' sessions'. A terminal's busy work goes to `--jobs`,
@@ -159,6 +161,7 @@ mod quick;
 mod real_time;
 mod revive;
 mod sessions;
+mod stirred;
 mod strays;
 mod swap_in;
 mod tiers;
@@ -913,6 +916,12 @@ struct Ranks {
     raised: oom::Raised,
     /// The mesh's presences as last read (src/keep.rs).
     presences: keep::Presences,
+    /// Whether Joel is at a window that still waits to be held
+    /// ([`focus::waits`]), as the last weigh found.
+    unheld: bool,
+    /// What last stirred the windows, which says when a pass's end weighs
+    /// them whole (src/stirred.rs).
+    stirred: stirred::Stirred,
 }
 
 /// The windows a sorter before this one held, to give back those not
@@ -1029,6 +1038,7 @@ fn started_with(scopes: &[PathBuf]) -> Vec<(String, Vec<String>)> {
 fn hold_windows(windows: &Windows, ranks: &mut Ranks) -> Vec<String> {
     let Some(following) = windows.focus else {
         ranks.fitting.floored.order.clear();
+        ranks.unheld = false;
         return Vec::new();
     };
     let now = std::time::Instant::now();
@@ -1091,9 +1101,22 @@ fn hold_windows(windows: &Windows, ranks: &mut Ranks) -> Vec<String> {
         let pi = pi_of(window, known.as_deref(), windows, &mut ranks.pis, now);
         looked.push((window, holds, known, pi));
     }
+    // The window Joel is at, as it was looked at; one he's only just come
+    // to isn't looked at until he has stayed.
+    let looked_at = looked
+        .iter()
+        .position(|(window, ..)| Some(window.id) == at)
+        .map(|place| {
+            let (window, _, own, pi) = &looked[place];
+            (place, *window, own.is_some(), pi.is_some())
+        });
+    let given = focus::given_holds(looked);
+    ranks.unheld = at.is_some()
+        && looked_at
+            .is_none_or(|(place, window, own, pi)| focus::waits(window, given[place].0, own, pi));
     // A window's pi ran in its window's own scope when keeping was
     // measured, on 11 November, so keeping its pi keeps what was.
-    let (held, kept) = focus::held_and_kept(focus::given_holds(looked));
+    let (held, kept) = focus::held_and_kept(given);
     let kept = focus::kept_while(keeping_in_memory(), &held, kept);
     let at = spare(following, now, ranks);
     ranks.fitting.floored.order.clone_from(&held);
@@ -1394,8 +1417,10 @@ fn watch_marks(dir: &Path) -> Option<low::Watch> {
 }
 
 /// Waits out `every` between passes, weighing the windows each time a mark
-/// comes or goes and once at its end. A mark that goes is a key on its way,
-/// so its window is weighed back at once, and the pass still comes on time.
+/// comes or goes or the focus moves, and at its end while something stirs
+/// them, or else on every fifth pass (src/stirred.rs). A mark that goes is
+/// a key on its way, so its window is weighed back at once, and the pass
+/// still comes on time.
 fn rest(watch: &low::Watch, every: Duration, windows: &Windows, ranks: &mut Ranks) {
     let at = std::time::Instant::now() + every;
     loop {
@@ -1403,9 +1428,51 @@ fn rest(watch: &low::Watch, every: Duration, windows: &Windows, ranks: &mut Rank
         if left.is_zero() || !watch.wait(left) {
             break;
         }
+        ranks.stirred.stir();
         weigh_windows(windows, ranks);
     }
-    weigh_windows(windows, ranks);
+    if ranks.unheld {
+        ranks.stirred.stir();
+    }
+    if ranks.stirred.weighs(running_in(windows)) {
+        weigh_windows(windows, ranks);
+    }
+}
+
+/// What runs in the windows' scopes, their pis' and in the hosts' and
+/// conversations' units: each one's path and the processes its cgroup
+/// lists, in the order of their paths.
+fn running_in(windows: &Windows) -> String {
+    let services = windows.hosts.into_iter().chain(
+        windows
+            .conversations
+            .map(|(conversations, _)| conversations),
+    );
+    let mut units: Vec<PathBuf> = windows
+        .under
+        .iter()
+        .flat_map(|slice| {
+            let mut units = homes(slice, windows.prefixes);
+            units.extend(homes(slice, windows.pis));
+            for prefix in services.clone() {
+                units.extend(hosts::units(slice, prefix));
+            }
+            units
+        })
+        .collect();
+    units.sort();
+    units.dedup();
+    let mut running = String::new();
+    for unit in units {
+        // One gone since it was listed runs nothing, and its going is a
+        // change in what runs.
+        let listed = fs::read_to_string(unit.join("cgroup.procs")).unwrap_or_default();
+        running.push_str(&unit.to_string_lossy());
+        running.push(' ');
+        running.push_str(&listed);
+        running.push('\n');
+    }
+    running
 }
 
 /// Whether one of `pis` started within `low::STARTING_FOR` of `now`, in
@@ -5284,6 +5351,51 @@ mod tests {
              newline can't start a journal line; s1 runs in its unit, s7's slot holds it, and \
              s5's viewer is a pi's own agent"
         );
+    }
+
+    #[test]
+    fn what_runs_in_the_windows_and_hosts_changes_as_a_process_or_a_unit_comes() {
+        let root = std::env::temp_dir().join(format!("running-{}", std::process::id()));
+        let slice = root.join("agents.slice");
+        let units = [
+            "kitty-1-1.scope",
+            "mycelium-pi-x.scope",
+            "pi-host-a.service",
+            "pi-conversation-a@s1.service",
+            "work-9-9.scope",
+        ];
+        for unit in units {
+            fs::create_dir_all(slice.join(unit)).unwrap();
+            fs::write(slice.join(unit).join("cgroup.procs"), "7\n").unwrap();
+        }
+        let under = [slice.clone()];
+        let prefixes = ["kitty-".to_owned()];
+        let pis = ["mycelium-pi-".to_owned()];
+        let windows = Windows {
+            under: &under,
+            prefixes: &prefixes,
+            dir: &root,
+            weight: 100,
+            focus: None,
+            hosts: Some("pi-host-"),
+            conversations: Some(("pi-conversation-", &root)),
+            pis: &pis,
+        };
+        let before = running_in(&windows);
+        assert_eq!(before, running_in(&windows), "the same while nothing moves");
+        fs::write(slice.join("work-9-9.scope/cgroup.procs"), "7\n8\n").unwrap();
+        assert_eq!(before, running_in(&windows), "work's scope is none of them");
+        let mut seen = vec![before];
+        for unit in &units[..4] {
+            fs::write(slice.join(unit).join("cgroup.procs"), "7\n8\n").unwrap();
+            let now = running_in(&windows);
+            assert!(!seen.contains(&now), "a process started in {unit}");
+            seen.push(now);
+        }
+        fs::create_dir_all(slice.join("pi-host-b.service")).unwrap();
+        let now = running_in(&windows);
+        fs::remove_dir_all(&root).unwrap();
+        assert!(!seen.contains(&now), "a host's unit came, empty as yet");
     }
 
     #[test]
