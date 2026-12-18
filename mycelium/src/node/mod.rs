@@ -3394,7 +3394,7 @@ async fn linking(
     let words = dial.there(&[]);
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
-    let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
+    let (mut hurried, mut ran_out) = (Hurried::by(&refusals, whose.write()), RanOut::default());
     let mut down = stayed_down::Down::began();
     let here = membership.hello().machine;
     // The machine whose newer link took over the last link this way
@@ -3607,13 +3607,13 @@ impl RanOut {
     }
 }
 
-/// What hurries one way's waits before it dials again: the moves of
-/// this machine's addresses to where it has one to send from, as the
-/// way last saw them counted, when a move hurried it, each time in
-/// the last [`HURRIED_WITHIN`], the oldest first, and when it last
-/// said in the log that it had none left. With them, the node's
-/// budget of dials, which draws each wait and counts the way among
-/// those the node keeps for as long as this is held.
+/// What hurries one way's waits before it dials again: the moves of this machine's
+/// addresses to where it has one to send from, as the way last saw them counted, when a
+/// move hurried it, each time in the last [`HURRIED_WITHIN`], the oldest first, and when
+/// it last said in the log that it had none left. With them, the node's budget of dials,
+/// and the way as that budget counts it among those the node keeps for as long as this is
+/// held, which draws each wait: the least and no more for the first minute of a way a
+/// links file named while the node runs ([`link::budget::Way::drawn`]).
 struct Hurried {
     moved: link::moved::Moved,
     counted: watch::Receiver<u64>,
@@ -3624,13 +3624,13 @@ struct Hurried {
     /// waits, which is no dial for the move.
     stands: Option<tokio::time::Instant>,
     budget: link::budget::Budget,
-    _way: link::budget::Way,
+    way: link::budget::Way,
 }
 
 impl Hurried {
-    /// What hurries a way of a node keeping `refusals`, that has seen
-    /// every move of its machine's addresses counted until now.
-    fn by(refusals: &Refusals) -> Self {
+    /// What hurries a way of a node keeping `refusals`, which a links file's read numbered
+    /// `write` named, that has seen every move of its machine's addresses counted until now.
+    fn by(refusals: &Refusals, write: u64) -> Self {
         let budget = refusals.bringing.budget().clone();
         Self {
             moved: refusals.moved.clone(),
@@ -3638,7 +3638,7 @@ impl Hurried {
             spent: VecDeque::new(),
             told: None,
             stands: None,
-            _way: budget.way(),
+            way: budget.way(write),
             budget,
         }
     }
@@ -3746,7 +3746,7 @@ impl Hurried {
     ) -> Duration {
         let soonest = tokio::time::Instant::now() + now.min(REDIAL_FIRST);
         let to = dialled_as(dial, store);
-        let drawn = self.budget.drawn(&to, REDIAL_FIRST, now);
+        let (drawn, next) = self.way.drawn(&to, REDIAL_FIRST, (now, next));
         let waited = tokio::time::sleep(drawn);
         tokio::pin!(waited);
         let (mut asks, mut watched) = (self.budget.watches(), self.budget.watched(&to));
