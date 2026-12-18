@@ -75,18 +75,27 @@ impl WatchAsked {
     /// until what answers at `socket` goes: of a program's answers
     /// only where the socket was `named`.
     pub(super) fn watched(self, socket: &Path, named: bool) -> io::Result<()> {
-        // A stand-in: the watch of a program's answers comes with
-        // the change these cases are for.
-        let _ = (named, Self::asks, |why: &str| asked_wrongly_by(why));
-        of_groups(socket, self.groups, self.recent.unwrap_or(RECENT))
+        let Some(ask) = self.asks() else {
+            return of_groups(socket, self.groups, self.recent.unwrap_or(RECENT));
+        };
+        if !named {
+            return Err(asked_wrongly_by(NAME_THE_SOCKET));
+        }
+        of_a_program(socket, &ask, &mut io::stdout().lock())
     }
 
     /// The line that asks a worker socket for a watch of a
     /// program's answers, where a program is named: its label, and
     /// the marker and the count where each is said.
     fn asks(&self) -> Option<Value> {
-        let _ = (&self.program, &self.since, json!(null), NAME_THE_SOCKET);
-        todo!()
+        let mut watch = json!({"program": self.program.as_deref()?});
+        if let Some(since) = &self.since {
+            watch["since"] = json!(since);
+        }
+        if let Some(recent) = self.recent {
+            watch["recent"] = json!(recent);
+        }
+        Some(json!({ "Watch": watch }))
     }
 }
 
@@ -112,10 +121,27 @@ fn of_groups(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
 /// the watch, in its own words, or says neither that it watches nor
 /// why not; nothing is written then.
 fn of_a_program(socket: &Path, ask: &Value, out: &mut impl Write) -> io::Result<()> {
-    let _ = (socket, ask, out, NO_ANSWER);
-    let _ = |answered: Answered| (answered.watches, answered.why);
-    let _ = |stream: UnixStream| BufReader::new(stream).lines();
-    todo!()
+    let mut stream = UnixStream::connect(socket).map_err(|error| {
+        let nowhere = format!("no node answers at {}: {error}", socket.display());
+        io::Error::new(error.kind(), nowhere)
+    })?;
+    stream.write_all(format!("{ask}\n").as_bytes())?;
+    let mut lines = BufReader::new(stream).lines();
+    let first = lines.next().transpose()?.unwrap_or_default();
+    let neither = || io::Error::other(NO_ANSWER);
+    let answered: Answered = serde_json::from_str(&first).map_err(|_| neither())?;
+    match (answered.why, answered.watches) {
+        (Some(why), _) => return Err(io::Error::other(why)),
+        (None, None) => return Err(neither()),
+        (None, Some(_)) => writeln!(out, "{first}")?,
+    }
+    for line in lines {
+        writeln!(out, "{}", line?)?;
+        // A reader of a pipe takes each answer as it comes, and not
+        // when a buffer of them fills.
+        out.flush()?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
