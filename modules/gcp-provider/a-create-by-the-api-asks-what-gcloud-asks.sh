@@ -22,8 +22,9 @@
 # - It makes none of a word it holds no translation of, a word said
 #   twice, a word that is no flag, words that leave one of them out,
 #   a run's length that isn't seconds, a label with no value, a data
-#   disk kept past its VM, or an account said beside none: the
-#   provider then asks gcloud (provider.sh's asks_create).
+#   disk kept past its VM, an account said beside none, or files
+#   other than the ones its words name: the provider then asks
+#   gcloud (provider.sh's asks_create).
 #
 #   bash a-create-by-the-api-asks-what-gcloud-asks.sh create-body.jq gcloud-creates.json
 set -euo pipefail
@@ -36,6 +37,14 @@ fail() {
   exit 1
 }
 
+# The program as the provider asks it (api.sh's api_body): the files
+# on its input, each a line, and the words after these.
+asks=(
+  jq -ncSe --arg name made-gcp-machine-owner1-1797580545 --arg zone us-central1-a
+  --arg project made-up-project --arg api https://compute.googleapis.com/compute/v1
+  --slurpfile files /dev/stdin --from-file "${program}" --args --
+)
+
 count=$(jq length "${held}")
 ((count >= 6)) || fail "gcloud-creates.json holds ${count} creates, not the six kinds of machine a make asks for"
 for ((nth = 0; nth < count; nth++)); do
@@ -44,10 +53,7 @@ for ((nth = 0; nth < count; nth++)); do
   mapfile -t words <<<"${listed}"
   files=$(jq -c --argjson nth "${nth}" '.[$nth].files[]' "${held}")
   wanted=$(jq -cS --argjson nth "${nth}" '.[$nth].body' "${held}")
-  made=$(jq -ncSe --arg name made-gcp-machine-owner1-1797580545 --arg zone us-central1-a \
-    --arg project made-up-project --arg api https://compute.googleapis.com/compute/v1 \
-    --slurpfile files /dev/stdin --from-file "${program}" --args -- "${words[@]}" 2>&1 <<<"${files}") ||
-    fail "it made no body for ${said}: ${made}"
+  made=$("${asks[@]}" "${words[@]}" 2>&1 <<<"${files}") || fail "it made no body for ${said}: ${made}"
   [[ "${made}" = "${wanted}" ]] || fail "for ${said} it made ${made}, where gcloud sent ${wanted}"
 done
 
@@ -59,10 +65,8 @@ mapfile -t words <<<"${right}"
 large=$(printf '%0200000d' 0)
 files=$(jq -c '.[3].files[] | select(.key != "startup-script")' "${held}")
 files+=$'\n'$(jq -Rsc '{key: "startup-script", value: .}' <<<"${large}")
-made=$(jq -nce --arg name made-gcp-machine-owner1-1797580545 --arg zone us-central1-a \
-  --arg project made-up-project --arg api https://compute.googleapis.com/compute/v1 \
-  --slurpfile files /dev/stdin --from-file "${program}" --args -- "${words[@]}" \
-  <<<"${files}" | jq -r '.metadata.items[] | select(.key == "startup-script") | .value | length') ||
+made=$("${asks[@]}" "${words[@]}" <<<"${files}" |
+  jq -r '.metadata.items[] | select(.key == "startup-script") | .value | length') ||
   fail "it made no body of a startup script larger than a word of a command"
 [[ "${made}" = 200001 ]] || fail "of a startup script of 200,001 characters its body held ${made:-none}"
 
@@ -84,9 +88,17 @@ wrong=(
 for each in "${wrong[@]}"; do
   [[ "${each#*|}" != "${right}" ]] || fail "the case of ${each%%|*} changes nothing in the words"
   mapfile -t words <<<"${each#*|}"
-  if made=$(jq -nce --arg name made-gcp-machine-owner1-1797580545 --arg zone us-central1-a \
-    --arg project made-up-project --arg api https://compute.googleapis.com/compute/v1 \
-    --slurpfile files /dev/stdin --from-file "${program}" --args -- "${words[@]}" 2>/dev/null <<<"${files}"); then
+  if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${files}"); then
     fail "it made a body of ${each%%|*}: ${made}"
   fi
 done
+# Nor of files other than the ones its words name: one more, and one
+# fewer.
+mapfile -t words <<<"${right}"
+if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${files}"$'\n''{"key":"stray","value":"x"}'); then
+  fail "it made a body of a file no word names: ${made}"
+fi
+fewer=$(sed 1d <<<"${files}")
+if made=$("${asks[@]}" "${words[@]}" 2>/dev/null <<<"${fewer}"); then
+  fail "it made a body without a file its words name: ${made}"
+fi

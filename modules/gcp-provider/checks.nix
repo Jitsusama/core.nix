@@ -206,6 +206,20 @@ let
       "clone_within=6\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with one word more in its create than the
+  # API's body holds a translation of (create-body.jq), as a make
+  # comes to say one before that program learns it, so the case sees
+  # such a create asked of gcloud. Refused when the word it is put
+  # after is no longer written as it is here.
+  wordy =
+    script:
+    let
+      text = builtins.readFile script;
+      written = "      --enable-nested-virtualization\n";
+    in
+    assert lib.assertMsg (writtenIn written text)
+      "provider.sh no longer writes --enable-nested-virtualization on a line of its own, which the check adds a word after";
+    lib.replaceStrings [ written ] [ "      --enable-nested-virtualization --can-ip-forward\n" ] text;
   # The check's commands for the provider's let-read, read and unread,
   # given its script.
   reads = script: ''
@@ -229,7 +243,9 @@ let
   # given the provider's script: a provider built with the stand-in
   # token program and told to clone its data disks, `spot`'s own, one
   # with the token program that isn't told to clone, and one told to
-  # that gives a clone two seconds. The first names a startup script
+  # that gives a clone two seconds; then two with the token program,
+  # one whose makes have ten seconds for the cloud and one whose
+  # create says a word more than the API's body is made of. The first names a startup script
   # of 206,250 bytes, as home's is larger than the 131,072 one word of
   # a command may be, so a create's body that went to curl as a word
   # would make no VM by the API there.
@@ -248,12 +264,16 @@ let
       } \
       ${lib.getExe (provider script)} \
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
-      ${lib.getExe (
-        providerOn false {
-          apiToken = standInApiToken;
-          dataClones = true;
-        } (hastyClone script)
-      )}
+      ${
+        lib.getExe (
+          providerOn false {
+            apiToken = standInApiToken;
+            dataClones = true;
+          } (hastyClone script)
+        )
+      } \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hurried 10 script))} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (wordy script))}
   '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.

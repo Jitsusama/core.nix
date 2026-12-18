@@ -1,5 +1,5 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
-# gcp-provider's road to Compute Engine's API over HTTPS, which a start
+# gcp-provider's road to Compute Engine's API over HTTPS, which a start,
 # a stop and a make take in place of gcloud, where package.nix names
 # a program that says the agents' account's token.
 #
@@ -690,13 +690,13 @@ api_says() {
 # for it, those after $2, by the program package.nix names
 # (create-body.jq), which says how each is translated. A file a
 # --metadata-from-file word names is read whole, as gcloud reads it,
-# and given to that program on its input, never as a word of its
-# command: a startup script is larger than the one word a command
-# may be given (home's is 133,768 bytes against 131,072), and the
-# body is as large, so it is said on the output for its caller to
-# keep in a file. Fails, saying nothing, at a word that program
-# holds no translation of and at a file that can't be read: the
-# create is then gcloud's.
+# and given to that program on its input by a pipe, never as a word
+# of its command nor by a file: a startup script is larger than the
+# one word a command may be given (home's is 133,768 bytes against
+# 131,072), and the body is as large, so it is said on the output
+# for its caller to hold. Fails, saying why on its error output, at
+# a word that program holds no translation of and at a file that
+# can't be read: the create is then gcloud's.
 api_body() {
   local name=$1 zone=$2 word pair files='' pairs=()
   shift 2
@@ -704,12 +704,16 @@ api_body() {
     [[ "${word}" = --metadata-from-file=* ]] || continue
     IFS=, read -ra pairs <<<"${word#*=}"
     for pair in "${pairs[@]}"; do
-      files+=$(jq -Rsc --arg key "${pair%%=*}" '{key: $key, value: .}' "${pair#*=}" 2>/dev/null) || return 1
+      files+=$(jq -Rsc --arg key "${pair%%=*}" '{key: $key, value: .}' "${pair#*=}" 2>/dev/null) || {
+        printf 'the file of %s is not read\n' "${pair%%=*}" >&2
+        return 1
+      }
       files+=$'\n'
     done
   done
-  jq -nce --arg name "${name}" --arg zone "${zone}" --arg project "${project}" --arg api "${api}" \
-    --slurpfile files /dev/stdin --from-file "${api_body_by}" --args -- "$@" 2>/dev/null <<<"${files}"
+  printf '%s\n' "${files}" |
+    jq -nce --arg name "${name}" --arg zone "${zone}" --arg project "${project}" --arg api "${api}" \
+      --slurpfile files /dev/stdin --from-file "${api_body_by}" --args -- "$@"
 }
 
 # Asks the cloud's API, by a POST to $2 under the zone $1, for what $3

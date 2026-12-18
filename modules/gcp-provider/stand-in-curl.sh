@@ -19,7 +19,7 @@
 # of its own for its body, in a folder beside the places, which URL it was and its status written
 # after each on a line of its own that ends ` answered`, and for a
 # POST the JSON content type and a body, in its words or, with
-# `--data-binary @FILE`, in a file in a place's folder. As Compute Engine's API does, it says an
+# `--data-binary @/dev/fd/3`, on that descriptor. As Compute Engine's API does, it says an
 # error's body on many lines though asked for one, and every body so
 # while $API_PRETTY is set. Any other word is refused, as is a header
 # in its words, where a token would be read by any process: the token
@@ -82,12 +82,14 @@
 # - `POST instances` creates a VM of its body, which it reads back
 #   into the words gcloud's create takes and asks the stand-in cloud
 #   with, so each fault a check plants in a create is the API's too:
-#   a body gcloud wouldn't send, a field more or less, is refused
-#   with 400. It answers with an insert that names the VM's id, or
-#   one that ends with the cloud's refusal as its error, the code a
-#   zone out of stock says where that is why; in a zone $TAKEN
-#   names the VM is made and the ask answered nothing. The metadata
-#   asked is kept beside the cloud, in `NAME.metadata`.
+#   a body gcloud wouldn't send, a field more or less, is answered
+#   400 and makes nothing. It answers with an insert that names the
+#   VM's id, or none while $INSERT_UNTARGETED is set, and that never
+#   ends while $INSERT_RUNS is; or with one that ends with the
+#   cloud's refusal as its error, the code a zone out of stock says
+#   where that is why; in a zone $TAKEN names the VM is made and the
+#   ask answered nothing. The metadata asked is kept beside the
+#   cloud, in `NAME.metadata`.
 # - `POST instances/NAME/setLabels` lays the labels its body holds that
 #   the VM lacks or holds with another value, where the body names
 #   each the VM has and their fingerprint as last read; else 412, or
@@ -158,11 +160,12 @@ while (($#)); do
     shift 2
     ;;
   --data-binary)
-    # A body too large for a word, read whole from a file in a
-    # place's folder, as curl reads one named after an `@`.
-    [[ "${2:-}" = @*/places/*/body ]] ||
-      refuse "asked with the body ${2:-nothing}, not a file in a place's folder"
-    data=$(<"${2#@}")
+    # A body too large for a word, read whole from the descriptor
+    # the provider holds it on, as curl reads a file named after
+    # an `@`: never from a file another process could write.
+    [[ "${2:-}" = @/dev/fd/3 ]] ||
+      refuse "asked with the body ${2:-nothing}, not on a descriptor of its own"
+    data=$(cat <&3)
     with_data=yes
     shift 2
     ;;
@@ -475,7 +478,10 @@ for nth in "${!urls[@]}"; do
     # and no other, and read back into the words gcloud would have
     # been given, by which the stand-in cloud makes the VM as it
     # makes gcloud's: its metadata, which that cloud reads nothing
-    # of, is kept beside the VM.
+    # of, is kept beside the VM. A body gcloud wouldn't send is
+    # refused as the cloud refuses one it can't read, and no VM made:
+    # the provider then asks gcloud, which a case sees.
+    unsent=
     listed=$(jq -r --arg of "https://compute.googleapis.com/compute/v1/projects/${project}" --arg zone "${zone}" '
       def under($open): if startswith($open) then .[($open | length):] else error("not under " + $open) end;
       def is($wanted): if . == $wanted then . else error("not as gcloud sends it") end;
@@ -533,15 +539,20 @@ for nth in "${!urls[@]}"; do
             "--scopes=" + (.serviceAccounts[0].scopes | join(","))]
         else ["--no-service-account", "--no-scopes"] end)
       + ["--labels=" + (.labels | to_entries | map(.key + "=" + .value) | join(","))]
-      | .[]' <<<"${data}" 2>&1) || refuse "asked to create a VM by a body gcloud wouldn't send (${listed}): ${data}"
+      | .[]' <<<"${data}" 2>&1) || unsent=$(tr '\n' ' ' <<<"${listed:-unsaid}")
     mapfile -t words <<<"${listed}"
     name=${words[0]}
     mkdir -p "${beside}"
-    jq -c '.metadata.items' <<<"${data}" >"${beside}/${name}.metadata"
     made=0
-    target=$(cloud instances create "${name}" "--project=${project}" "--zone=${zone}" "${words[@]:1}" \
-      --quiet '--format=value(id)' 2>"${said}") || made=$?
-    if [[ " ${TAKEN:-} " = *" ${zone} "* ]]; then
+    target=
+    [[ -n "${unsent}" ]] || {
+      jq -c '.metadata.items' <<<"${data}" >"${beside}/${name}.metadata"
+      target=$(cloud instances create "${name}" "--project=${project}" "--zone=${zone}" "${words[@]:1}" \
+        --quiet '--format=value(id)' 2>"${said}") || made=$?
+    }
+    if [[ -n "${unsent}" ]]; then
+      answer 400 "$(error 400 "a body gcloud wouldn't send (${unsent% })")"
+    elif [[ " ${TAKEN:-} " = *" ${zone} "* ]]; then
       # Made, and the answer lost, as a create cut off is.
       answer 000 ''
       printf 'curl: (28) Operation timed out\n' >&2
@@ -551,7 +562,16 @@ for nth in "${!urls[@]}"; do
       # create, and is made all the same.
       [[ -n "${target}" ]] ||
         target=$(cloud instances describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(id)')
+      [[ -z "${INSERT_UNTARGETED:-}" ]] || target=
       operation insert '' '' "${target}"
+      # One that never ends is kept as running still, so each wait
+      # on it says so.
+      if [[ -n "${INSERT_RUNS:-}" ]]; then
+        for kept in "${beside}/operations"/operation-insert-*; do
+          jq -c '.status = "RUNNING"' "${kept}" >"${beside}/runs"
+          mv "${beside}/runs" "${kept}"
+        done
+      fi
     else
       # The cloud takes a create it then can't make, and ends its
       # insert with the error, its code first, as of a zone out of

@@ -1728,33 +1728,38 @@ make_machine() {
 # doesn't take goes to gcloud, as it always was, with why in
 # `stops`: words the body isn't made of, or an ask it answers with
 # no insert, as a body it refuses, which gcloud then makes or is
-# refused in its own words. An ask that got no answer at all may
+# refused in its own words. Only a plain refusal, a 4xx, says the
+# cloud made nothing of the ask: one that got no answer at all, a
+# fault of the cloud's (5xx) or an answer that is no insert may
 # have been taken all the same, and a second create of the name
-# would be refused and the VM deleted with the make: so gcloud is
-# asked after the VM first, as after one whose wait ran out
+# would be refused and the VM deleted with the make. So gcloud is
+# then asked after the VM first, as after one whose wait ran out
 # (still_making), and for the create only where no insert of the
 # name is found there: one found that didn't end done is the
 # create's refusal, as it is after gcloud's own. A wait the API
-# refuses with time left is gcloud's too.
+# refuses with time left is gcloud's too. The body is curl's on a
+# descriptor of its own, its input being the token's config: a
+# startup script is larger than a word of a command may be, and a
+# file would lie where another process of the account's could
+# write the VM's startup script (HBZALA bc54843e).
 asks_create() {
-  local name=$1 zone=$2 id left op ended=0 why now took=no
+  local name=$1 zone=$2 id left op ended=0 why now body
+  local outright="^the cloud's API answered 4(0[0-79]|[1-9][0-9]) to "
   shift 2
   if api_open; then
     left=$(wait_left 30)
-    # The body is curl's by a file in the place's folder, not a word
-    # of its command, which a startup script would be too large for.
-    if ! api_body "${name}" "${zone}" "$@" >"${dir}/body"; then
-      took=unmade
-    elif api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
-      --data-binary "@${dir}/body" 2>/dev/null; then
-      took=yes
-    fi
-    rm -f "${dir}/body"
-    if [[ "${took}" = unmade ]]; then
-      why="its words aren't all ones the API's create is made of"
-    elif [[ "${took}" = no ]]; then
+    # What a zone before this one answered is none of this create's:
+    # still_making adds to the file, and the make reads a zone out
+    # of stock of it.
+    : >"${dir}/answer"
+    if ! body=$(api_body "${name}" "${zone}" "$@" 2>>"${dir}/answer"); then
+      why=$(<"${dir}/answer")
+      why=$(api_line "${why#jq: error (at <unknown>): }")
+      why="the API's create isn't made of its words (${why:-nothing said of why})"
+    elif ! api_posts "${zone}" "instances?prettyPrint=false" "the create of ${name}" --max-time "${left}" \
+      --data-binary @/dev/fd/3 2>/dev/null 3< <(printf '%s' "${body}" || true); then
       why=${api_left}
-      [[ "${why}" != "the cloud's API answered 000 to "* ]] || {
+      [[ "${why}" =~ ${outright} ]] || {
         make_says "${name}" "${by}" "${as}" "make asks after its create by gcloud, ${why}"
         ! id=$(still_making 124 "${name}" "${zone}") || {
           printf '%s\n' "${id}"
@@ -1764,11 +1769,20 @@ asks_create() {
       }
     else
       op=$(api_did name) || op=
+      [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || op=unnamed
       printf '%s %s %s\n' "${name}" "${zone}" "${op}" >>"${dir}/asked"
       left=$(wait_left "${answer_within}")
       within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
       if [[ "${ended}" = 0 ]]; then
         id=$(api_did target) || id=
+        # An insert that says no id of what it made, which none has
+        # been seen to, is asked for it: the make deletes a VM it
+        # has no id of.
+        [[ "${id}" =~ ^[0-9]+$ ]] || {
+          left=$(wait_left 20)
+          id=$(within=${left} gcloud compute instances describe "${name}" --project="${project}" \
+            --zone="${zone}" --format='value(id)' 2>/dev/null) || id=
+        }
         printf '%s\n' "${id}"
         return 0
       fi

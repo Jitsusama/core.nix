@@ -36,10 +36,16 @@ def gib: capture("^(?<n>[1-9][0-9]*)GB$").n // error("no size");
   ] as $plain
 | [$ARGS.positional[] | select(startswith("--") and contains("=")) | ltrimstr("--") | split("=")[0]] as $given
 | [$ARGS.positional[] | select(contains("=") | not) | ltrimstr("--")] as $flags
-| if ($given - $valued) != [] or ($flags - $plain) != []
-    or ($given + $flags | length) != ($ARGS.positional | length)
-    or ($given + $flags | length) != ($given + $flags | unique | length)
-  then error("a word untranslated, or said twice") else . end
+| (($given - $valued) + ($flags - $plain)) as $unknown
+| if $unknown != [] then error("no translation of " + ($unknown | join(", ")))
+  elif ($given + $flags | length) != ($ARGS.positional | length) then error("a word that is no flag")
+  elif ($given + $flags | length) != ($given + $flags | unique | length) then error("a word said twice")
+  else . end
+# The files given are the ones the words name, each once: a body
+# is never made of a file no word asked for, nor without one.
+| (said("metadata-from-file") | map(pairs | map(.key)) | add // [] | sort) as $named
+| if ($files | map(.key) | sort) != $named or ($named | unique) != $named
+  then error("files other than --metadata-from-file names") else . end
 | {autoDelete: true, mode: "READ_WRITE", type: "PERSISTENT"} as $disk
 # A data disk the create fills, of a snapshot where one is named.
 | (said("create-disk") | map(
