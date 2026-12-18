@@ -779,8 +779,6 @@ async function carryWatched(
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
-		// Each of its trees is packed by a process of its own there, so
-		// this conversation's thread starts none of their gits.
 		hands: treeHands(spawnExec()),
 		...laysFor(going, thisMachine()),
 		...rollsFor(sessions, going.to, going.takes),
