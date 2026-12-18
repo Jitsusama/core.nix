@@ -470,24 +470,27 @@ fn a_join_shut_or_opened_is_told_the_loop_by_its_address_alone() {
     assert!(heard.try_recv().is_err(), "nothing more was told");
 }
 
+/// What answers the shell where one ask of SKIFF1's is held, its sum
+/// `00000000000000a1`, and what the loop hears of each answer; `kept`
+/// names the folder its feedback would be kept in.
+fn answering_one_ask_held(kept: &str) -> (Answers, mpsc::Receiver<Heard>) {
+    let (told, heard) = mpsc::channel();
+    let wanted = Wants::default();
+    let want = json!({"kind": wants::KIND, "address": "SKIFF1",
+        "known": "SKIFF1 question-1", "sum": "00000000000000a1"});
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let held = (Landings::default(), wanted);
+    let kept = std::env::temp_dir().join(kept);
+    (own(told, None, Routes::default(), held, kept), heard)
+}
+
 /// His Not Now reaches the loop with the sum of the ask it names, as
 /// the record held of that ask serves it: told with the name alone,
 /// what he put off was kept with no sum, and another ask under its
 /// name was put off with it (wants.rs's `PutOff`).
 #[test]
 fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
-    let (told, heard) = mpsc::channel();
-    let wanted = Wants::default();
-    let want = json!({"kind": wants::KIND, "address": "SKIFF1",
-        "known": "SKIFF1 question-1", "sum": "00000000000000a1"});
-    let _ = wanted.hold([&want].into_iter(), 0);
-    let own = own(
-        told,
-        None,
-        Routes::default(),
-        (Landings::default(), wanted),
-        std::env::temp_dir().join("agents-not-now-feedback"),
-    );
+    let (own, heard) = answering_one_ask_held("agents-not-now-feedback");
     let answer = own(
         &json!({"ask": "not-now", "address": "SKIFF1", "known": "SKIFF1 question-1"}),
         None,
@@ -520,18 +523,7 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
 /// nothing.
 #[test]
 fn not_now_answers_whether_it_put_off_saved_or_brought_back_the_ask() {
-    let (told, heard) = mpsc::channel();
-    let wanted = Wants::default();
-    let want = json!({"kind": wants::KIND, "address": "SKIFF1",
-        "known": "SKIFF1 question-1", "sum": "00000000000000a1"});
-    let _ = wanted.hold([&want].into_iter(), 0);
-    let own = own(
-        told,
-        None,
-        Routes::default(),
-        (Landings::default(), wanted),
-        std::env::temp_dir().join("agents-not-now-later-feedback"),
-    );
+    let (own, heard) = answering_one_ask_held("agents-not-now-later-feedback");
     let asked = |more: Value| {
         let mut said = json!({"ask": "not-now", "address": "SKIFF1",
             "known": "SKIFF1 question-1"});

@@ -4095,34 +4095,6 @@ mod tests {
             ),
             "a newer ask than the one he saw still needs him"
         );
-        let question = json!({"id": "question-1", "kind": "question", "said": "which tide?"});
-        let look = json!({"id": "approval-2", "kind": "approval", "said": "Look: the chart",
-            "ask": {"choices": [{"value": "Keep It"}]}});
-        let all = [standing(&question, true), standing(&look, true)];
-        let both = Wants::default();
-        let _ = both.hold(served(&[asking_all("BUOY", &question, &all)]).iter(), 0);
-        assert_eq!(
-            ["BUOY question-1", "BUOY approval-2", "BUOY approval-3"].map(|known| {
-                both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
-            }),
-            [
-                Some(Ok((
-                    "BUOY question-1".to_owned(),
-                    summed::summed(&question),
-                    NotNow::Hour
-                ))),
-                Some(Ok((
-                    "BUOY approval-2".to_owned(),
-                    summed::summed(&look),
-                    NotNow::Hour
-                ))),
-                Some(Err(
-                    "BUOY asks something new, which still needs Joel".to_owned()
-                )),
-            ],
-            "each thing a session asks him is put off by itself, its first or one beside \
-             it, named with the sum of all it says, and one it doesn't ask is refused as ever"
-        );
         assert!(
             matches!(held.put_off(&json!({"ask": "not-now"})), Some(Err(_))),
             "and one naming no session is refused"
@@ -4154,6 +4126,38 @@ mod tests {
             held.put_off(&json!({"ask": "answer"})),
             None,
             "another ask is none of this"
+        );
+    }
+
+    #[test]
+    fn not_now_puts_off_each_thing_a_session_asks_by_itself() {
+        let question = json!({"id": "question-1", "kind": "question", "said": "which tide?"});
+        let look = json!({"id": "approval-2", "kind": "approval", "said": "Look: the chart",
+            "ask": {"choices": [{"value": "Keep It"}]}});
+        let all = [standing(&question, true), standing(&look, true)];
+        let both = Wants::default();
+        let _ = both.hold(served(&[asking_all("BUOY", &question, &all)]).iter(), 0);
+        assert_eq!(
+            ["BUOY question-1", "BUOY approval-2", "BUOY approval-3"].map(|known| {
+                both.put_off(&json!({"ask": "not-now", "address": "BUOY", "known": known}))
+            }),
+            [
+                Some(Ok((
+                    "BUOY question-1".to_owned(),
+                    summed::summed(&question),
+                    NotNow::Hour
+                ))),
+                Some(Ok((
+                    "BUOY approval-2".to_owned(),
+                    summed::summed(&look),
+                    NotNow::Hour
+                ))),
+                Some(Err(
+                    "BUOY asks something new, which still needs Joel".to_owned()
+                )),
+            ],
+            "each thing a session asks him is put off by itself, its first or one beside \
+             it, named with the sum of all it says, and one it doesn't ask is refused as ever"
         );
     }
 
@@ -4251,6 +4255,12 @@ mod tests {
         );
     }
 
+    /// The journal's line of `name` leaving what is saved for later,
+    /// for `why`, as the cases below hold it word for word.
+    fn gone(name: &str, why: &str) -> String {
+        format!("agents: {name:?} is saved for later no longer: {why}")
+    }
+
     /// What he saved for later leaves only by his word or as its ask
     /// does, and the journal says which: he brought it back; he
     /// answered it; it asks something new under its name; its session
@@ -4292,8 +4302,6 @@ mod tests {
         let answered = ["A q-1".to_owned()];
         let day = 24 * PUT_OFF_FOR_MS;
         let lines = put_off.let_go_unasked(standing.iter(), &answered, |address| address == "E");
-        let gone =
-            |name: &str, why: &str| format!("agents: {name:?} is saved for later no longer: {why}");
         assert_eq!(
             lines,
             [
@@ -4361,6 +4369,13 @@ mod tests {
             "the lines of bringing back a later start's saying of one saved, one put off \
              for an hour, and that one again, and whether either is put off after"
         );
+    }
+
+    /// The journal is told what each Not Now did with an ask: saved by
+    /// its name alone, refused for the most saved, or brought back.
+    #[test]
+    fn the_journal_is_told_what_a_not_now_did_with_an_ask_saved() {
+        let mut put_off = PutOff::default();
         let said = [NotNow::Later, NotNow::Full, NotNow::Back]
             .map(|how| put_off.heard(how, "K q-1", "its words", 2_000));
         assert_eq!(

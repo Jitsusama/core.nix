@@ -734,13 +734,8 @@ impl Inputs {
         // it (wants.rs's `PutOff`), judged only by a listing read
         // whole: until the node has said its sessions, none asks.
         if let Some(answered) = answered.filter(|_| whole) {
-            let standing = made.iter().chain(self.kept_wants.records());
             let there = |address: &str| heard.contains_key(address);
-            let gone = self.put_off.let_go_unasked(standing, &answered, there);
-            if !gone.is_empty() {
-                gone.iter().for_each(|line| eprintln!("{line}"));
-                self.write_put_off(paths);
-            }
+            self.let_saves_go(&made, &answered, there, paths);
         }
         // What is kept under an address left out for reach is kept
         // for reach, so a yes to its gate meets the raising the
@@ -832,6 +827,27 @@ impl Inputs {
         }
         self.write_kept_wants(paths);
         true
+    }
+
+    /// Lets go each ask saved for later that none of `made` or of the
+    /// asks kept is now, saying each in the journal and writing what
+    /// is left where one went; `answered` names the kept asks he
+    /// answered, and `there` says whether an address is heard.
+    fn let_saves_go(
+        &mut self,
+        made: &[Value],
+        answered: &[String],
+        there: impl Fn(&str) -> bool,
+        paths: &Paths,
+    ) {
+        let standing = made.iter().chain(self.kept_wants.records());
+        let gone = self.put_off.let_go_unasked(standing, answered, there);
+        for line in &gone {
+            eprintln!("{line}");
+        }
+        if !gone.is_empty() {
+            self.write_put_off(paths);
+        }
     }
 
     /// Writes what he put off beside the daemon's other files, whole;
