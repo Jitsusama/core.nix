@@ -32,14 +32,9 @@
 rustPlatform.buildRustPackage rec {
   pname = "model-relay";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
   };
   sourceRoot = "${src.name}/model-relay";
   # The unpacked source is read-only above the source root.

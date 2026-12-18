@@ -6,16 +6,11 @@
 rustPlatform.buildRustPackage rec {
   pname = "rhythm";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [
       ../sun/Cargo.toml
-      ../sun/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/rhythm";
