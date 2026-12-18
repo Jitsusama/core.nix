@@ -28,7 +28,7 @@ import {
 } from "./merging-backend.ts";
 
 /** The repository the change is of, as its backend keys it. */
-export const KEY = "delta:quay/world";
+export const KEY = panelChange("").ref.repo.key;
 
 /** The status the repository says its gate's yes is written as. */
 export const STATUS = "gate-tool/ready";
@@ -182,7 +182,7 @@ export function yesSaid(
 }
 
 /**
- * A host of quay/world whose change 438 stands at the topic, and that
+ * A host of that repository whose change 438 stands at the topic, and that
  * holds `held` as the topic's statuses, newest first, and none on any
  * other commit; `asked` keeps each commit its statuses were asked for.
  * `held` left out, it is a host that reads no commit's statuses. Its
@@ -224,8 +224,8 @@ export function anOriginEachCase(): void {
 		// What the gate keeps each head it is run with in, empty until it runs.
 		writeFileSync(join(root, "ran"), "");
 		// The origin's folder ends as the repository is named, so the
-		// checkout reads as one of quay/world; git makes the folder above it.
-		origin = join(root, ...KEY.slice("delta:".length).split("/"));
+		// checkout reads as one of it; git makes the folder above it.
+		origin = join(root, ...KEY.slice(KEY.indexOf(":") + 1).split("/"));
 		checkout = join(root, "checkout");
 	});
 	afterEach(() => {
