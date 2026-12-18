@@ -3,16 +3,25 @@
 //! it was written whole, whatever the file of what moved holds of
 //! the whole before it, and with nothing of that machine in the
 //! file where a word it held follows the whole that lies there.
+//! The file waits its turn through a claim let go and is taken
+//! away once nothing is said of any machine, and a record of what
+//! was held back is written whole only where it doesn't lie so,
+//! through a link's end and the next link's first write-out.
 
 use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use super::super::held::{MINUTE, kept_sent};
 use super::{
     apart, held_since, hold_since, linked, marked_twice, moved, sent, tally, text, together,
+    written,
 };
 use crate::facts::Machine;
 use crate::store::Store;
 use crate::store::folders::Folders;
+use crate::store::folders::together::older_here;
 
 /// `tern` as it says itself measured at `minute`.
 fn measured(minute: u64) -> Machine {
@@ -26,6 +35,13 @@ fn measured_at(store: &Folders) -> Option<String> {
     let machines = store.machines();
     let tern = machines.into_iter().find(|one| one.name == "tern");
     tern.map(|tern| tern.measured_at)
+}
+
+/// Which file the record `name` of `claims` is, and when it was
+/// last written: another write of it makes another file.
+fn file_of(claims: &Path, name: &str) -> (u64, SystemTime) {
+    let found = fs::metadata(claims.join(name)).expect("the record is there");
+    (found.ino(), found.modified().expect("it says when"))
 }
 
 /// Three messages kept in `store`, each sent three hours ago, by
@@ -122,5 +138,97 @@ fn a_record_let_go_as_its_whole_says_under_a_word_of_the_file_has_the_file_writt
         apart(&dir).linked_until("tern"),
         Some(1_000),
         "so a store apart reads the mark as its record says"
+    );
+}
+
+// Links come and go together, as when a network drops, and each
+// ends with its claim. Written for each, the file was over half of
+// all one node wrote into its claims.
+#[test]
+fn claims_let_go_one_after_another_leave_the_file_of_what_moved_to_its_turn() {
+    let (dir, store, claims) = together();
+    let names = ["tern", "kestrel", "osprey", "skiff"];
+    let mut links: Vec<_> = names.iter().map(|name| linked(&store, name)).collect();
+    for name in names {
+        store.mark_linked(name, 1_000).expect("marked");
+        store.mark_linked(name, 2_000).expect("marked again");
+    }
+    store.write_together().expect("written out");
+    for name in names {
+        store.mark_linked(name, 3_000).expect("marked once more");
+    }
+    let mut lies = written(&claims);
+    assert!(lies.is_some(), "the file holds a word of each of the four");
+    let mut writes = 0;
+    for _ in 0..3 {
+        drop(links.remove(0));
+        let now = written(&claims);
+        writes += usize::from(now != lies);
+        lies = now;
+    }
+    assert_eq!(writes, 0, "three claims let go write the file for none");
+    let apart = apart(&dir);
+    let read: Vec<_> = names.iter().map(|name| apart.linked_until(name)).collect();
+    assert_eq!(
+        read,
+        [Some(3_000), Some(3_000), Some(3_000), Some(2_000)],
+        "a store apart reads each record let go as it was written whole, and the one \
+         linked still as the file last said it"
+    );
+    older_here(Duration::from_secs(60));
+    assert_eq!(store.linked_until("skiff"), Some(3_000), "read by the node");
+    let said = text(&claims, "moved.together");
+    assert!(
+        written(&claims) != lies && said.contains("\"skiff.linked\"") && !said.contains("tern"),
+        "the file is written at its turn, with nothing of a machine let go: {said}"
+    );
+    assert_eq!(apart.linked_until("skiff"), Some(3_000), "and read apart");
+    drop(links);
+    assert_eq!(
+        written(&claims),
+        None,
+        "the last claim let go takes the file away, as a node that stops leaves none"
+    );
+}
+
+// What is older than the hour stands as it was through a link's end
+// and the next link's beginning, where only the hour's record moved:
+// some 70 KB a machine on one node, written twice for each link that
+// came again.
+#[test]
+fn what_is_older_than_the_hour_is_written_whole_only_where_it_doesnt_lie_so() {
+    let (dir, store, claims) = together();
+    let link = linked(&store, "tern");
+    let (old, ids) = (sent_long_ago(&store), sent(&store, 5));
+    hold_since(&store, &[old.clone(), ids.clone()].concat(), 0);
+    store.write_together().expect("written out");
+    let older = file_of(&claims, "tern.heldlong");
+    let left = [&old[..], &ids[1..]].concat();
+    hold_since(&store, &left, 0);
+    drop(link);
+    assert_eq!(
+        file_of(&claims, "tern.heldlong"),
+        older,
+        "a claim let go leaves what is older as it lies, only the hour's having moved"
+    );
+    let _link = linked(&store, "tern");
+    assert_eq!(held_since(&store, 0), left, "the next link reads both");
+    hold_since(&store, &left, 0);
+    store.write_together().expect("written out by the next");
+    assert_eq!(
+        file_of(&claims, "tern.heldlong"),
+        older,
+        "and that link's first write-out leaves it too"
+    );
+    let fewer = [&old[1..], &ids[1..]].concat();
+    hold_since(&store, &fewer, 0);
+    store.write_together().expect("written out again");
+    assert_eq!(
+        (
+            file_of(&claims, "tern.heldlong"),
+            held_since(&apart(&dir), 0)
+        ),
+        (older, fewer),
+        "one of it let go is said of the record found lying, and read apart"
     );
 }
