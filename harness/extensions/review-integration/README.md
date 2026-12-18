@@ -375,10 +375,13 @@ before a node is asked: a node speaks of the hold a session runs
 in, and a session carried to another machine runs in a hold nobody
 asked, so until 18 December 2026 a review they started from their
 launcher was refused as nobody's once its session had moved. A
-roll carries that word to the fresh log. A start its node says has
-no person is nobody's ask, whatever its log keeps. Where a node
-can be asked of the start, a log from before starts were kept has its first line left out, and a
-roll from before says nothing. A session nobody is behind is held
+roll carries that word to the fresh log. A session in the strict
+sandbox keeps no such word and reads none, since it reads
+strangers' text and its log may hold their doing. A start its node
+says has no person is nobody's ask, whatever its log keeps. Where
+a node can be asked of the start, a log from before starts were
+kept has its first line left out, and a roll from before says
+nothing. A session nobody is behind is held
 to the list; its refusal tells it to say what it would post to the cell
 that asked for its work or to the session that started it, and never to have
 the person type; where they read the session themselves it posts

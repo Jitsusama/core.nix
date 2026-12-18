@@ -19,7 +19,10 @@
  * What it is worth: what a line of the person's in the log is worth,
  * and no more. A log is a file the session's own shell can write, so
  * the word is held to the shapes a node's is read by, and what is
- * done on it is written down as kept.
+ * done on it is written down as kept. A session in the strict
+ * sandbox reads strangers' text, which could have such a word
+ * written for it, so it keeps none and reads none
+ * ({@link keepsNoStart}): carried, it is nobody's, as before.
  */
 
 import {
@@ -31,6 +34,7 @@ import {
 	whoKept,
 } from "../../mesh/started-own.ts";
 import { isRecord } from "../record.ts";
+import { STRICT, sandboxName } from "../sandbox/sandbox.ts";
 import { noPersonHere } from "./no-person.ts";
 import type { Behind } from "./person-behind.ts";
 import { rolledFrom } from "./rollover.ts";
@@ -44,6 +48,16 @@ export const START_BEHIND = "session-start-behind";
 
 /** What a roll carries of who the log it left kept as behind its start. */
 export const BEHIND_CARRY = "start-behind";
+
+/**
+ * Whether a session with `env` keeps no word of who is behind its
+ * start and reads none its log holds: one in the strict sandbox,
+ * which reads strangers' text, so an entry in its log may be a
+ * stranger's doing and never its node's word.
+ */
+export function keepsNoStart(env: NodeJS.ProcessEnv = process.env): boolean {
+	return sandboxName(env) === STRICT;
+}
 
 /** A person behind a session by its node's word of its start. */
 export type BehindByStart = Extract<Behind, { by: "start" }>;
@@ -137,14 +151,16 @@ export interface StartReads {
  * `reads.branch`: its node's word of who is behind the start, asked
  * now and given the time a start still going is given. Nothing where
  * the log keeps such a word already, where the session runs for
- * another's or its start has no person, where no node can be asked,
- * or where its node names nobody.
+ * another's, its start has no person or it is in the strict
+ * sandbox, where no node can be asked, or where its node names
+ * nobody.
  */
 export async function startBehindFor(
 	reads: StartReads,
 ): Promise<Record<string, unknown> | undefined> {
 	const env = reads.env ?? process.env;
 	if (env.SUBAGENT_RUN_ID || noPersonHere()) return undefined;
+	if (keepsNoStart(env)) return undefined;
 	if (startBehindIn(reads.branch) !== undefined) return undefined;
 	const { socket } = reads;
 	if (socket === undefined) return undefined;

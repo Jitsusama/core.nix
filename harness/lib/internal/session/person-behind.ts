@@ -43,7 +43,7 @@
  * A node speaks of the hold a process runs in, which a session
  * carried to another machine leaves. So a start keeps its node's
  * yes in its log, and a log that keeps one is read before a node is
- * asked (start-behind.ts).
+ * asked, but in the strict sandbox (start-behind.ts).
  *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
@@ -110,7 +110,7 @@ import { openedTheirs, openedWith } from "./first-prompt-slot.ts";
 import { noPersonHere } from "./no-person.ts";
 import { rolledFrom } from "./rollover.ts";
 import { personLastWroteAt } from "./said-line.ts";
-import { behindBy, startBehindIn } from "./start-behind.ts";
+import { behindBy, keepsNoStart, startBehindIn } from "./start-behind.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
@@ -691,7 +691,8 @@ export async function personBehind(
 	if (state.start === undefined) {
 		// What an earlier start kept of its node's word, before the node
 		// here is asked: carried, the session runs in a hold nobody asked.
-		const logged = startBehindIn(reads.branch);
+		// A strict session's log may hold a stranger's doing, so it reads none.
+		const logged = keepsNoStart(env) ? undefined : startBehindIn(reads.branch);
 		if (logged !== undefined) return { behind: logged };
 		if (socket === undefined) {
 			const why = hosted() ? "hosted" : "no-socket";

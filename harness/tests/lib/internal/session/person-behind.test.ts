@@ -682,6 +682,20 @@ describe("who a node said is behind a start, kept in the session's log", () => {
 		).toEqual({ none: { node: "said-none", unattended: true } });
 	});
 
+	it("is read by no session in the strict sandbox, whose log a stranger's text may have had written", async () => {
+		const ask = vi.fn(async (): Promise<BehindSaid> => ({ none: "nobody" }));
+
+		expect(
+			await personBehind(session(), {
+				branch: [keptBehind(LAUNCHED)],
+				env: { ...NODE, PI_SANDBOX: "strict" },
+				args: [],
+				ask,
+			}),
+		).toEqual({ none: { node: "said-none" } });
+		expect(ask).toHaveBeenCalledTimes(1);
+	});
+
 	it("is carried by a roll to the fresh log, as the log it left kept it", async () => {
 		const carried = behindCarry([keptBehind(LAUNCHED)]);
 		const fresh = [rolled(carried)];
@@ -751,7 +765,7 @@ describe("what a start writes to its log of who is behind it", () => {
 		expect(ask).toHaveBeenCalledTimes(1);
 	});
 
-	it("is nothing where its log keeps one, its node names nobody or can't be asked, or it has no person", async () => {
+	it("is nothing where its log keeps one, its node names nobody or can't be asked, or it has no person or is in the strict sandbox", async () => {
 		const ask = vi.fn(async () => ({ who: LAUNCHED }));
 		const nobody = async (): Promise<BehindSaid> => ({ none: "nobody" });
 		const fails = async (): Promise<BehindSaid> => {
@@ -765,10 +779,11 @@ describe("what a start writes to its log of who is behind it", () => {
 				writes({ branch: [keptBehind(LAUNCHED)], ask }),
 				writes({ socket: undefined, ask }),
 				writes({ env: { ...NODE, SUBAGENT_RUN_ID: "r" }, ask }),
+				writes({ env: { ...NODE, PI_SANDBOX: "strict" }, ask }),
 				writes({ ask: nobody }),
 				writes({ ask: fails }),
 			]),
-		).toEqual([undefined, undefined, undefined, undefined, undefined]);
+		).toEqual(Array.from({ length: 6 }, () => undefined));
 		expect(ask).not.toHaveBeenCalled();
 
 		await learnNoPerson(NODE, async () => true);
