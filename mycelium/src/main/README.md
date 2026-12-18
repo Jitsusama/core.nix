@@ -74,8 +74,8 @@ than fewer, longer ones.
   machine, and which takes no lock for most of what a thread asks.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
-  worker socket it was told, a stranger's laying under its own
-  key, and the holder a node starts for a laid run.
+  worker socket it was told, and the holder a node starts for a
+  laid run.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `node_awaited.rs`: how long a process a pinned key started waits
