@@ -11,6 +11,15 @@
 let
   # pi as a windowed session runs it, every windowed patch applied exactly.
   windowedPi = import ./. { inherit pkgs; };
+  # pi 1.10.0 with the two windowed patches as on-1-10 keeps them, for a
+  # repository built on core whose pi is ahead of core's own.
+  windowedPiOn110 = import ./on-1-10 { inherit pkgs; };
+  # Every windowed patch, in its form for core's own pi at the top and its
+  # form for pi 1.10 under on-1-10.
+  forms = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.fileFilter (file: file.hasExt "patch") ./.;
+  };
   # The two tests of how a windowed pi starts and the helper beside them
   # that makes their starts, which each imports.
   starts = lib.fileset.toSource {
@@ -85,6 +94,23 @@ in
         touch $out
       '';
 
+  # Each windowed patch's form for pi 1.10 says at its top what the patch
+  # for core's own pi says, and adds and removes the same text in the same
+  # files, and every patch has both forms, each applied by its build. The
+  # tests run on both builds see a form left behind only where one asserts
+  # what changed; this sees a comment, a message or a guard no test
+  # reaches, in a second and with no pi built. Its second step plants each
+  # such difference in a copy and has the first fail on it.
+  pi-windowed-forms-make-the-same-change =
+    pkgs.runCommandLocal "pi-windowed-forms-make-the-same-change" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./pi-windowed-forms-make-the-same-change.sh} \
+          ${forms} ${forms}/on-1-10 ${toString (map baseNameOf windowedPiOn110.patches)}
+        ${lib.getExe pkgs.bash} ${./pi-windowed-forms-make-the-same-change-tells.sh} \
+          ${./pi-windowed-forms-make-the-same-change.sh} ${forms} ${forms}/on-1-10
+        touch $out
+      '';
+
   # A windowed pi evaluates each module a keyed package's extensions reach
   # once for the package, as a host's does, and a reload reads every file
   # afresh: the host's loader patches, which the windowed build takes as
@@ -132,6 +158,25 @@ in
     '';
 }
 // onLinux {
+  # The two windowed patches as on-1-10 keeps them apply to pi 1.10.0
+  # exactly, and do there what they do on core's own pi: the three tests
+  # of them above, the same files, run on that build. A repository built
+  # on core whose pi is 1.10 takes the patches from that folder by name,
+  # and no check of core's own pi would say they had stopped applying
+  # there. On Linux alone, since pi 1.10.0 was never built on a Mac and
+  # what the patches change is the same script on both.
+  pi-windowed-patches-hold-on-pi-1-10 =
+    pkgs.runCommandLocal "pi-windowed-patches-hold-on-pi-1-10" { }
+      ''
+        for test in ${starts}/pi-windowed-forks-nothing-unattended.mjs \
+          ${starts}/pi-windowed-begins-only-where-named.mjs \
+          ${./pi-windowed-reads-left-out-entries-light.mjs}; do
+          HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+            $test ${windowedPiOn110}/lib/node_modules/pi-monorepo
+        done
+        touch $out
+      '';
+
   # A session's pi takes what the harness's build made ahead for its
   # loader: started on a copy of it dated long ago, it loads every
   # extension and writes nothing there. The harness's build holds this of
@@ -153,17 +198,16 @@ in
   # runs a keyed package's modules once for all of its extensions, in its
   # own order and over its own cache, so a built file it ran other than
   # the source would lose a session a tool or a handler on every machine
-  # while every other check passed. The harness's own script holds it,
-  # given the session's pi, on a copy of what was made ahead.
+  # while every other check passed. The `.sh` of its name here holds it
+  # by the harness's own script, given the session's pi, once it has held
+  # that this pi's loads of the harness go the keyed way.
   pi-windowed-loads-the-built-harness-as-its-source =
     pkgs.runCommandLocal "pi-windowed-loads-the-built-harness-as-its-source" { }
       ''
-        mkdir -p starts/home starts/tmp
-        cp -rT --no-preserve=mode ${harness}/.jiti starts/tmp/jiti
-        ${lib.getExe pkgs.bash} ${../harness-whole/built-registers-as-source.sh} \
-          ${lib.getExe harness.nodejs} ${../harness-whole/registered.mjs} \
-          ${sessionPi}/lib/node_modules/pi-monorepo ${harness} ${harness.sourceManifest} \
-          "$PWD/starts"
+        ${lib.getExe pkgs.bash} ${./pi-windowed-loads-the-built-harness-as-its-source.sh} \
+          ${lib.getExe pkgs.jq} ${sessionPi}/lib/node_modules/pi-monorepo ${harness} \
+          ${harness.sourceManifest} ${lib.getExe harness.nodejs} \
+          ${../harness-whole/registered.mjs} ${../harness-whole/built-registers-as-source.sh}
         touch $out
       '';
 }

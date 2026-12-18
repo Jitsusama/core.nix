@@ -31,6 +31,7 @@ import {
 	type PromptRow,
 	pickedOf,
 	promptSaid,
+	stoodFirst,
 	UNTITLED_WANT,
 	type WordsRow,
 } from "./panel/panel-said.ts";
@@ -167,6 +168,7 @@ async function singleAsked(
 		wantAfter(),
 		undefined,
 		row.asked,
+		stoodFirst(config),
 	);
 }
 
@@ -217,6 +219,7 @@ async function askedElsewhereToo(
 			...clearing(config.closer, () => given !== undefined),
 		},
 		asked,
+		stoodFirst(config),
 	);
 	return given ?? result;
 }

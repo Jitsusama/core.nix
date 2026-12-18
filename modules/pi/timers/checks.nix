@@ -199,17 +199,9 @@ onLinux {
               ];
               pi = "${pkgs.emptyDirectory}/pi";
               node = "${pkgs.emptyDirectory}/node";
-              proof = builtins.toFile "pi-host-proof.json" (
-                builtins.toJSON {
-                  kind = "pi-host-runtime-proof";
-                  version = 1;
-                  harness = "0000000000000000000000000000000000000000";
-                  files = 14;
-                  cases = 71;
-                  provenAt = "2026-11-10T11:00:00.000Z";
-                  runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
-                }
-              );
+              proof = import ../host-proof.nix {
+                runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
+              };
             };
           };
         }

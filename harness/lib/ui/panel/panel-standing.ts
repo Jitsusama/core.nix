@@ -52,6 +52,11 @@ export interface Stood {
 	 * refused (lib/guardian/asked-already.ts).
 	 */
 	readonly act?: string;
+	/**
+	 * When its act first stood, in ms, where that was before a cut its
+	 * session returned from (lib/internal/session/stood-before.ts).
+	 */
+	readonly first?: number;
 	/** The note of the call that asked, where that call may move. */
 	readonly under?: CallAsks;
 }
@@ -155,6 +160,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 			...(closer?.atWindow ? { atWindow: true } : {}),
 			// Its asker's to say, and its own signal that it closes by.
 			...(closer?.cleared ? { cleared: closer.cleared } : {}),
+			...(closer?.firstSince ? { firstSince: closer.firstSince } : {}),
 		},
 		stopped: () => cause === "stopped",
 		leave: () => {

@@ -75,7 +75,7 @@ function mesh() {
 		peer,
 		transport: { send: () => undefined },
 		seen: new Set<string>(),
-		presences: { listed: () => [] },
+		presences: { listed: () => [], all: () => [] },
 	} as unknown as MeshState;
 	/** What it was told with `type`, in the order it was. */
 	const told = (type: string) =>

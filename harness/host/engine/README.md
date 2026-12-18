@@ -216,8 +216,10 @@ under its id.
 Its model runtime reads keys through an auth context over the
 conversation's own environment (auth-context.ts, and the auth-context
 patch), never the host's. The engine writes a new conversation's session
-header itself, since pi writes a file only once it holds an answer, so a
-conversation stopped before one keeps its id when resumed.
+header itself (kept-file.ts), since pi writes a file only once it holds a
+message, so a conversation stopped before one keeps its id when resumed.
+It makes the file's folder first, since pi 1.10 makes that folder only at
+its own first write, where pi 1.6 made it as it named the file.
 
 A conversation's folder is trusted as pi's CLI trusts it
 (project-trust.ts, on pi's own project-trust module): an answer the host

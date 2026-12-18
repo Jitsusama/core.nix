@@ -536,9 +536,11 @@ function isList(listed: unknown): listed is string[] {
 
 /**
  * Why the strict profile can't take `entry` to `use` for the session at
- * `place`, or none when it can.
+ * `place`, or none when it can. What a machine keeps read-only is held
+ * to a read's bar too (`../fence/fence-machine-keeps.ts`), since the
+ * fence binds it where it is as it binds a read.
  */
-function entryRefusal(
+export function entryRefusal(
 	entry: string,
 	use: "read" | "write",
 	place: GrantPlace,

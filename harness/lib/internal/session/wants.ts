@@ -1306,10 +1306,9 @@ export const WANT_AFTER_MS = 5_000;
 
 /**
  * Wait for an answer, raising a want of this kind if it has not come
- * within {@link WANT_AFTER_MS}. The want dates from when the wait began,
- * and is lowered however the wait ends. An `ask` says its choices with
- * the want, and takes an answer given away from the panel; `asked` is the
- * whole of what it asks, said beside its line.
+ * within {@link WANT_AFTER_MS}, dated from when the wait began and
+ * lowered however it ends. An `ask` says its choices and takes an answer
+ * given away from the panel; `asked` is its whole, `more` the rest said.
  */
 export async function waitedOn<T>(
 	kind: WantKind,
@@ -1319,11 +1318,12 @@ export async function waitedOn<T>(
 	afterMs: number = WANT_AFTER_MS,
 	ask: AskedWant | undefined = undefined,
 	asked: string | undefined = undefined,
+	more: WantMore | undefined = undefined,
 ): Promise<T> {
 	const began = new Date();
 	let lower: (() => void) | undefined;
 	const timer = setTimeout(() => {
-		lower = wants.raise(kind, said, began, ask, asked);
+		lower = wants.raise(kind, said, began, ask, asked, false, false, more);
 	}, afterMs);
 	timer.unref?.();
 	try {

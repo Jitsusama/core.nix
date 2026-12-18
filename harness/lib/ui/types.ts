@@ -239,6 +239,12 @@ export interface PromptCloser {
 	 * (`panel/panel-said.ts`).
 	 */
 	readonly atWindow?: boolean;
+	/**
+	 * When what it asks first stood, as an ISO time, where its session
+	 * was cut off with it unanswered and asks it again: said beside
+	 * the want's new start, so the ask is aged from its first.
+	 */
+	readonly firstSince?: string;
 }
 
 /** What an unanswered prompt is waiting for, and the line saying it. */

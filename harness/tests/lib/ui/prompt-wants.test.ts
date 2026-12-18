@@ -138,6 +138,30 @@ describe("a prompt waited on", () => {
 		]);
 	});
 
+	it("says when its act first stood, where its asker's closer says one", async () => {
+		const firstSince = new Date(Date.now() - 83 * 60_000).toISOString();
+		const answer = promptSingle(ctx, {
+			title: "Open PR #1",
+			content,
+			actions: [],
+			closer: {
+				signal: new AbortController().signal,
+				verdict: "",
+				listed: true,
+				firstSince,
+			},
+		});
+		vi.advanceTimersByTime(WANT_AFTER_MS);
+		answers.resolve(null);
+		await answer;
+
+		expect(heard[0], "aged from before its session began again").toMatchObject({
+			kind: "approval",
+			said: "Open PR #1",
+			firstSince,
+		});
+	});
+
 	it("wants what it says it waits for, a question asked through tabs too", async () => {
 		const answer = promptTabbed(ctx, {
 			items: [],

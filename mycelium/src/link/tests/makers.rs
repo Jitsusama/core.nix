@@ -135,10 +135,26 @@ pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
 /// and none did once a first line was heard. So a case that says a
 /// line to be held back says it after this: the catch-up is over
 /// by then, and the loop alone judges what is said from there.
-pub(super) async fn first_line_heard(skiff: &Memory, lines: &mut FarLines) {
+async fn first_line_heard(skiff: &Memory, lines: &mut FarLines) {
     let first = recent(0, "16V6F4", 9);
     said(skiff, &first, "@CIJMZQ");
     heard_until(lines, |frame| message_of(frame, &first)).await;
+}
+
+/// A skiff that knows osprey, linked to kestrel
+/// ([`skiff_knowing_osprey`]), once a first line is heard over the
+/// link ([`first_line_heard`]): the rig of a case that says a line
+/// from before the link's reach and then a line within it, and takes
+/// the second crossing to mean the link's loop judged the first. The
+/// link's first catch-up lists from its reach, so where it lists
+/// after both are said it sends the second and never reads the
+/// first, which the loop then judges only if the link outlives the
+/// case's wait. Beside 24 loops of the link's other cases, one such
+/// case failed 60 runs of 4,000 so, and none of 100 run alone.
+pub(super) async fn skiff_caught_up() -> SkiffLinked {
+    let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+    first_line_heard(&skiff, &mut lines).await;
+    (skiff, skiff_end, far_writing, lines)
 }
 
 /// Skiff's end of a link with `far` and that end's reading and

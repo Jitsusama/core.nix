@@ -59,12 +59,14 @@ pub mod kept;
 mod open;
 mod range;
 mod said;
+mod senseable;
 pub mod sources;
 mod wanted;
 
 pub use cover::cover;
 pub use open::Open;
 pub use said::said_on_worker;
+pub use senseable::senseable;
 pub use sources::Sources;
 pub use wanted::{WANTED, source, wanted, wanted_on_worker};
 

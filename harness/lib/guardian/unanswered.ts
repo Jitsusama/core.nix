@@ -70,6 +70,7 @@ import {
 	onTyping,
 	saidHereAt,
 } from "../internal/away/state.ts";
+import { takeFirstStood } from "../internal/session/stood-before.ts";
 import { sessionWants } from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
@@ -327,6 +328,8 @@ export function askInTime(asking: Asking): AskInTime {
 		// A call that ends with its panel standing, as a script ended at
 		// its limit does, fires no signal and leaves nobody to answer.
 		const unhearEnd = onCallEnded(callStopped);
+		// Where a cut left this act standing, it is the ask it was.
+		const before = takeFirstStood(act);
 		const self: Stood = {
 			ask: {
 				title: asking.title,
@@ -335,6 +338,7 @@ export function askInTime(asking: Asking): AskInTime {
 			},
 			takeBack: () => takeBack("withdrawn"),
 			...(act !== undefined ? { act } : {}),
+			...(before !== undefined ? { first: before } : {}),
 			...(under ? { under } : {}),
 		};
 		// It stands no longer, whatever took it down.
@@ -397,6 +401,9 @@ export function askInTime(asking: Asking): AskInTime {
 				listed: true,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
 				...(keptToWindow(asking.guard ?? "") ? { atWindow: true } : {}),
+				...(before !== undefined
+					? { firstSince: new Date(before).toISOString() }
+					: {}),
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},

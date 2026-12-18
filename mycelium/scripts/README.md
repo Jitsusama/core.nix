@@ -294,7 +294,8 @@ Programs run beside the repository rather than built into the command:
   result of one changes how a run ends, but they ride the one run:
   one that kills its test program takes the results of the tests
   added in it with it, and the run then ends 2, and one that never
-  ends holds the run. Not said: a test changed only through a
+  ends is ended at the bound below with every test of the run, which
+  then ends 2 too. Not said: a test changed only through a
   helper it calls; one cut whole; one an attribute laid over the
   module it stands in switches off; one whose name a test the head adds
   has; and one a `test` commit changed that a later commit laid
@@ -426,6 +427,34 @@ Programs run beside the repository rather than built into the command:
   opens each of its readers of Rust with it, so it has to lie beside
   `red-first.sh` wherever that is laid; laid without it, or with one
   that is not whole, that says so, judges nothing and ends 2.
+- `red-first-bound.sh`: its run of cargo, `run`, and the bound that
+  run keeps on a test, since a test that never ends on main's code
+  held the run, and a lent machine's cores, until a hand ended it:
+  one stood 2,491 seconds so in a writers' gate that said nothing of
+  it. Cargo runs in a process group of its own and a watch reads its
+  words as they come. A test cargo says has been running for over 60
+  seconds, and that says no result in the ten minutes after, is hung;
+  so is the test of a test program that says nothing at all for ten
+  minutes, named by the line libtest on one thread leaves open as it
+  begins a test, or by nothing where no line says which. Only a test
+  program is bounded, from the line it says it runs its tests on to
+  the line of their result, or to cargo's next word where it died
+  and said none: a build says nothing for minutes. The
+  group is asked to end and killed where it stands yet two seconds
+  on, each test is said as `hung:`, the last line opens `Hung on
+  main's code` with their names, which is the line the writers' gate
+  keeps in its log, and the run ends 2 with nothing judged: a test
+  that never ends on main's code has not failed on it, so its writer
+  bounds what it waits for and what it stops as it ends. A test named
+  so that the head doesn't touch hangs on main too, and is said to
+  whoever keeps main's merge rules. A signal that ends the check
+  while cargo runs ends cargo's group with it. `RED_FIRST_BOUND`
+  names a shorter bound, in seconds, for the cases. Not covered: a
+  process a test started in a group of its own, which stays on the
+  machine; a test that keeps a test program saying lines of its own
+  and that cargo never says ran long, as on one thread; and a build
+  that never ends. `red-first.sh` sources it from beside itself as
+  it does its reader, and judges nothing where it isn't there whole.
 - `rust-is-formatted.sh`: whether the crate's Rust is laid out as
   rustfmt lays it out, the library and the command by the modules
   they name and each file under tests and benches by itself. Every
@@ -828,8 +857,14 @@ Programs run beside the repository rather than built into the command:
 - `red-first-test.sh`: its cases, with a stand-in cargo and flock, which
   `merge-gate-holds` runs, and runs again under the one true awk
 - `red-first-laid-cases.sh`: those of them that ask what it says laid
-  without its reader of Rust whole beside it, sourced by that suite
-  once its repository stands
+  without its reader of Rust, or the file it runs cargo by, whole
+  beside it, sourced by that suite once its repository stands
+- `red-first-hung-cases.sh`: those of them that ask of a run of the
+  tests that ends with no result of a test, with a stand-in cargo of
+  their own that stays: a test hung by each way it is told, a build
+  and a slow test that are none, a signal that ends the check, and a
+  test that dies by a signal, sourced by that suite once it can keep
+  a run's end
 - `red-first-names-test.sh`: its cases of a test whose function's line
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks

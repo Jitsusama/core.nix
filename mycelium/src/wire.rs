@@ -113,6 +113,10 @@ mod run;
 pub use run::{Cores, Run};
 mod saying;
 pub use saying::Saying;
+mod secret;
+pub use secret::Secret;
+mod senseable;
+pub use senseable::Senseable;
 mod sensed_within;
 pub use sensed_within::SensedWithin;
 pub mod sessions_on;
@@ -420,10 +424,10 @@ pub enum Request {
     },
     /// End the session held here as `held` for good, as the node of the
     /// linked machine `from` asks for `cell`, whose start it is by that
-    /// node's book: only where this node's own book let that start go
-    /// ahead as an agent's relayed from `from`, and landed here. Only
-    /// this node's own process, or one judged the person's, as a link's
-    /// end is, asks it.
+    /// node's book: only where this node's own book took it as relayed
+    /// from `from`, or as an arrival that left started by `cell`, heard
+    /// on `from`. Only this node's own process, or one judged the
+    /// person's, as a link's end is, asks it.
     EndStart {
         /// Its held id, as `holds` lists it.
         held: String,
@@ -700,6 +704,8 @@ pub enum Request {
     SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// A link's end having its node pass on a pick it heard ([`passed::SteerPassed`]).
     SteerPassed(marked::Said<passed::SteerPassed>),
+    /// The portal's word that keys went to a cell ([`marked::Keyed`]).
+    Keyed(marked::Said<marked::Keyed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -749,17 +755,12 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
+    /// What may be sensed on this machine by whoever asks
+    /// ([`Senseable`]), answered [`Response::Senseable`].
+    Senseable(Senseable),
     /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
-    /// Say the entries of the log a session writes, as the reader
-    /// of the machine that runs it says them: this machine's, or
-    /// that of another machine, asked over the link that reaches
-    /// it. Answered [`Response::Entering`], which names
-    /// that machine, and then an [`Entered`] a line until one ends
-    /// it. Only the person's own login is answered. An asker that
-    /// hangs up, or says anything more, ends the reader.
-    /// A variant of its own: a node too old to know it refuses it
-    /// whole.
+    /// A session's entries, as [`Entries`]'s note says them.
     Entries(Entries),
     /// Say the entries of the log a session on this machine writes,
     /// as the node of the linked machine `from` asks for the person,
@@ -797,95 +798,6 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
-}
-
-/// A secret's value on its way to the one command the person
-/// approved for it ([`Request::Secret`]): the session that asked,
-/// its want, the command and the variable the value goes in as the
-/// machine that showed them to the person says them, how long the
-/// command may run, and the value. Nothing of it is the asking
-/// session's to say here: what runs is what the person saw.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Secret {
-    /// The session that asked for it.
-    pub session: String,
-    /// Its want's id, as its harness named it.
-    pub want: String,
-    /// The variable of the command's environment the value goes in.
-    pub given: String,
-    /// The command and its arguments.
-    pub argv: Vec<String>,
-    /// The most minutes the command may run.
-    pub minutes: u32,
-    /// The value.
-    pub value: crate::hidden::Hidden,
-    /// The machine that sends it, as the end of its link with this
-    /// one says; absent where a client asks, which is refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-}
-
-impl Secret {
-    /// The longest session one may name, in bytes; an id is 36.
-    pub const SESSION_MOST: usize = 128;
-
-    /// The longest want one may name, in bytes; a want's id is its
-    /// kind and a time, some forty.
-    pub const WANT_MOST: usize = 128;
-
-    /// The longest name of a variable, in bytes.
-    pub const GIVEN_MOST: usize = 128;
-
-    /// The most bytes of a command, its words joined by spaces, as
-    /// a run's are measured.
-    pub const ARGV_MOST: usize = 8192;
-
-    /// The most minutes a command may be given: the hour a secret
-    /// ask is waited on at the most.
-    pub const MINUTES_MOST: u32 = 60;
-
-    /// The most bytes of a value: as much as an ask or its answer
-    /// may hold.
-    pub const VALUE_MOST: usize = 64 * 1024;
-
-    /// What of this is past a bound or can't be what it says, in
-    /// fixed words that say nothing of the value, or nothing where
-    /// it is within them all: a session and a want that are named
-    /// and no longer than their bounds; a variable's name of
-    /// letters, digits and `_` that opens with no digit; a command
-    /// of at least one word, the first not empty, no longer than
-    /// its bound; minutes from one to the most; and a value of at
-    /// least one byte and no more than its bound that holds no NUL,
-    /// which no variable can. What it gives: what a link's end and
-    /// a node keep and run of one is bounded and well formed,
-    /// whoever sends it, and nothing is ever cut to fit.
-    #[must_use]
-    pub fn amiss(&self) -> Option<&'static str> {
-        let named = |word: &str, most: usize| !word.is_empty() && word.len() <= most;
-        let variable = |name: &str| {
-            let mut letters = name.bytes();
-            letters
-                .next()
-                .is_some_and(|first| first == b'_' || first.is_ascii_alphabetic())
-                && letters.all(|letter| letter == b'_' || letter.is_ascii_alphanumeric())
-        };
-        let command = self.argv.iter().map(String::len).sum::<usize>() + self.argv.len();
-        if !named(&self.session, Self::SESSION_MOST) || !named(&self.want, Self::WANT_MOST) {
-            Some("it names no session or want, or one past 128 bytes")
-        } else if !named(&self.given, Self::GIVEN_MOST) || !variable(&self.given) {
-            Some("the variable it names is none a command's environment takes")
-        } else if self.argv.first().is_none_or(String::is_empty) || command > Self::ARGV_MOST {
-            Some("it names no command, or one past 8192 bytes")
-        } else if self.minutes == 0 || self.minutes > Self::MINUTES_MOST {
-            Some("its minutes are none from 1 to 60")
-        } else if self.value.is_empty() || self.value.len() > Self::VALUE_MOST {
-            Some("its value is empty or past 64 KiB")
-        } else if self.value.reveal().contains(&0) {
-            Some("its value holds a byte no variable can")
-        } else {
-            None
-        }
-    }
 }
 
 #[cfg(test)]

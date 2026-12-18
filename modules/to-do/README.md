@@ -111,7 +111,7 @@ no to-do that names one waits on a signal here.
 
 ## Records
 
-A to-do's record is `to-do:<quest>:<id>`, with `item`, `verdict`, `joel`,
+A to-do's record is `to-do:<hypha>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
 
@@ -159,7 +159,7 @@ to-do waits on him again, and its `done` act sends a done anew.
 
 ## Acts
 
-`{"ask": "act", "act": "done" | "notNow", "item": "<quest>:<id>"}` keeps
+`{"ask": "act", "act": "done" | "notNow", "item": "<hypha>:<id>"}` keeps
 Joel's word on a to-do and is answered `{"done": true}` once kept, or an
 error ([`src/acts.rs`][acts]).
 
@@ -209,7 +209,7 @@ done with no `doneOn` of its moment, as one kept before this, holds
 whatever the to-do asks until it is raised after that done, and a
 put-off with no `raised` holds through any raising.
 
-`{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
+`{"ask": "act", "act": "notNowBack", "item": "<hypha>:<id>"}` takes
 his put-off on that to-do back, and is answered `{"done": true}` once
 it is dropped, or an error ([`src/acts/back.rs`][back]). Only his own
 act does it, on one to-do at a time.
@@ -238,7 +238,7 @@ It is refused, with nothing changed, by the first of these that holds:
 4. `no-not-now`: no put-off of his is kept on the to-do.
 
 The journal is told one line of each: `todo: he took back his not-now
-on "<quest>:<id>"`, or `todo: his not-now on "<quest>:<id>" was not
+on "<hypha>:<id>"`, or `todo: his not-now on "<hypha>:<id>" was not
 taken back:` and why in a few words. What it does not do: it drops the
 put-off the daemon keeps and no other, so a surface that keeps his
 put-off on a far to-do in a file of its own, as the launcher does,

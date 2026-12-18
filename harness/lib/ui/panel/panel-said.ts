@@ -227,6 +227,18 @@ function laidAway(
 	}
 }
 
+/**
+ * What a prompt's want says beside its line: when what it asks first
+ * stood, where its asker's closer says its session was cut off with
+ * it unanswered (`PromptCloser.firstSince`).
+ */
+export function stoodFirst(
+	config: Pick<SinglePromptConfig, "closer">,
+): { readonly firstSince: string } | undefined {
+	const firstSince = config.closer?.firstSince;
+	return firstSince === undefined ? undefined : { firstSince };
+}
+
 /** What a prompt is said as: its kind, its choices, its words and what a pick answers. */
 interface Saying {
 	readonly kind: "question" | "approval";
@@ -282,6 +294,9 @@ function said(
 				...clearing(config.closer),
 			},
 			asked,
+			false,
+			false,
+			stoodFirst(config),
 		);
 		config.closer?.shown?.();
 	});
