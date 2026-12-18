@@ -1005,8 +1005,10 @@ relayed, the cell the relay named, where a link's key proved the
 relay; and of a start that brought a session in or back, none. It
 says that cell as the hold's starter, to its own readers and to a
 link's end that asks, and weighs nothing by it: it ends no hold for
-that cell, tells it of none and counts no start toward it. A held
-session says
+that cell, tells it of none and counts no start toward it. So a
+reader takes no `started_by` it reads as leave for anything: which
+cell may end a hold, read what it holds or have a start counted
+toward it is a node's to answer, by its own book. A held session says
 `owner`, `starter_quest` and `made_by` where the same book names them,
 as a start's `owner` and `made_by` below say, and `asked_by` where
 that book's line says who the node that counted the start found

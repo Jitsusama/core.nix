@@ -168,9 +168,9 @@ pub enum Request {
     /// The builders this machine sends Nix builds to, which are no
     /// machines of the realm, each as it was last heard.
     Builders,
-    /// The cell this node's book says started each session held on this
-    /// machine under the ids given, for an end of a link to say beside
-    /// their presences, as one SSH started runs apart from the node.
+    /// The cell this node says started each session held here under the
+    /// ids given, its book's starter or else the cell its line keeps as asking
+    /// a start relayed here, for a link's end to say beside presences.
     StartedBy(Vec<String>),
     /// What this machine's node says of the return after a boot of
     /// each of its sessions named by its id, and of the holds each
@@ -1208,8 +1208,8 @@ pub enum Response {
     Machines(Vec<Machine>),
     /// The builders this machine sends Nix builds to.
     Builders(Vec<crate::builders::Builder>),
-    /// The starter of each held id asked about that the book names one
-    /// for, by held id; an id it names none for is left out.
+    /// The starter this node says of each held id asked about, by held
+    /// id, as [`Request::StartedBy`] tells; one it says none of is left out.
     StartedBy(BTreeMap<String, String>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
