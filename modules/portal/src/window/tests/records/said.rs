@@ -86,6 +86,52 @@ fn say_goes_to_the_session_he_reads_the_cell_shown_or_the_one_whose_record_is() 
 }
 
 #[test]
+fn keys_that_begin_typing_over_another_s_record_open_his_line_to_its_session() {
+    use crate::modes::Mode;
+    let (mut opened, said) = saying();
+    let line = Mode::Command("Say ".to_owned());
+    let mirror = [say("MIRROR", "The Mirror Builds", "mend it")];
+    let telling = "telling The Mirror Builds you said \"mend it\"";
+    runs(&mut opened, "Record 2");
+    opened.until("all said in s2");
+    // Each key is read well after the Return before it, which
+    // read sooner would be that Return held on, and nobody's.
+    let mut at = Instant::now();
+    for begins in [KeyCode::Char('i'), KeyCode::Char('a'), KeyCode::Enter] {
+        at += Duration::from_secs(5);
+        // The key opens his line to the session he reads: the cell
+        // under has no keys, and the record stays.
+        opened.pressed_at(begins, at);
+        assert_eq!(opened.window.modes.mode, line, "after {begins:?}");
+        assert!(!opened.window.types_to_the_cell(), "{begins:?} gave keys");
+        let stays = opened.window.record_says().is_some();
+        assert!(stays, "{begins:?} took the record away");
+        // What he types is his line, and Return says it.
+        typed_at(&mut opened, "mend it", at);
+        assert_eq!(sent(&said), mirror, "what {begins:?} and words said");
+        notes(&opened, &[telling]);
+        assert!(in_normal(&opened), "the keys after {begins:?} and Return");
+    }
+    // Escape leaves the line with nothing said, the record shown.
+    opened.type_in("i");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(sent(&said), [], "a line left was said");
+    assert!(in_normal(&opened), "the keys after Escape");
+    let mirrors = "record of The Mirror Builds \u{b7} :q goes back";
+    assert_eq!(record_said(&opened), mirrors, "the record after Escape");
+    // Over his own cell's record and the window's own page the key
+    // gives the cell the keys as ever, and the cell is shown.
+    for (page, reads) in [("Record 1", "all said in s1"), ("messages", "--notes")] {
+        runs(&mut opened, page);
+        opened.until(reads);
+        opened.type_in("i");
+        assert_eq!(opened.window.modes.mode, Mode::Cell, "i over :{page}");
+        assert_eq!(opened.window.record_says(), None, ":{page} stayed");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    }
+}
+
+#[test]
 fn a_line_that_can_t_be_said_from_here_says_why_and_where_it_is_typed() {
     let (mut opened, said) = saying();
     // The most letters go whole, and one more goes nowhere.

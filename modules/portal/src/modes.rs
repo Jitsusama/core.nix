@@ -816,7 +816,7 @@ impl Modes {
                 Some(span) => self.selecting(key, now, span),
                 None => self.normal(key, now),
             },
-            Mode::Command(_) => self.command(key, now),
+            Mode::Command(_) => self.on_the_line(key, now),
             Mode::Search { .. } => self.search(key, now),
             Mode::Find(_) => self.find(key, now),
             Mode::Listed(_) => match self.answers_an_end(answers, key, now) {

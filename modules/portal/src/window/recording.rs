@@ -33,7 +33,9 @@
 //! are not its cell's screen, and nothing on the page says which
 //! session they are of. The cell under it is not the one he
 //! reads then, so nothing he sends goes to it: an Escape meant for
-//! the words before him would cancel a session he can't see.
+//! the words before him would cancel a session he can't see. The
+//! keys that begin typing over another session's record open his
+//! line to that session instead (`recording/session.rs`).
 //!
 //! The program reads the log of a session on this machine, and asks
 //! the window's own node for a session with no log here, at the
@@ -270,6 +272,8 @@ impl<Out: Write> Window<Out> {
     /// What asks which cell is shown is answered here too, and of
     /// the cell whether a record is shown over it or none.
     pub(super) fn recording(&mut self, does: Vec<Does>) -> Vec<Does> {
+        // Keys just given over another's record open his line to it.
+        self.opens_his_line();
         let mut rest = Vec::with_capacity(does.len());
         for does in does {
             // Ctrl+V is sent on like any key, or taken (`pasting`).
@@ -561,7 +565,9 @@ impl<Out: Write> Window<Out> {
     /// cell opened took its place, and the cell it was over is left
     /// as any cell left is. Keys given back are given to the cell,
     /// since a record takes none, so the cell is shown again at its
-    /// newest, as giving it the keys always shows it. With no record
+    /// newest, as giving it the keys always shows it; over another
+    /// session's record they open his line to it and are never the
+    /// cell's (`opens_his_line`). With no record
     /// shown, what the last one let go held is handed back once it
     /// has ended.
     pub(super) fn record_kept(&mut self) {
