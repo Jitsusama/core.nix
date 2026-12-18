@@ -35,10 +35,10 @@ const core = {
   written_at: at(HOUR),
 };
 
-const world = {
-  key: "repository:github:owl/world",
+const wharf = {
+  key: "repository:github:owl/wharf",
   kind: "repository",
-  name: "world",
+  name: "wharf",
   owner: "owl",
   trunk: "main",
   written_at: at(2 * DAY),
@@ -87,7 +87,7 @@ const failing = {
 
 const records = [
   reading,
-  world,
+  wharf,
   core,
   checkout,
   tree("/home/ada/trees/old", 10 * DAY),
@@ -104,7 +104,7 @@ const map = {
       title: "Draw the grove",
       standing: "needs-you",
       cwd: "/home/ada/trees/fresh/modules/repos",
-      networks: ["repo.world", "repo.core", "harness"],
+      networks: ["repo.wharf", "repo.core", "harness"],
     },
     { name: "QUIET1", title: "Rest", standing: "quiet", cwd: "/home/ada/src/core" },
     { name: "AWAY01", title: "Elsewhere", standing: "moving", cwd: "/home/ada/notes" },
@@ -120,7 +120,7 @@ it("keeps each repository in its place by name, whatever grew", () => {
   const grove = groveOf(told(records), [], NOW);
   assert.deepEqual(
     grove?.repositories.map((each) => each.name),
-    ["core", "world"],
+    ["core", "wharf"],
   );
   assert.equal(grove?.machine, "kestrel");
 });
@@ -213,8 +213,8 @@ it("gives a cell in a tree inside a checkout to the tree, not a folder it only p
 
 it("joins repositories one cell works across, by the networks it's in", () => {
   const grove = groveOf(told(records), cellsOf(map), NOW);
-  assert.deepEqual(grove?.repositories[0]?.joined, ["github:owl/world"]);
-  assert.deepEqual(grove?.repositories[1]?.joined, [], "world has no cell of its own at work");
+  assert.deepEqual(grove?.repositories[0]?.joined, ["github:owl/wharf"]);
+  assert.deepEqual(grove?.repositories[1]?.joined, [], "wharf has no cell of its own at work");
 });
 
 it("joins nothing by a cell that's quiet or resting, as the page counts only cells at work", () => {
@@ -226,7 +226,7 @@ it("joins nothing by a cell that's quiet or resting, as the page counts only cel
 });
 
 /**
- * What core is joined to, with world named `name`, core's cell in `networks`, and `more` read
+ * What core is joined to, with wharf named `name`, core's cell in `networks`, and `more` read
  * before every other record, or after them when `last`.
  */
 function coreJoined(
@@ -235,7 +235,7 @@ function coreJoined(
   more: typeof records = [],
   last = false,
 ): readonly string[] {
-  const named = records.map((each) => (each === world ? { ...each, name } : each));
+  const named = records.map((each) => (each === wharf ? { ...each, name } : each));
   const cell = { ...map.cells[0], networks: [...networks, "repo.core"] };
   const all = last ? [...named, ...more] : [...more, ...named];
   const grove = groveOf(told(all), cellsOf({ cells: [cell] }), NOW);
@@ -246,27 +246,27 @@ function coreJoined(
 
 it("joins a repository by its name as the mesh spells it, lower-cased and hyphened", () => {
   const spellings = [
-    ["_World..Nix", "world-nix"],
-    ["World-Nix-", "world-nix"],
-    [".World.Nix.", "world-nix"],
-    ["world2.nix", "world2-nix"],
+    ["_Wharf..Nix", "wharf-nix"],
+    ["Wharf-Nix-", "wharf-nix"],
+    [".Wharf.Nix.", "wharf-nix"],
+    ["wharf2.nix", "wharf2-nix"],
     ["agentic-harness.pi", "agentic-harness-pi"],
   ];
   for (const [name = "", network] of spellings) {
-    assert.deepEqual(coreJoined(name, [`repo.${network}`]), ["github:owl/world"], name);
+    assert.deepEqual(coreJoined(name, [`repo.${network}`]), ["github:owl/wharf"], name);
   }
 });
 
 it("joins nothing by a spelling two repositories share, or by none", () => {
   // Each read before and after the rest, so neither the first read nor the last can win.
   for (const last of [false, true]) {
-    const twin = { ...world, key: "repository:github:fox/world", owner: "fox" };
-    assert.deepEqual(coreJoined("world", ["repo.world"], [twin], last), [], "a world was joined");
-    const spelledAlike = { ...twin, name: "World.Nix" };
-    const both = coreJoined("world-nix", ["repo.world-nix"], [spelledAlike], last);
+    const twin = { ...wharf, key: "repository:github:fox/wharf", owner: "fox" };
+    assert.deepEqual(coreJoined("wharf", ["repo.wharf"], [twin], last), [], "a wharf was joined");
+    const spelledAlike = { ...twin, name: "Wharf.Nix" };
+    const both = coreJoined("wharf-nix", ["repo.wharf-nix"], [spelledAlike], last);
     assert.deepEqual(both, [], "one of two names spelled alike was joined");
     const alike = { ...core, key: "repository:github:fox/core", owner: "fox" };
-    assert.deepEqual(coreJoined("world", [], [alike], last), [], "core was joined to its namesake");
+    assert.deepEqual(coreJoined("wharf", [], [alike], last), [], "core was joined to its namesake");
   }
   assert.deepEqual(coreJoined("...", ["repo."]), [], "a name the mesh spells as nothing joined");
 });

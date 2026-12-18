@@ -828,9 +828,9 @@ Every page's head names it for a tab, a shared link and an agent, and points
 at its mark:
 
 ```html
-<title>World in a bottle.</title>
+<title>Harbour in a bottle.</title>
 <meta name="description" content="The lede, in one or two sentences.">
-<meta property="og:title" content="World in a bottle.">
+<meta property="og:title" content="Harbour in a bottle.">
 <meta property="og:description" content="The lede, in one or two sentences.">
 <meta property="og:type" content="website">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="...">

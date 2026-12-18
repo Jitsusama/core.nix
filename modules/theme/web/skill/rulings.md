@@ -491,7 +491,7 @@ words so far, that evening's among them (The Local Pages, above), is in
   (2026-10-21). So "Measured, Not Promised" or "From one ref to many.", never
   "From one ref to many". Actions and buttons are Title Case.
 - **The best pages give each heading two parts: a plain lead and an italic
-  turn in the site's tint.** "Two weeks *of fires*", "World *in a bottle.*"
+  turn in the site's tint.** "Two weeks *of fires*", "Harbour *in a bottle.*"
   This is the web's one exception to colour staying off words: the display
   italic of a heading, a drop cap and an eyebrow may wear `--tint`. Body text,
   links and labels never do.
