@@ -769,6 +769,27 @@ def test_her_window_rides_out_of_its_stack(shell: Shell) -> None:
     scene("her window rides frame-by-frame", play)
 
 
+def test_his_first_coming_at_his_pace(shell: Shell) -> None:
+    """She on the middle third, no letter: his first coming along the tops, and his going."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        second = kept["second"]
+        say_letters(shell, 0)
+        keys_to(shell, second)
+        waited(heard, rests(second, 0), 60 + 40 * SLOW, "she sits on the middle third, no letter")
+        time.sleep(2)
+        note("v windows: " + shell.as_account("niri msg --json windows").strip())
+        say_letters(shell, 2)
+        burst(shell, heard, "v1-first-coming-along-the-tops", rests(second, 2), 30 + 30 * SLOW)
+        time.sleep(1.5)
+        say_letters(shell, 0)
+        burst(shell, heard, "v2-going-along-the-tops", rests(second, 0), 20 + 20 * SLOW)
+        say_letters(shell, "held")
+
+    scene("his pace frame-by-frame", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
