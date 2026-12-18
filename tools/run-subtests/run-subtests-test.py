@@ -14,6 +14,7 @@ import re
 import shlex
 from pathlib import Path
 
+import machines_folder
 import pytest
 from stand_ins import PYTEST_SCRIPT, SCRIPT, StandIn, Tool
 
@@ -49,7 +50,7 @@ def test_a_script_not_handed_to_pytest_is_refused_before_anything_runs(
 ) -> None:
     stand_in.script.write_text(SCRIPT)
 
-    assert tool.main(["vm-desktop-x", "bar"]) == tool.USAGE
+    assert tool.main(["vm-desktop-x", "bar"]) == machines_folder.USAGE
 
     said = capsys.readouterr().err
     assert "doesn't hand its tests to pytest" in said, f"the refusal said: {said!r}"
@@ -352,7 +353,7 @@ def test_a_word_pytest_cant_take_is_refused_before_anything_runs(
 ) -> None:
     stand_in.script.write_text(PYTEST_SCRIPT)
 
-    assert tool.main(["vm-commits-are-signed", "a'b"]) == tool.USAGE
+    assert tool.main(["vm-commits-are-signed", "a'b"]) == machines_folder.USAGE
     assert stand_in.ran() is None
 
 
@@ -366,7 +367,7 @@ def test_a_word_pytest_cant_take_is_refused_before_anything_is_built_elsewhere(
     monkeypatch.setenv("STAND_IN_QUARANTINE", str(listed))
     monkeypatch.setenv("STAND_IN_OFFLOAD_STATUS", "100")
 
-    assert tool.main(["--there", "vm-desktop-x", "and"]) == tool.USAGE
+    assert tool.main(["--there", "vm-desktop-x", "and"]) == machines_folder.USAGE
     assert stand_in.asked() is None, "a word pytest can't take was sent to be built"
 
 
@@ -376,7 +377,7 @@ def test_a_word_read_as_an_option_is_refused_before_anything_is_built_elsewhere(
 ) -> None:
     # pytest would read one starting with a dash as an option of its own, so
     # it's refused before a build is asked for, as any word pytest can't take.
-    assert tool.main(["--there", "vm-desktop-x", "--", word]) == tool.USAGE
+    assert tool.main(["--there", "vm-desktop-x", "--", word]) == machines_folder.USAGE
 
     assert stand_in.asked() is None, f"{word!r} was sent to be built"
     assert "can't be matched against a test's name" in capsys.readouterr().err
@@ -475,7 +476,7 @@ def test_an_offload_that_cant_take_it_runs_it_here(
     tool: Tool, stand_in: StandIn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stand_in.script.write_text(PYTEST_SCRIPT)
-    monkeypatch.setenv("STAND_IN_OFFLOAD_STATUS", str(tool.USAGE))
+    monkeypatch.setenv("STAND_IN_OFFLOAD_STATUS", str(machines_folder.USAGE))
 
     assert tool.main(["--there", "vm-desktop-x", "launcher"]) == 0
 
