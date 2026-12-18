@@ -31,6 +31,13 @@
 //! `OURS_FROM`, past any count the launcher reaches, so the two never
 //! mint one id, and it is served to no shell (`by_address`), which
 //! sent none of them.
+//!
+//! The to-do daemon names the talk of a done it hands a session by
+//! the same shape, counted from `SHELLS_UNDER` (modules/to-do's
+//! src/sends.rs), and follows that talk itself from the node. A shell
+//! sent none of those either, so none is served to one: three dones
+//! handed a session would else take the place of how an answer of
+//! his to an ask of it went.
 
 use std::collections::HashMap;
 
@@ -48,6 +55,13 @@ pub const KEPT: usize = 3;
 /// named, counted up from one in a QML int (Agents.qml's
 /// `answersNamed`), which ends thirty-two doublings short of this.
 const OURS_FROM: u64 = 1 << 63;
+
+/// The second number no shell's id reaches, a million: a shell
+/// counts the answers it has named up from one and starts again
+/// with each start of it, and a daemon that names a talk by this
+/// shape counts from here up, the to-do daemon from this very
+/// number and this one from `OURS_FROM`.
+const SHELLS_UNDER: u64 = 1_000_000;
 
 /// An answer named a talk whose id isn't an answer's as the launcher
 /// mints one (`is_answers`).
@@ -99,9 +113,10 @@ pub fn minted(at_ms: i64) -> String {
     format!("{BEGINS}{}-{OURS_FROM}", u64::try_from(at_ms).unwrap_or(0))
 }
 
-/// Whether `id`, an answer's, is one this daemon minted.
-fn is_ours(id: &str) -> bool {
-    sent(id).1 >= OURS_FROM
+/// Whether `id`, an answer's, is one a shell minted: neither this
+/// daemon's nor the to-do daemon's.
+fn is_a_shells(id: &str) -> bool {
+    sent(id).1 < SHELLS_UNDER
 }
 
 /// How one answer went, as its session said it on its talk's lines.
@@ -157,9 +172,10 @@ fn receipt_of(record: &Value) -> Option<Value> {
 }
 
 /// Each session's receipts among the node's talk `records`, by its
-/// address in capitals, the newest `KEPT`, newest first. One of the
-/// daemon's own minting is none of them: no shell sent it, and it
-/// would take the place of one a shell did.
+/// address in capitals, the newest `KEPT`, newest first. One of a
+/// daemon's minting, this one's or the to-do daemon's, is none of
+/// them: no shell sent it, and it would take the place of one a
+/// shell did.
 pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<String, Vec<Value>> {
     let mut by: HashMap<String, Vec<Value>> = HashMap::new();
     for record in records {
@@ -167,7 +183,7 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
         else {
             continue;
         };
-        if receipt["id"].as_str().is_some_and(is_ours) {
+        if !receipt["id"].as_str().is_some_and(is_a_shells) {
             continue;
         }
         by.entry(address.to_uppercase()).or_default().push(receipt);
