@@ -6,15 +6,46 @@
 //! version is newer than another when it has seen everything the other
 //! has and more; two that have each seen a change the other hasn't were
 //! written apart, and both are kept.
+//!
+//! A node holds a version for every file of every ledger it keeps, for
+//! each a machine's copy holds and for each deletion forgotten: some
+//! 285,000 in a home of 681 hyphae (`benches/shared/home.rs`), nearly
+//! every one naming a machine or two. So a version is held as its
+//! machines and their counts in one run, in the order of their names,
+//! and nothing more: a map keeps room for eleven machines once it
+//! holds one, 368 bytes for each version beside its names.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::fmt;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// How many times each machine has changed a file.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Version(BTreeMap<String, u64>);
+/// How many times each machine has changed a file: each machine once,
+/// in the order of their names. It is written and read as a map by
+/// machine, and reads the last count where one is named twice.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Version(Box<[(Box<str>, u64)]>);
+
+impl fmt::Debug for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let counts: BTreeMap<&str, u64> = self.counts().collect();
+        f.debug_tuple("Version").field(&counts).finish()
+    }
+}
+
+impl Serialize for Version {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.counts())
+    }
+}
+
+impl<'de> Deserialize<'de> for Version {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let counts = BTreeMap::<Box<str>, u64>::deserialize(deserializer)?;
+        Ok(Self(counts.into_iter().collect()))
+    }
+}
 
 /// How one version stands against another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,21 +64,20 @@ impl Version {
     /// The version after `machine` changes the file once more.
     #[must_use]
     pub fn changed_on(&self, machine: &str) -> Self {
-        let mut counts = self.0.clone();
-        *counts.entry(machine.to_owned()).or_default() += 1;
-        Self(counts)
+        self.counted(machine, |count| count + 1)
     }
 
     /// The version that has seen every change either has, as a file that
     /// settles two written apart has.
     #[must_use]
     pub fn joined(&self, other: &Self) -> Self {
-        let mut counts = self.0.clone();
-        for (machine, &count) in &other.0 {
-            let mine = counts.entry(machine.clone()).or_default();
-            *mine = (*mine).max(count);
+        let mut counts: BTreeMap<&str, u64> = self.counts().collect();
+        for (machine, theirs) in other.counts() {
+            let mine = counts.entry(machine).or_default();
+            *mine = (*mine).max(theirs);
         }
-        Self(counts)
+        let named = |(machine, count): (&str, u64)| (machine.into(), count);
+        Self(counts.into_iter().map(named).collect())
     }
 
     /// The version after `machine` changes the file once more, counted
@@ -55,16 +85,15 @@ impl Version {
     /// and holds a lower one now: no version is said of two texts.
     #[must_use]
     pub fn changed_past(&self, machine: &str, said: u64) -> Self {
-        let mut counts = self.0.clone();
-        let count = counts.entry(machine.to_owned()).or_default();
-        *count = (*count).max(said) + 1;
-        Self(counts)
+        self.counted(machine, |count| count.max(said) + 1)
     }
 
     /// How many times `machine` has changed the file.
     #[must_use]
     pub fn count_of(&self, machine: &str) -> u64 {
-        self.0.get(machine).copied().unwrap_or_default()
+        let held = self.place_of(machine).ok();
+        held.and_then(|at| self.0.get(at))
+            .map_or(0, |(_, count)| *count)
     }
 
     /// This version with `machine`'s count no higher than `other`
@@ -72,28 +101,25 @@ impl Version {
     /// entered for it that `other` has not seen prove none.
     #[must_use]
     pub fn seen_of(&self, machine: &str, other: &Self) -> Self {
-        let seen = other.0.get(machine).copied().unwrap_or_default();
-        let mut counts = self.0.clone();
-        counts.retain(|name, count| {
-            if name == machine {
-                *count = (*count).min(seen);
-            }
-            *count > 0
-        });
-        Self(counts)
+        let seen = other.count_of(machine);
+        let held = |(name, count): (&str, u64)| {
+            let count = if name == machine {
+                count.min(seen)
+            } else {
+                count
+            };
+            (count > 0).then(|| (name.into(), count))
+        };
+        Self(self.counts().filter_map(held).collect())
     }
 
     /// Only the changes `machine` made: what a worker's version may add
     /// to this machine's, which takes nothing it says of any other.
     #[must_use]
     pub fn of(&self, machine: &str) -> Self {
-        Self(
-            self.0
-                .get_key_value(machine)
-                .map(|(machine, &count)| (machine.clone(), count))
-                .into_iter()
-                .collect(),
-        )
+        let count = self.count_of(machine);
+        let named = self.place_of(machine).is_ok();
+        Self(named.then(|| (machine.into(), count)).into_iter().collect())
     }
 
     /// Whether it names at most `most` machines, each by a name of at
@@ -101,12 +127,12 @@ impl Version {
     /// said, which names what it likes.
     #[must_use]
     pub fn names_within(&self, most: usize, longest: usize) -> bool {
-        self.0.len() <= most && self.0.keys().all(|machine| machine.len() <= longest)
+        self.0.len() <= most && self.machines().all(|machine| machine.len() <= longest)
     }
 
     /// The machines that have changed it, by name.
     pub fn machines(&self) -> impl Iterator<Item = &str> {
-        self.0.keys().map(String::as_str)
+        self.counts().map(|(machine, _)| machine)
     }
 
     /// Whether no machine has changed it yet, as for a file never seen.
@@ -124,10 +150,10 @@ impl Version {
     /// How this version stands against `other`.
     #[must_use]
     pub fn against(&self, other: &Self) -> Standing {
-        let machines = self.0.keys().chain(other.0.keys());
+        let machines = self.machines().chain(other.machines());
         let (mut ahead, mut behind) = (false, false);
         for machine in machines {
-            match self.count(machine).cmp(&other.count(machine)) {
+            match self.count_of(machine).cmp(&other.count_of(machine)) {
                 Ordering::Greater => ahead = true,
                 Ordering::Less => behind = true,
                 Ordering::Equal => {}
@@ -141,8 +167,28 @@ impl Version {
         }
     }
 
-    fn count(&self, machine: &str) -> u64 {
-        self.0.get(machine).copied().unwrap_or_default()
+    /// Each machine named and its count, in the order of their names.
+    fn counts(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.0.iter().map(|(machine, count)| (&**machine, *count))
+    }
+
+    /// Where `machine` is held among the machines named, or where it
+    /// would be, the names kept in their order.
+    fn place_of(&self, machine: &str) -> Result<usize, usize> {
+        self.0.binary_search_by(|(name, _)| (**name).cmp(machine))
+    }
+
+    /// This version with `machine`'s count as `counted` makes it of
+    /// the count held, which is none for a machine not yet named.
+    fn counted(&self, machine: &str, counted: impl FnOnce(u64) -> u64) -> Self {
+        let (before, after) = match self.place_of(machine) {
+            Ok(at) => (at, at + 1),
+            Err(at) => (at, at),
+        };
+        let count = counted(self.count_of(machine));
+        let (below, above) = (self.0.iter().take(before), self.0.iter().skip(after));
+        let named = std::iter::once((machine.into(), count));
+        Self(below.cloned().chain(named).chain(above.cloned()).collect())
     }
 }
 
