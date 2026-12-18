@@ -606,9 +606,16 @@ in
                 as they did. Where they never ran it ends 75 if nothing took the
                 run and asking again may, 77 if it won't take the run as asked,
                 having said why, and 69 if it handed the run over and its end
-                never came home, each said apart to whoever asked. It's waited
-                for 90 minutes at most, and a stop sent to `nix-offload` is
-                passed on to it, since the run it started is its to stop. It's
+                never came home, each said apart to whoever asked. Those three
+                are its own to say, so for words that themselves ended 69, 75 or
+                77 it ends 1, saying the code they ended with. It's waited for 90
+                minutes at most, or the whole seconds `NIX_OFFLOAD_HANDED_LONGEST`
+                names, and then sent a termination; a hangup, an interrupt or a
+                termination sent to `nix-offload` is passed on to it as the signal
+                it was, since the run it started is its to stop. Told to stop
+                either way it has ten seconds to end and is then ended, the run
+                said as one that may still be going. A kill of `nix-offload` is
+                never heard, and leaves the program as it was. It's
                 handed only a commit a branch of the tree's origin holds, and
                 both are the tree's own word, read from its git folder: the
                 program holds the origin to a list of its own, and is handed it
