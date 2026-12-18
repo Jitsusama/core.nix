@@ -12,7 +12,7 @@ use super::*;
 
 /// What `to` answers as it hears each of `says`, none of it passed
 /// on: what it asks stays on its way.
-fn heard_each(says: Vec<Say>, to: &mut Exchange) -> Vec<Say> {
+pub(super) fn heard_each(says: Vec<Say>, to: &mut Exchange) -> Vec<Say> {
     let mut back = Vec::new();
     for say in says {
         back.extend(to.hear(say).expect("it hears"));
@@ -22,7 +22,7 @@ fn heard_each(says: Vec<Say>, to: &mut Exchange) -> Vec<Say> {
 
 /// What `two` answers to all `one` says at a look made now
 /// ([`heard_each`]).
-fn asked_at_a_look(one: &mut Exchange, two: &mut Exchange) -> Vec<Say> {
+pub(super) fn asked_at_a_look(one: &mut Exchange, two: &mut Exchange) -> Vec<Say> {
     one.watch.hear_anything();
     heard_each(one.look().expect("it looks"), two)
 }
@@ -55,7 +55,7 @@ fn texts() -> Vec<String> {
 
 /// The word of `machine` that it holds each of `keys` of [`QUEST`]
 /// as its ledger holds it now.
-fn named_by(machine: &Machine, keys: &[String]) -> Say {
+pub(super) fn named_by(machine: &Machine, keys: &[String]) -> Say {
     let ledger = machine.places.ledgers().read(QUEST).expect("its ledger");
     let held = |key: &String| (key.clone(), ledger.state_of(key));
     Say::Holds {
@@ -336,7 +336,7 @@ fn a_link_that_begins_with_every_file_held_alike_names_each_once_from_each_end()
 }
 
 /// The keys of the files `says` send, whole or a piece.
-fn sent_in(says: &[Say]) -> Vec<String> {
+pub(super) fn sent_in(says: &[Say]) -> Vec<String> {
     let sent = |say: &Say| match say {
         Say::File { file, body, .. } => body.as_ref().map(|_| file.clone()),
         Say::Piece { file, .. } => Some(file.clone()),
@@ -346,7 +346,7 @@ fn sent_in(says: &[Say]) -> Vec<String> {
 }
 
 /// How many of `says` ask for a file.
-fn asks_in(says: &[Say]) -> usize {
+pub(super) fn asks_in(says: &[Say]) -> usize {
     let asks = |say: &&Say| matches!(say, Say::Want { .. });
     says.iter().filter(asks).count()
 }

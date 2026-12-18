@@ -15268,6 +15268,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod above_named;
+    mod asked_apart;
     mod beside_record;
     mod bound_ahead;
     mod emptied_then_written;
