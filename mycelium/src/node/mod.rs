@@ -16538,8 +16538,8 @@ impl<S: Store> Shared<S> {
     /// began and the session is not brought back. One it failed at its
     /// start otherwise, or after, is brought back by nobody. It carries on
     /// from this node's memory, for as long as any carry carried on waits
-    /// ([`CARRIED_ON_WITHIN`]): a node stopped before its session left
-    /// starts it nowhere.
+    /// ([`CARRIED_ON_WITHIN`]): a node stopped by then keeps it as
+    /// failed once it runs again ([`Self::end_unended`]).
     fn carry_eased_on(&self, eased: Eased, shares: Arc<Places>) {
         let Eased {
             target,
