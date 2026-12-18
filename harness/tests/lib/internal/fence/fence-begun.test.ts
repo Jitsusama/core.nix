@@ -102,6 +102,14 @@ describe("how a start was begun", () => {
 		).toBe(false);
 		expect(begunAs(SESSION, folder)).toBeUndefined();
 		expect(readdirSync(folder), "and is taken off").toEqual([]);
+
+		// The risk desk again: one dated ahead read as fresh until that day.
+		sayBegun(HYPHA, { fence: "none", why: "the desktop" }, folder, later);
+		const before = new Date("2026-12-18T05:14:00Z");
+		expect(
+			begunHere(env, argv, folder, before),
+			"one dated ahead of now says nothing",
+		).toBeUndefined();
 	});
 
 	it("keeps a session's own word over its hypha's next start", () => {

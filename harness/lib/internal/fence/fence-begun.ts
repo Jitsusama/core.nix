@@ -50,6 +50,13 @@ const KEY = /^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/;
  */
 const HYPHA_LISTING_MS = 15 * 60 * 1000;
 
+/**
+ * How far ahead of now a listing's time may read and still be this
+ * start's: what two clocks' drift comes to, and no more, since one dated
+ * far ahead would otherwise speak until that day.
+ */
+const AHEAD_MS = 60 * 1000;
+
 /** The most of a why that is kept, in characters. */
 const WHY_MOST = 400;
 
@@ -136,8 +143,9 @@ export function begunAs(
 			? 0
 			: fresh.getTime() -
 				(typeof at === "string" ? Date.parse(at) : Number.NaN);
-	// One with no time it can be read by is as stale as an old one.
-	if (!(since <= HYPHA_LISTING_MS)) return undefined;
+	// One with no time it can be read by is as stale as an old one, and
+	// so is one dated ahead of now.
+	if (!(since <= HYPHA_LISTING_MS && since >= -AHEAD_MS)) return undefined;
 	const from = typeof by === "string" && by.trim() ? { by: by.trim() } : {};
 	if (fence === "default") return { fence, ...from };
 	return fence === "none" && typeof why === "string" && why.trim()
