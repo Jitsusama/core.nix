@@ -1391,8 +1391,8 @@ The lines are:
    again after 30 seconds, with the next presence or the next
    minute's keep, and one ask names 1024 addresses at the most.
    What a node that can't answer last said stands until it
-   answers, and a node older than the ask is read as saying none.
-   An end older than `started_on` says none and passes over one
+   answers, and a node from before the ask is read as saying none.
+   An end from before `started_on` says none and reads past one
    said. A node
    started again says what its rows say then, so a `let-go` it has
    forgotten is said no longer. An end older than the words says
