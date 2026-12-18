@@ -265,6 +265,8 @@ export function asksUnder(
  * - ask: show the panel through `asked`, which takes it back and
  *   refuses the call when nobody answers it, keeping it nowhere, or
  *   holds it when the person goes away meanwhile (see `unanswered.ts`).
+ *   Where the same act already asks the person in this session it
+ *   shows nothing and refuses the call (see `asked-already.ts`).
  * - go: approve without asking.
  * - held: the person is away, so refuse with the reason, which says
  *   the call is held for their return and what happens then. In a
@@ -315,6 +317,11 @@ export function unattendedRefusal(what: string): string {
  * holds the call instead, so nothing waits on them. Nothing is ever
  * approved on the strength of a hold: once the person is back, a call
  * made again asks like any other.
+ *
+ * This is the one door to all an ask of the person's does: held
+ * while they are away, taken back unanswered, down with the call
+ * that asked, and one ask for one act, the act being the guard,
+ * title and body given here.
  *
  * The body is a thunk for the same reason as in `asksUnder`.
  */

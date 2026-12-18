@@ -47,8 +47,15 @@
  * tool's withdraw said nothing was held. A call with no signal of its
  * own (lib/core/exec/call-signal.ts) has nothing to follow, and its
  * panel stands as before.
+ *
+ * One act is one ask: a guard's act asked again while its first
+ * asking stands is refused at once and shows no panel
+ * (asked-already.ts). A panel standing is told to the call that
+ * asked, where that call may move to the background, so its job says
+ * what it waits on (lib/core/exec/call-asks.ts).
  */
 
+import { callAsks } from "../core/exec/call-signal.ts";
 import { callSignal, onCallEnded } from "../core/exec/index.ts";
 import { sessionEnv, sessionSlot } from "../core/session/index.ts";
 import {
@@ -64,9 +71,11 @@ import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
 import {
 	type StandingAsk,
 	type Stood,
+	stand,
 	stood,
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
+import { actOf, askedAlready, refusedAsAsked } from "./asked-already.ts";
 import { keptToWindow } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 
@@ -282,6 +291,14 @@ export function askInTime(asking: Asking): AskInTime {
 		// own: one stopped already asks nobody.
 		const call = callSignal();
 		if (call?.aborted) return { takenBack: refusalFor(asking, "stopped") };
+		// Read here, as the wants are: what takes it back may run later.
+		const standing = stood();
+		const act = actOf(asking);
+		const first = askedAlready(standing, act);
+		if (first) {
+			const said = titleSaid(asking.title);
+			return { takenBack: refusedAsAsked(asking, said, first) };
+		}
 		const closing = new AbortController();
 		const taken: { cause?: Cause } = {};
 		let settled = false;
@@ -299,8 +316,7 @@ export function askInTime(asking: Asking): AskInTime {
 		// A call that ends with its panel standing, as a script ended at
 		// its limit does, fires no signal and leaves nobody to answer.
 		const unhearEnd = onCallEnded(callStopped);
-		// Read here, as the wants are: what takes it back may run later.
-		const standing = stood();
+		const under = callAsks();
 		const self: Stood = {
 			ask: {
 				title: asking.title,
@@ -308,13 +324,11 @@ export function askInTime(asking: Asking): AskInTime {
 				since: Date.now(),
 			},
 			takeBack: () => takeBack("withdrawn"),
+			...(act !== undefined ? { act } : {}),
+			...(under ? { under } : {}),
 		};
-		standing.push(self);
 		// It stands no longer, whatever took it down.
-		const leave = (): void => {
-			const at = standing.indexOf(self);
-			if (at >= 0) standing.splice(at, 1);
-		};
+		const leave = stand(standing, self);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const waitFor = (ms: number): void => {
 			clearTimeout(timer);

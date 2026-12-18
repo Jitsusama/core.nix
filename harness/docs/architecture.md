@@ -74,6 +74,19 @@ and branch on it by hand: those two are what keep an off guard's
 report, a redirect and a blocking guard's refusal the same text,
 and what remember a redirect for its override.
 
+`approvalUnder` is also the one door to how an ask of the person's
+behaves. A gate that shows its panel through the approval's `asked`
+has its call held while the person is away, its panel taken back
+when nobody answers it, and taken down the second the call that
+asked is stopped. The same act asked again in the session while its
+first asking stands, the act being its guard, title and body, is
+refused at once and asks the person nothing new: one act is one
+ask. A job whose call stands at such a panel says what it waits on.
+A gate that shows a panel of its own, past the door, gets only the
+fall with its call and the job's word, and a pack's gate is no
+exception: it declares its guard with `declareGuard` and asks
+through `approvalUnder`, both exported from `./guardian`.
+
 ## Workflow File Convention
 
 Each workflow extension uses these files:
