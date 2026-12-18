@@ -7,7 +7,7 @@
 //! the crate makes public. So each is worded here, where the end
 //! that refuses and the node's side of its link both take it from.
 
-/// What the asker at a room beside `other` hears where `other`'s end
+/// What the asker at a machine beside `other` hears where `other`'s end
 /// doesn't say it hands on a brake.
 #[must_use]
 pub fn hands_on_no_brake(other: &str) -> String {

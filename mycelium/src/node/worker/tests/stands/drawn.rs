@@ -1,7 +1,7 @@
-//! How a seat this node keeps for a parked hold stands in the node's
-//! own records of sessions, which a launcher sorts them by: parked,
-//! by what the node itself kept, since the marker a seat's harness
-//! leaves is in the seat's account and the node reads its own.
+//! How a session this node keeps for a parked hold stands in the node's own
+//! records of sessions, which a launcher sorts them by: parked, by what the
+//! node itself kept, since the marker a session's harness leaves is in the
+//! session's account and the node reads its own.
 
 use serde_json::{Value, json};
 

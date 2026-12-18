@@ -1,4 +1,4 @@
-//! How a room's node wakes the seats a look found owed a line
+//! How a worker's node wakes the sessions a look found owed a line
 //! ([`super`]): the wake file of each one's parked hold, the one
 //! owed longest first and no more than the minute's count, and what
 //! it says of those left past it.
@@ -15,11 +15,10 @@ use crate::store::Store;
 use crate::wake::Parked;
 
 impl<S: Store> Shared<S> {
-    /// Wakes each seat owed a line whose presence this node keeps
-    /// for a parked hold, by its own mark, the one owed longest
-    /// first: the wake file of that hold, written whole as a link
-    /// writes one, in the node's own folder. Answers how many were
-    /// left past the minute's count.
+    /// Wakes each session owed a line whose presence this node keeps for a
+    /// parked hold, by its own mark, the one owed longest first: the wake
+    /// file of that hold, written whole as a link writes one, in the node's
+    /// own folder. Answers how many were left past the minute's count.
     pub(super) fn wake_owed(&self, kept: &mut Kept, now: Instant) -> usize {
         // A hold whose own time has come is woken by the same look.
         self.wake_timed(jiff::Timestamp::now());
@@ -34,7 +33,7 @@ impl<S: Store> Shared<S> {
             return 0;
         }
         let (_, parked) = stands::wakes(&self.held);
-        // A hold whose record says parked no more has started its seat.
+        // A hold whose record says parked no more has started its session.
         kept.woken.retain(|_, woken| parked.contains(&woken.wake));
         let mut waiting: Vec<(Instant, String, String)> = (parked.into_iter())
             .filter_map(|wake| {
@@ -71,8 +70,8 @@ impl<S: Store> Shared<S> {
     /// is its holder's to take, and one woken within [`WOKEN_FOR`]
     /// whose park is the one it was woken from is being started:
     /// neither is written or counted again. A wake that can't be
-    /// written is said once a seat, hands its place in the count
-    /// back and is tried at the next look.
+    /// written is said once a session, hands its place in the count back
+    /// and is tried at the next look.
     fn wake_one(kept: &mut Kept, now: Instant, session: &str, wake: &str) -> Woke {
         let owed = kept.owed.get(session);
         let Some(line) = owed.and_then(|owing| owing.lines.front()) else {
@@ -111,8 +110,8 @@ impl<S: Store> Shared<S> {
         Woke::Now
     }
 
-    /// Says once that `left` seats wait on the minute's count, and
-    /// looks again as it next allows one, so none waits on a line.
+    /// Says once that `left` sessions wait on the minute's count, and looks
+    /// again as it next allows one, so none waits on a line.
     pub(super) fn say_left(&self, kept: &mut Kept, left: usize) {
         if left == 0 {
             kept.told.left = false;

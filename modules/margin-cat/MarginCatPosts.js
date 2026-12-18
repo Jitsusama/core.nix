@@ -432,11 +432,11 @@ function seats(to) {
     const seated = pose => ({ puppy: Mail.posed(pose, Letters.SEAT, "sat") });
     Mail.show(to, Mail.HELD.settles, "sits",
         { puppy: Mail.posed(Mail.DRAWN.settles, Mail.SETTLES) });
-    Mail.show(to, Mail.HELD.wags, "sits", seated(Mail.DRAWN.sits));
+    Mail.show(to, Mail.HELD.wags[1], "sits", seated(Mail.DRAWN.sits));
     to.steps[to.steps.length - 1].rest = true;
-    Mail.show(to, Mail.HELD.wags, "wags", seated(Mail.DRAWN.wags));
+    Mail.show(to, Mail.HELD.wags[0], "wags", seated(Mail.DRAWN.wags));
     Mail.show(to, Mail.HELD.glances, "looks", seated(Mail.DRAWN.looks));
-    Mail.show(to, Mail.HELD.wags, "looks", seated(Mail.DRAWN.sits));
+    Mail.show(to, Mail.HELD.wags[1], "looks", seated(Mail.DRAWN.sits));
 }
 
 // What it does next where it sits, by a `roll` in [0, 1), as a showing

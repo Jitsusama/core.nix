@@ -12,6 +12,10 @@ use serde::Deserialize;
 
 use crate::findings::{has_a_line, owner_of};
 
+pub mod standing;
+
+pub use standing::Standing;
+
 /// The owner of `unit`: whoever `owners` names for `unit:<unit>`, or,
 /// failing that, for `unstamped:<unit>` or `failed:<unit>`, since the
 /// session that owns a unit's readiness or its failures owns the unit; or
@@ -25,6 +29,30 @@ pub fn owner(
     known: &BTreeSet<String>,
 ) -> Option<String> {
     lined(unit, owners).or_else(|| address(unit, known))
+}
+
+/// What holds a unit, as the day asks before it files a run's failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldBy {
+    /// Nobody: no line names an owner for it, and its name carries no
+    /// session the mesh knows.
+    Nobody,
+    /// Only the session its name carries: its starter's own word.
+    ItsName,
+    /// One of Joel's owner lines.
+    ALine,
+}
+
+/// What holds `unit`, by the two ways [`owner`] asks in turn.
+#[must_use]
+pub fn held(unit: &str, owners: &BTreeMap<String, String>, known: &BTreeSet<String>) -> HeldBy {
+    if lined(unit, owners).is_some() {
+        HeldBy::ALine
+    } else if address(unit, known).is_some() {
+        HeldBy::ItsName
+    } else {
+        HeldBy::Nobody
+    }
 }
 
 /// The owner one of Joel's owner lines names for `unit`, as [`owner`]
@@ -237,6 +265,40 @@ pub(crate) mod tests {
         ["2AF2DH", "B8RBNW", "S99IA2", "KQZWVB"]
             .map(str::to_owned)
             .into()
+    }
+
+    #[test]
+    fn a_unit_is_held_by_a_line_before_its_name_and_else_by_nobody() {
+        let owners: BTreeMap<String, String> = [
+            ("failed:p3w9k-", "S99IA2"),
+            ("unit:b8rbnw-guard.service", "S99IA2"),
+            ("failed:garbage-", ""),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .collect();
+        let known = known();
+        assert_eq!(
+            [
+                "p3w9k-stall-rec2.service",
+                "b8rbnw-guard.service",
+                "relink-kqzwvb.service",
+                "garbage-bound-mon-2af2dh.service",
+                "p3w9-lead-j.service",
+                "garbage-sweep.service",
+            ]
+            .map(|unit| held(unit, &owners, &known)),
+            [
+                HeldBy::ALine,
+                HeldBy::ALine,
+                HeldBy::ItsName,
+                HeldBy::ItsName,
+                HeldBy::Nobody,
+                HeldBy::Nobody,
+            ],
+            "a line didn't hold its unit before the unit's name, a name the mesh knows \
+             didn't hold where no line names an owner, or a unit neither holds was held"
+        );
     }
 
     #[test]

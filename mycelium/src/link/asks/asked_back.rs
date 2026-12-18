@@ -7,10 +7,10 @@ use crate::link::starts::Asked;
 use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
-/// How long after this end asked a room to carry a quest back to this
-/// machine that room's start of the quest's arrival is handed to this
-/// machine's node ([`End::carried_back`]): the hour a room's node
-/// takes an arrival within of the carry its maker told.
+/// How long after this end asked a machine to carry a quest back to this
+/// machine that machine's start of the quest's arrival is handed to this
+/// machine's node ([`End::carried_back`]): the hour a machine's node takes
+/// an arrival within of the carry its maker told.
 ///
 /// [`End::carried_back`]: crate::link::End::carried_back
 pub(in crate::link) const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);
@@ -31,9 +31,9 @@ const NAMED_DIGITS: usize = 16;
 /// Whether `once`, the name a start is asked under, is one
 /// `machine`'s own node sends: that machine's name, a dash and the
 /// digits a node ends each such name with. At this machine's node a
-/// start joins one asked before under the same name, so a room let
-/// to ask a start here under another machine's name could join that
-/// machine's start, or lead it.
+/// start joins one asked before under the same name, so a machine let to
+/// ask a start here under another machine's name could join that machine's
+/// start, or lead it.
 pub(in crate::link) fn names_its_own(once: Option<&str>, machine: &str) -> bool {
     let mut cut = machine.len().min(NAMED_MOST - NAMED_DIGITS - 1);
     while !machine.is_char_boundary(cut) {

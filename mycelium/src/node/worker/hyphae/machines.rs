@@ -4,8 +4,7 @@
 //! record names: the machine a node hangs from and the machines
 //! beside it, in what order and for how long each is asked, whose
 //! answer is taken, and what a refusal says where none answers.
-//! Nothing here looks at a store or at a record of what a room was
-//! given.
+//! Nothing here looks at a store or at a record of what a worker was given.
 
 use std::collections::BTreeMap;
 use std::time::Duration;

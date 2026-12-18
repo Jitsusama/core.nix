@@ -10,12 +10,11 @@ import {
 } from "../../../../extensions/mesh-workflow/ordered-carry.ts";
 import type { RefusalKept } from "../../../../extensions/mesh-workflow/peer/refusal-kept.ts";
 
-/** An order to carry the session to another machine. */
-export const ORDER = {
-	to: "skiff",
-	why: "its camera work needs the Mac",
-	by: "WCJQSG",
-};
+/** Where a carry goes and why, whoever chose it. */
+export const GOING = { to: "skiff", why: "its camera work needs the Mac" };
+
+/** A carry the session asked of itself, as its inbox marks one. */
+export const ORDER = { ...GOING, by: "WCJQSG", itself: true as const };
 
 /** An idle session holding nothing, with what each test changes. */
 export function session(over: Partial<OrderedCarryHost> = {}) {

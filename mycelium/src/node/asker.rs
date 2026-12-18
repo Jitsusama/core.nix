@@ -3632,11 +3632,11 @@ fn listing(listed: &str) -> HashMap<i32, (String, i32)> {
 
 /// Whether `claim` names `process` as its session's own, so whatever
 /// runs below that process runs below the session: never where the
-/// process is this node's own. A room's node writes each seat's
-/// presence itself, as the seat reaches it by its worker socket, and
-/// names its own process the owner, so read as the seat's claim that
-/// would put the seat above every process the node starts, each link it
-/// dials among them, though the seat started none of them.
+/// process is this node's own. An agents' machine's node writes each
+/// session's presence itself, as the session reaches it by its worker
+/// socket, and names its own process the owner, so read as the session's
+/// claim that would put the session above every process the node starts,
+/// each link it dials among them, though the session started none of them.
 fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
     claim.pid == Some(process) && u32::try_from(process) != Ok(std::process::id())
 }
@@ -3830,16 +3830,15 @@ pub fn declaring(by: By, declared: Option<DeclaredFence>) -> By {
     }
 }
 
-/// Who asks a start relayed to a room, where its link's end was judged
-/// `by` and the start declares `declared`, where `opens_nothing` says the
-/// room's sessions run as an account of their own, the link's key proved
-/// the node relaying it, and the room's agent fence opens no forge and no
-/// secret. There an
-/// agent's start runs in the fence it declares, never looser than the
-/// agent fence, since a session there holds nothing of the person's a
-/// stranger's text could reach but the room's other sessions; a start
-/// that declares none stays as judged. Anywhere else a declaration only
-/// raises the judgement, as [`declaring`] says.
+/// Who asks a start relayed to an agents' machine, where its link's end was
+/// judged `by` and the start declares `declared`, where `opens_nothing`
+/// says the machine's sessions run as an account of their own, the link's
+/// key proved the node relaying it, and the machine's agent fence opens no
+/// forge and no secret. There an agent's start runs in the fence it
+/// declares, never looser than the agent fence, since a session there holds
+/// nothing of the person's a stranger's text could reach but the machine's
+/// other sessions; a start that declares none stays as judged. Anywhere
+/// else a declaration only raises the judgement, as [`declaring`] says.
 #[must_use]
 pub fn relayed_to_a_machine(by: By, declared: Option<DeclaredFence>, opens_nothing: bool) -> By {
     match (by, declared) {
@@ -4323,8 +4322,8 @@ mod tests {
             Vec::<String>::new(),
             "and runs below none"
         );
-        // A room holds the end of a link it dialled in its own process,
-        // so the node itself asks as that end.
+        // An agents' machine holds the end of a link it dialled in its own
+        // process, so the node itself asks as that end.
         assert_eq!(
             (
                 charged(Some(node), &processes, &session),
@@ -4333,7 +4332,7 @@ mod tests {
             (None, Vec::new()),
             "nor does the node's own process count toward a seat or run below one"
         );
-        // The bound of it: a seat's own process, below the pi the node
+        // The bound of it: a session's own process, below the pi the node
         // started for it, is charged and marked by that claim no longer,
         // so only its fence's marks tell it from the person.
         assert_eq!(

@@ -1,5 +1,5 @@
 //! The quests its node's store holds, read through the worker socket
-//! by a room's session: a page of the index, one record, one document,
+//! by a worker's session: a page of the index, one record, one document,
 //! who is answered and who isn't, what the node says where it hasn't
 //! read its store or can't, and what an asker may cost it.
 
@@ -63,7 +63,7 @@ fn sharing(mut machine: Shared<Memory>, store: &Path) -> Shared<Memory> {
     machine
 }
 
-/// Skiff as a room whose node shares the store at `dir`'s `quests`,
+/// Skiff as a worker whose node shares the store at `dir`'s `quests`,
 /// holding kestrel's quest with its plan and osprey's: the asking
 /// process in a hold its node started in the fence `said` names.
 fn worker_sharing(dir: &Path, said: Option<&str>) -> Shared<Memory> {

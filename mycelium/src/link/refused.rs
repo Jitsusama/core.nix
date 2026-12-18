@@ -100,10 +100,10 @@ pub fn stopped_by(line: &str) -> &str {
 /// What SSH says, of the far machine's own words, where the account
 /// this machine logs in by has run out there: no key refused and no
 /// machine out of reach, and nothing here can tell when it is mended.
-/// One home's way to a room said it at every dial for two days, and
-/// sixteen hours on that room linked; six more said it and never did.
-/// So it is no refusal, which is dialled no more: its way is dialled
-/// again, seldom ([`Said::RanOut`]).
+/// One home's way to a machine said it at every dial for two days, and
+/// sixteen hours on that machine linked; six more said it and never did. So
+/// it is no refusal, which is dialled no more: its way is dialled again,
+/// seldom ([`Said::RanOut`]).
 const RAN_OUT: &str = "Your account has expired";
 
 /// What a way in said of the other machine as it ended, beyond its being
@@ -147,8 +147,8 @@ pub fn held_off_by(line: &str) -> &str {
 /// Which of a node's ways in carries each machine now, so a second way
 /// to one machine gives way rather than be dialled. Each link took
 /// the other's over as a newer link from its machine, for as long as
-/// both were named: a room named by its node's provider and by a line
-/// of the links file was linked afresh some forty times in 22 minutes.
+/// both were named: a machine named by its node's provider and by a line of
+/// the links file was linked afresh some forty times in 22 minutes.
 ///
 /// A way takes its machine before it dials, once it knows which machine
 /// it reaches, and lets it go as a dial of its own fails or brings no
@@ -621,9 +621,9 @@ pub struct Refusals {
     pub look_every: Duration,
     /// How long a refusal stands before its link is dialled once more,
     /// if it lapses at all. A machine whose links go only to machines
-    /// like it, whose keys are let in as they are made, as a room's go to
-    /// other rooms, sets it: there a refusal may only say a key not let
-    /// in yet, and no person watches the failed login another try is.
+    /// like it, whose keys are let in as they are made, as a machine's go
+    /// to other machines, sets it: there a refusal may only say a key not
+    /// let in yet, and no person watches the failed login another try is.
     pub again_after: Option<Duration>,
     /// Which of the node's ways in carries each machine, one for the
     /// node, as every copy of these refusals shares it.
@@ -1553,7 +1553,7 @@ mod tests {
         );
     }
 
-    // A room that held its home off for a proof read out of reach there
+    // A machine that held its home off for a proof read out of reach there
     // for the whole hold: nothing took the far end's own word of it from
     // its way in's output, where it was said at every dial.
     #[tokio::test]

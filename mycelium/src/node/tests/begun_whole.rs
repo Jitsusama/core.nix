@@ -60,7 +60,7 @@ async fn given_declaring(agent: Option<&str>) -> Vec<Vec<String>> {
 // that very program, and the holder is given word for word what it
 // is given where the machine declares plain `pi`, the program
 // aside: the same launcher, fence, folder and model, so a session
-// comes back no looser and no stricter than on a room.
+// comes back no looser and no stricter than on an agents' machine.
 #[tokio::test]
 async fn a_session_is_begun_again_by_the_agent_its_machine_declares_whatever_names_it() {
     let plain = given_declaring(None).await;

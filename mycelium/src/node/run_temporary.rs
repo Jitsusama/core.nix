@@ -22,11 +22,10 @@ impl<S: Store> Shared<S> {
     /// agent's refused one, said once. A run whose quest doesn't count
     /// here runs for none, whoever asked it, so its record keeps no quest;
     /// one whose check couldn't finish is taken as refused. `beside`
-    /// says whether it was taken as a room beside's, whose quest
-    /// counts on the word of the link's end that let it
-    /// ([`counts_here`]).
+    /// says whether it was taken as a machine beside's, whose quest counts
+    /// on the word of the link's end that let it ([`counts_here`]).
     ///
-    /// An agent's run asked from another machine, taken as no room
+    /// An agent's run asked from another machine, taken as no machine
     /// beside's and naming no folder, that names no quest or one that
     /// doesn't count here is told the scratch this node keeps for the
     /// machine that asked ([`Self::temporary_beside`]), so it begins
@@ -105,15 +104,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// The temporary folder a run let by the word of which machine
-    /// made both rooms ([`Run::made_alike`]) is told and begins in,
-    /// kept in its record `started`: the `tmp` of a scratch this node
-    /// keeps for the room that asked alone ([`machines_scratch`]), made
-    /// as a quest's is ([`temporary_of`]). The quest such a run names
-    /// is its asking session's own word, which the machine that made
-    /// this one gave that room no part in, so it is never begun in
-    /// that quest's scratch, shared here or not. An agent's run from
-    /// any other machine that names no folder and no quest that counts
-    /// here is told the same ([`Self::temporary`]).
+    /// made both machines ([`Run::made_alike`]) is told and begins in, kept
+    /// in its record `started`: the `tmp` of a scratch this node keeps for
+    /// the machine that asked alone ([`machines_scratch`]), made as a
+    /// quest's is ([`temporary_of`]). The quest such a run names is its
+    /// asking session's own word, which the machine that made this one gave
+    /// that machine no part in, so it is never begun in that quest's
+    /// scratch, shared here or not. An agent's run from any other machine
+    /// that names no folder and no quest that counts here is told the same
+    /// ([`Self::temporary`]).
     async fn temporary_beside(
         &self,
         asked: &Run,

@@ -161,14 +161,13 @@ fn surface_answered(answer: &Result<Response, String>) -> Option<&str> {
 }
 
 // The launcher on the machine the person works at steers a session
-// on a room that machine made. The room's end writes the steer, and
-// the session that reads it asks its node whether the person asked:
-// so the end has the node mark it before any of it is written, by
-// the name its file is to have and the sum of its bytes, as typed
-// where the end laid that on its line, and by the surface the far
-// node proved. A link that ends while its node is asked so leaves
-// no file in the inbox, read or unread. The answer names the
-// surface once the node has marked it.
+// on a machine that machine made, whose end writes the steer, and the
+// session that reads it asks its node whether the person asked: so the end
+// has the node mark it before any of it is written, by the name its file is
+// to have and the sum of its bytes, as typed where the end laid that on its
+// line, and by the surface the far node proved. A link that ends while its
+// node is asked so leaves no file in the inbox, read or unread. The answer
+// names the surface once the node has marked it.
 #[tokio::test]
 async fn a_steer_its_maker_checked_is_marked_by_its_surface_before_any_of_it_is_written() {
     let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));

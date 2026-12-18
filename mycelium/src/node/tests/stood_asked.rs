@@ -1,4 +1,4 @@
-//! The tests of a room saying how the take of the build it runs
+//! The tests of an agents' machine saying how the take of the build it runs
 //! went: what the build says of itself, when it was taken and
 //! proved, how often its node started on it, the sessions it held
 //! through it, and the build it went back from.
@@ -7,8 +7,8 @@ use super::carried::{asks_to_carry, carried, handed, heard, node, said};
 use super::*;
 use crate::take::started::{Started, settle, started};
 
-/// A room's folder for the node on `socket`, its own alone, with
-/// stand-ins for nix beside it: the store they fetch into.
+/// An agents' machine's folder for the node on `socket`, its own alone,
+/// with stand-ins for nix beside it: the store they fetch into.
 fn a_machine(socket: &Path) -> PathBuf {
     fs::DirBuilder::new()
         .recursive(true)
@@ -79,8 +79,8 @@ async fn stood(socket: &Path) -> Value {
 }
 
 /// Has the node on `socket` take `build`, asked of it at its own
-/// socket or as `passed` on by tern, a room that vouched for it, and
-/// answers how it says that ended.
+/// socket or as `passed` on by tern, an agents' machine that vouched for
+/// it, and answers how it says that ended.
 async fn takes(socket: &Path, build: &Path, passed: bool) -> Value {
     let mut said = json!({"machine": "skiff", "kind": "mycelium", "path": build});
     if passed {
@@ -108,9 +108,9 @@ fn commit(digit: char) -> String {
     digit.to_string().repeat(40)
 }
 
-/// Skiff on `socket`, a room that runs a first build and holds the
-/// sessions `one` and `two`, and a second build for it to take:
-/// the two builds.
+/// Skiff on `socket`, an agents' machine that runs a first build and holds
+/// the sessions `one` and `two`, and a second build for it to take: the two
+/// builds.
 fn skiff_holding_two(socket: &Path) -> (PathBuf, PathBuf) {
     let store = a_machine(socket);
     let first = a_build(&store, 'a', "1796605410", Some(&commit('1')));
@@ -407,7 +407,7 @@ async fn why_a_machine_went_back_leaves_it_cut_short_and_with_no_character_a_log
 // one passed on, since such a node kept a take by name so too.
 #[tokio::test]
 async fn a_machine_says_a_take_was_passed_on_only_as_far_as_what_it_kept_can_say() {
-    // What the record holds of the take; what the room answers.
+    // What the record holds of the take; what the machine answers.
     let rows = [
         (json!({"passed_on": true, "vouched": true}), json!(true)),
         (json!({"passed_on": true, "vouched": false}), json!(false)),
@@ -566,7 +566,7 @@ async fn how_a_take_went_is_asked_of_another_machine_only_over_a_link_that_says_
         ),
         "an answer that says it is tern's is not wren's word"
     );
-    // A machine no link reaches is said as that, and as no room's word.
+    // A machine no link reaches is said as that, and as no machine's word.
     let of_heron = json!({"Stood": {"machine": "heron"}});
     assert_eq!(
         asks_to_carry(&shared, &of_heron).await,
@@ -662,7 +662,8 @@ async fn what_another_machine_answers_is_passed_on_only_in_the_shape_a_machine_s
         "an answer shaped as a room says one is passed on word for word"
     );
     // Each bound holds what sits on it: the longest path, why and
-    // lender a room says, the why counted in characters, not bytes.
+    // lender an agents' machine says, the why counted in characters, not
+    // bytes.
     let longest = format!("/{}", "p".repeat(4095));
     let mut widest = whole.clone();
     for (word, shaped) in [

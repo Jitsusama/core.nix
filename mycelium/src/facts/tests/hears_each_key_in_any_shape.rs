@@ -600,12 +600,13 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-pub(super) const KEYS: [(&str, &str); 18] = [
+pub(super) const KEYS: [(&str, &str); 19] = [
     (
         "declared",
         "{\"reach\":[],\"outlives\":[],\"costs_money\":false,\"taints\":[]}",
     ),
     ("made_by", "\"osprey\""),
+    ("emptied_by", "\"osprey\""),
     ("here_mark", "{\"mark\":\"here\",\"written\":5}"),
     ("beside", "{\"ran\":3}"),
     ("talked", "{\"TERN01\":1}"),

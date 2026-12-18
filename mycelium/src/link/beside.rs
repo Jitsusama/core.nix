@@ -48,7 +48,7 @@
 use super::{Asked, End, Frame, Here, Homed, Housed, Refused, There, too_old};
 use crate::store::Store;
 
-/// Why a take of mycelium `other`, a room beside `here`, asked is
+/// Why a take of mycelium `other`, a machine beside `here`, asked is
 /// refused, it neither saying that `other`'s node passed the build
 /// on nor naming `here`: what `here`'s log says of it, and what
 /// `other` is answered.
@@ -129,7 +129,7 @@ fn no_maker(here: &str, other: &str, why: &str) -> String {
 }
 
 /// What `here`'s log says as it hands its node a take `other`, a
-/// room beside it, asked by naming it: that no room is said to have
+/// machine beside it, asked by naming it: that no machine is said to have
 /// proved the build, and what holds it all the same.
 pub(super) fn named(here: &str, other: &str) -> String {
     format!(
@@ -222,9 +222,8 @@ impl<S: Store> End<S> {
     /// machine made this one, and nothing where it does: the record
     /// of which machine made this one names it, and was laid as
     /// this machine was made, not kept on the first word of an end
-    /// that said it did, which a room beside this one says as
-    /// readily as its maker
-    /// ([`crate::share::exchange::Places::maker_said_first`]). A
+    /// that said it did, which a machine beside this one says as readily as
+    /// its maker ([`crate::share::exchange::Places::maker_said_first`]). A
     /// record a build older than that mark kept on a first word
     /// bears none, and reads as laid here as it does there. Which
     /// machine a record names is said in no reason, since each is
@@ -399,7 +398,7 @@ impl<S: Store> End<S> {
     }
 }
 
-/// Why `other` is no room beside `here` that a build is asked of by
+/// Why `other` is no machine beside `here` that a build is asked of by
 /// name, by what each end said it is (`homed`), or nothing where it
 /// is one: the machine that made `here`, one that declares itself no
 /// worker and one that declares nothing are none, and an end yet to

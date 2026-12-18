@@ -70,20 +70,20 @@ use crate::store::Store;
 use crate::wire::Response;
 use std::time::Duration;
 
-/// The longest a room beside is waited on for its yes, from the
-/// first of the ask to its answer, the dial of a link let rest among
-/// it: a seat's carry is asked by a command that waits, and every
-/// step before this one answers at once.
+/// The longest a machine beside is waited on for its yes, from the first of
+/// the ask to its answer, the dial of a link let rest among it: a session's
+/// carry is asked by a command that waits, and every step before this one
+/// answers at once.
 pub(super) const ASKED_WITHIN: Duration = Duration::from_secs(10);
 
-/// What refuses a carry at its first judging where the room it goes
-/// to must be asked first: never shown, since whoever judged it asks
-/// and judges it again ([`Shared::asks_first`]).
+/// What refuses a carry at its first judging where the machine it goes to
+/// must be asked first: never shown, since whoever judged it asks and
+/// judges it again ([`Shared::asks_first`]).
 const OWED: &str = "the room it goes to is asked first, with no carry's lock held";
 
-/// One carry as the room it goes to is asked of it: the session, the
-/// address it stands by here, its quest, the room, who ordered it
-/// and why. A yes is to these and no others.
+/// One carry as the machine it goes to is asked of it: the session, the
+/// address it stands by here, its quest, the machine, who ordered it and
+/// why. A yes is to these and no others.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Ask {
     session: String,
@@ -137,24 +137,23 @@ impl Owing {
 }
 
 impl<S: Store> Shared<S> {
-    /// Whether `to` is a room beside this one, itself a room: this
-    /// machine keeps the machine that made it, and that machine named
-    /// `to` a room beside, which is neither this machine nor that
-    /// one. A machine nothing is kept as having made is no room, and
-    /// has none beside it.
+    /// Whether `to` is a machine beside this one, itself an agents'
+    /// machine: this machine keeps the machine that made it, and that
+    /// machine named `to` a machine beside, which is neither this machine
+    /// nor that one. A machine nothing is kept as having made is no agents'
+    /// machine, and has none beside it.
     ///
     /// # Errors
     ///
     /// What couldn't be read, where the record of which machine made
-    /// this one or of the rooms it named can't be: a machine this
-    /// one can't tell from a room beside is never taken for none,
-    /// since that let a carry to it go unasked. Where the record of
-    /// its maker is what can't be read, that is every machine, the
-    /// one that made it among them, since it can't tell which that
-    /// is. A record of its maker that is there and names no machine
-    /// is one it can't read, as the rooms' record reads it
-    /// ([`crate::share::exchange::Places::sibling_named`]); an empty
-    /// one is none kept.
+    /// this one or of the machines it named can't be: a machine this one
+    /// can't tell from a machine beside is never taken for none, since that
+    /// let a carry to it go unasked. Where the record of its maker is what
+    /// can't be read, that is every machine, the one that made it among
+    /// them, since it can't tell which that is. A record of its maker that
+    /// is there and names no machine is one it can't read, as the machines'
+    /// record reads it ([`crate::share::exchange::Places::sibling_named`]);
+    /// an empty one is none kept.
     pub(super) fn is_a_machine_beside(&self, to: &str) -> Result<bool, String> {
         let Some(shares) = &self.shares else {
             return Ok(false);
@@ -279,15 +278,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// What refuses a carry of the session by `address` to `to`
-    /// where whether `to` is a room beside this one can't be told,
+    /// where whether `to` is a machine beside this one can't be told,
     /// `unread` being what couldn't be read
     /// ([`Self::is_a_machine_beside`]), after `opening`, which says the
-    /// carry isn't made. The log says it too, once in a while for a
-    /// seat and this cause, as it says why a carry isn't carried on
-    /// ([`Self::beside_left_said`]): whoever may ask a carry chooses
-    /// how often, and a look asks each minute, so a line an ask
-    /// would fill the log, and none would leave its readers nothing
-    /// to count a room by that can't read its own records.
+    /// carry isn't made. The log says it too, once in a while for a session
+    /// and this cause, as it says why a carry isn't carried on
+    /// ([`Self::beside_left_said`]): whoever may ask a carry chooses how
+    /// often, and a look asks each minute, so a line an ask would fill the
+    /// log, and none would leave its readers nothing to count an agents'
+    /// machine by that can't read its own records.
     pub(super) fn beside_unread(&self, opening: &str, going: (&str, &str), unread: &str) -> String {
         let (address, to) = going;
         let to = to.escape_debug();
@@ -308,12 +307,12 @@ impl<S: Store> Shared<S> {
 
     /// What refuses a carry of the session by `address` to `to`
     /// where what the machine that made this one said `to` was
-    /// given couldn't be read, `unread` being why: a seat's own
-    /// carry and a program's alike. Only the log says why, as it
-    /// names this node's files, and it says so once in a while for
-    /// a seat and this cause ([`Self::beside_left_said`]): a seat
-    /// chooses how often it asks its own carry, and a program how
-    /// often it asks a seat's, so a line an ask would fill the log.
+    /// given couldn't be read, `unread` being why: a session's own carry
+    /// and a program's alike. Only the log says why, as it names this
+    /// node's files, and it says so once in a while for a session and this
+    /// cause ([`Self::beside_left_said`]): a session chooses how often it
+    /// asks its own carry, and a program how often it asks a session's, so
+    /// a line an ask would fill the log.
     pub(super) fn given_unread(
         &self,
         (address, to): (&str, &str),
@@ -334,13 +333,13 @@ impl<S: Store> Shared<S> {
         )
     }
 
-    /// Why a look carries no seat by `address` to `to`, by what its
-    /// carry would be refused for before `to` is asked anything:
-    /// whether `to` is a room beside this one couldn't be read
-    /// (`beside`, as [`Self::is_a_machine_beside`] answered), or it is
-    /// one that doesn't declare that its launcher makes an arrival a
-    /// session (`arrives`, [`Self::arrives_beside`]). None where the
-    /// carry would go on to its ask, or to no ask.
+    /// Why a look carries no session by `address` to `to`, by what its
+    /// carry would be refused for before `to` is asked anything: whether
+    /// `to` is a machine beside this one couldn't be read (`beside`, as
+    /// [`Self::is_a_machine_beside`] answered), or it is one that doesn't
+    /// declare that its launcher makes an arrival a session (`arrives`,
+    /// [`Self::arrives_beside`]). None where the carry would go on to its
+    /// ask, or to no ask.
     pub(super) fn unasked_beside(
         &self,
         (to, arrives): (&str, bool),
@@ -358,7 +357,7 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Refuses a carry of the session by `address` to `to`, a room
+    /// Refuses a carry of the session by `address` to `to`, a machine
     /// beside this one ([`Self::is_a_machine_beside`]), where `to`
     /// doesn't declare that its launcher makes an arrival a session:
     /// what it declares was never heard here, or says no such thing.
@@ -388,20 +387,20 @@ impl<S: Store> Shared<S> {
 
     /// Whether the carry `ask` says, judged and found one this node
     /// would make, may go on to be kept and told: at once where the
-    /// room it goes to is no room beside this one, and else once
-    /// that room declares what it must ([`Self::arrives_beside`])
-    /// and said yes to this same carry (`first`). Nothing is asked
-    /// here, since whoever judges a carry holds the lock carries are
-    /// made under: where the room hasn't been asked, `first` is left
-    /// owing the ask. A carry that goes on this machine's own word
-    /// (`first`) is asked as one to a machine beside is.
+    /// machine it goes to is no machine beside this one, and else once that
+    /// machine declares what it must ([`Self::arrives_beside`]) and said
+    /// yes to this same carry (`first`). Nothing is asked here, since
+    /// whoever judges a carry holds the lock carries are made under: where
+    /// the machine hasn't been asked, `first` is left owing the ask. A
+    /// carry that goes on this machine's own word (`first`) is asked as one
+    /// to a machine beside is.
     ///
     /// # Errors
     ///
-    /// Why the carry isn't made now: whether its room is a room
-    /// beside couldn't be read; that room doesn't declare it; its
-    /// yes was to another carry than this; or it is yet to be asked,
-    /// which `first` says and [`Self::asks_first`] mends.
+    /// Why the carry isn't made now: whether its machine is a machine
+    /// beside couldn't be read; that machine doesn't declare it; its yes
+    /// was to another carry than this; or it is yet to be asked, which
+    /// `first` says and [`Self::asks_first`] mends.
     pub(super) fn let_first(&self, ask: Ask, first: &mut Owing) -> Result<(), String> {
         let (address, to) = (ask.address.escape_debug(), ask.to.escape_debug());
         let here = &self.machine;
@@ -456,16 +455,16 @@ impl<S: Store> Shared<S> {
         Ok(())
     }
 
-    /// Asks the room a carry goes to what its first judging left
-    /// owing (`first`), with no lock held, and keeps its yes there
-    /// for the judging that follows; answers whether anything was
-    /// owed, so whether the carry is judged again.
+    /// Asks the machine a carry goes to what its first judging left owing
+    /// (`first`), with no lock held, and keeps its yes there for the
+    /// judging that follows; answers whether anything was owed, so whether
+    /// the carry is judged again.
     ///
     /// # Errors
     ///
     /// Why the carry isn't made, in place of what its first judging
-    /// answered: the room would not let the arrival, or didn't
-    /// answer ([`Self::asks_its_machine`]).
+    /// answered: the machine would not let the arrival, or didn't answer
+    /// ([`Self::asks_its_machine`]).
     pub(super) async fn asks_first(&self, first: &mut Owing) -> Result<bool, String> {
         if first.owed.is_empty() {
             return Ok(false);
@@ -480,7 +479,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// The whole of what the carry of `target`, standing here by
-    /// `address`, to `to` in `quest` owes the room it goes to, as a
+    /// `address`, to `to` in `quest` owes the machine it goes to, as a
     /// caller that holds no lock comes to it: judged, asked where it
     /// is owed, and judged again ([`Self::let_first`]). The tests
     /// hold the judgement itself by it, where every carry a node
@@ -506,16 +505,16 @@ impl<S: Store> Shared<S> {
         self.let_first(ask, &mut first)
     }
 
-    /// Asks the room `ask` goes to, a room beside this one, whether
-    /// it would take that carry, before anything is kept or told:
-    /// its end of the link, once, with the start the carry would ask
-    /// once the seat has left, waiting [`ASKED_WITHIN`] at most for
-    /// the whole of it.
+    /// Asks the machine `ask` goes to, a machine beside this one, whether
+    /// it would take that carry, before anything is kept or told: its end
+    /// of the link, once, with the start the carry would ask once the
+    /// session has left, waiting [`ASKED_WITHIN`] at most for the whole of
+    /// it.
     ///
     /// # Errors
     ///
-    /// Why the carry isn't made: the room would not let the arrival,
-    /// or didn't answer by then.
+    /// Why the carry isn't made: the machine would not let the arrival, or
+    /// didn't answer by then.
     async fn asks_its_machine(&self, ask: &Ask) -> Result<(), String> {
         let one = Done {
             session: ask.session.clone(),

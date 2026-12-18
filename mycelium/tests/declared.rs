@@ -224,8 +224,8 @@ const STARTS_AGAIN: &str =
     "mycelium: this node is told of no queue's record: no-record isn't named whole from the root";
 
 /// The unit's words that start a node again and say nothing of it,
-/// which the process a case starts would else inherit from the room
-/// the suite runs in.
+/// which the process a case starts would else inherit from the machine the
+/// suite runs in.
 const STARTS_AGAIN_UNSAID: [&str; 4] = [
     "MYCELIUM_START_COUNTED",
     "MYCELIUM_OWN_BUILD",

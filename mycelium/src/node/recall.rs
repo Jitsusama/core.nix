@@ -28,9 +28,9 @@
 //! one is answered, as a start it relays is taken as the person's
 //! and where the node reads for itself that it made this one,
 //! and by this machine's reader alone: what a session wrote goes to
-//! no room beside this one, to no machine this one made, and from
-//! the person's own machine to none. A few are read at once and the
-//! next is refused, never held to wait.
+//! no machine beside this one, to no machine this one made, and from the
+//! person's own machine to none. A few are read at once and the next is
+//! refused, never held to wait.
 
 use std::collections::HashSet;
 use std::process::Stdio;
@@ -566,8 +566,8 @@ impl<S: Store> Shared<S> {
     /// word of this machine's maker: this machine keeps which
     /// machine made it ([`Shared::keeps_a_maker`]) and the asker may
     /// say that machine asks ([`Shared::is_its_makers`]). A machine
-    /// that keeps none, as the person's own, answers no machine: a
-    /// room it made reads nothing of its sessions by this ask.
+    /// that keeps none, as the person's own, answers no machine: an agents'
+    /// machine it made reads nothing of its sessions by this ask.
     ///
     /// Where a person works that asker is believed whichever machine
     /// it names, and a declaration that can't be read is taken as a

@@ -1,6 +1,6 @@
-//! The tests of what a seat that asks how a take went is refused, and
-//! of what the node's log says of its ask: a module of `../reads.rs`
-//! beside `stood.rs`, whose helpers it shares.
+//! The tests of what a session that asks how a take went is refused, and of
+//! what the node's log says of its ask: a module of `../reads.rs` beside
+//! `stood.rs`, whose helpers it shares.
 
 use std::os::unix::fs::PermissionsExt as _;
 

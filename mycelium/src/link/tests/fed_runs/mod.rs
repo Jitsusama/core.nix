@@ -545,10 +545,10 @@ async fn a_link_that_drops_while_a_run_is_fed_hangs_up_on_its_node_with_no_end_s
     );
 }
 
-// A room beside this one is fed no run here yet: its fed run is
-// refused before anything is weighed of it, its node handed nothing,
-// and the log says which room asked. The machine that made both is
-// fed its run here, so it is counted as a run refused a worker.
+// A machine beside this one is fed no run here yet: its fed run is refused
+// before anything is weighed of it, its node handed nothing, and the log
+// says which machine asked. The machine that made both is fed its run here,
+// so it is counted as a run refused a worker.
 #[tokio::test]
 async fn a_sibling_worker_machines_fed_run_is_refused_and_this_machines_node_is_handed_nothing() {
     let before = crate::lines::said().len();
