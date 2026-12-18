@@ -9887,6 +9887,9 @@ node answers `"Noted"` only where each of its own readings says so.
 No hold whose holder runs, parked ones among them, is the hold
 `held` or names the session by its arrival or by pi's resume of it:
 one that does may run it yet, whichever ask of its start began it.
+No start that reopens the session is in hand: one handed to the
+node holds its session as being reopened until it is answered, and
+between the two no hold names the session yet.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
@@ -9906,7 +9909,8 @@ Anything else fails saying which,
 yes; a node that can't read what it keeps says no. Of a hold that
 is the arrival's or names the session, WHY is `the hold ID here,
 running, is its arrival's or names it`, or `parked` for `running`
-where its holder is parked; a carry still waiting to see its start
+where its holder is parked, and of a start in hand `a start of it
+is in hand here`; a carry still waiting to see its start
 run reads a no that ends in the first as that the arrival still
 runs, and waits on (Carrying a Quest). It answers only
 the end of its link with `from`, by the proof a start that end

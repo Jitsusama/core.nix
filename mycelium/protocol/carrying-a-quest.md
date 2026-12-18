@@ -1080,7 +1080,8 @@ here again, or why it doesn't, with the hold that still names it.
 
 At its `start`, `close` or `answer` step a start may have been asked
 there, so the node starts nothing here, and says so to whoever
-ordered it and in its log, with the step.
+ordered it and in its log, with the step. One that failed at
+`start` or `answer` it asks after, below.
 
 One `start` step began none. Where every start the carry asked
 began nowhere, nothing of the carry runs where it went. A start
@@ -1184,22 +1185,38 @@ carries it ordered, it asks the node of the machine a carry went to
 whether the arrival began no session there (`"Unbegun"`, The
 Socket), by the session and that hold where it kept one: of the
 newest carry of each session, ordered from here within a day, that
-stands failed at `answer`, whose session neither stands nor is held
+stands failed at `answer` or at `start`, whose session neither
+stands nor is held
 here, and which no other machine says lives or said so since this
 node started: a session that lived somewhere began there, and the
 machine it ran on says nothing of it while it is carried on, so a
-carry asked after then would start it a second time. It asks one
+carry asked after then would start it a second time. A carry that
+failed at `start` had a start asked whose answer never came, as
+where the link dropped before it: it is asked after by its session
+alone, and only once the ninety seconds a carry's start is waited
+on have passed since the node kept the failure. Until then the end
+of a link may hold that start for a node that is away and hand it
+on, and a yes before that would be followed by the session
+beginning there. It asks one
 carry of a machine
 at a look and four at the most, and a carry not answered yes waits
 a minute before it is asked after again, doubled each time to a
-quarter hour, for as long as the node runs. A refusal, a node too
+quarter hour, for as long as the node runs. Between two looks the
+asking is woken as the wait of such a start ends, and as a link
+takes the asks of a machine a carry was asked after with none to
+reach it: that carry is asked after then, whatever is left of its
+wait, and no other, one of a machine and four at the most as at a
+look. A refusal, a node too
 old for the ask, no link and no answer are each no yes: the session
 rests closed as it did, and the log says once an ask what came
 back. On that node's yes alone, this node marks beside the
 session's done file that the start marked there began nothing:
 `<session>.unbegun`, the session's id and that machine on a line
 each, written only where `<session>.started` names that machine,
-since the yes is of that one start. A carry reads a done file whose
+since the yes is of that one start. A carry that failed at `start`
+with no `.started` beside its done file is marked by nothing: no
+carry reads that done file as started from. A carry reads a done
+file whose
 `.started` is no younger than that mark as not started from; the
 `.started` stays, so a carry taken later names its start otherwise
 than the one that began nothing, and one written after the mark
@@ -1209,15 +1226,19 @@ first's, and does of it what it does of a start that began nowhere,
 above: the word, the session started again here as who asked the
 carry, and whoever ordered it told, in a finding that opens
 `MACHINE's node answered that the arrival of ADDRESS began no
-session there, after its carry was kept as failed at its answer
-step.` Then it keeps a `told` line. Where the mark or the line
+session there, after its carry was kept as failed at its STEP
+step.`, STEP being `answer` or `start`. Then it keeps a `told`
+line. Where the mark or the line
 can't be kept, nothing is started and the carry is asked after
 again. A node stopped between that `failed` line and the start does
 it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
-present where it went, however briefly, is never run again here by
-it, and a carry failed at its `start` step with an ask unanswered
-is asked after by none.
+present where it went, however briefly, or that the machine it
+went to carried on from there within the day, is never run again
+here by it. And a node asked whose build reads no start in hand
+(The Socket) may say none began of a start it took 65 seconds
+before and more, where no hold stands of it yet: the session then
+runs on both machines.
 
 A failed step's own words, and why a session doesn't run again, end
 in a full stop as a finding says them: where they end in none, one
