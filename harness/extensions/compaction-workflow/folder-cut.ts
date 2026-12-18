@@ -45,12 +45,16 @@ export function registerFolderCut(pi: ExtensionAPI): void {
 	pi.on("before_provider_request", (event, ctx) => {
 		const turn = turnPending;
 		turnPending = false;
-		if (!turn) return withFolderBreakpoint(event.payload);
-		if (bornCut(ctx.sessionManager)) {
-			return withBornCut(event.payload);
-		}
-		const cut = withFolderBreakpoint(event.payload);
-		if (cut !== undefined) pi.appendEntry(BORN_CUT_ENTRY, { at: Date.now() });
-		return cut;
+		const first = withFolderBreakpoint(event.payload);
+		if (!turn) return first;
+		// The log is read only for a request whose standing text can be
+		// cut: one of another API's shape, or with caching off, asks it
+		// nothing.
+		const cut = first ?? withBornCut(event.payload);
+		if (cut === undefined) return undefined;
+		const born = bornCut(ctx.sessionManager);
+		if (first === undefined) return born ? cut : undefined;
+		if (!born) pi.appendEntry(BORN_CUT_ENTRY, { at: Date.now() });
+		return first;
 	});
 }
