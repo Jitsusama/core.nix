@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import machines_folder
 import pytest
 from stand_ins import LONGEST, PYTEST_SCRIPT, StandIn, Tool
 
@@ -379,7 +380,7 @@ def test_kept_machines_a_live_run_holds_are_not_run_twice(
     lock = held_by_a_live_run(runtime_given(stand_in))
     (stand_in.folder / "ran.json").unlink()
 
-    assert tool.main(["-K", "vm-desktop-x", "launcher"]) == tool.HELD
+    assert tool.main(["-K", "vm-desktop-x", "launcher"]) == machines_folder.HELD
 
     os.close(lock)
     assert stand_in.ran() is None, "two runs were given the same kept machines at once"
@@ -394,7 +395,7 @@ def test_machines_dont_boot_with_under_thirty_gigabytes_free(
     stand_in.free(29.9)
     pictures = set(Path(tempfile.gettempdir()).glob("vm-desktop-x.*"))
 
-    assert tool.main(["vm-desktop-x", "launcher"]) == tool.LATER
+    assert tool.main(["vm-desktop-x", "launcher"]) == machines_folder.LATER
 
     assert stand_in.ran() is None, "machines were booted on a disk with 29.9 GB free"
     assert stand_in.measured == [stand_in.state], "another folder's room was asked"
@@ -504,7 +505,7 @@ def test_with_no_folder_on_a_disk_nothing_runs_and_each_is_said(
     stand_in.script.write_text(PYTEST_SCRIPT)
     stand_in.mounted({stand_in.state.parent: "tmpfs", stand_in.elsewhere: "ramfs"})
 
-    assert tool.main(["vm-desktop-x", "launcher"]) == tool.NOWHERE
+    assert tool.main(["vm-desktop-x", "launcher"]) == machines_folder.NOWHERE
 
     assert stand_in.ran() is None, "the machines were laid in memory"
     said = capsys.readouterr().err
@@ -526,7 +527,7 @@ def test_a_folder_that_is_anothers_is_not_run_in(
     someone_else = os.getuid() + 1
     monkeypatch.setattr(os, "getuid", lambda: someone_else)
 
-    assert tool.main(["vm-desktop-x", "launcher"]) == tool.NOWHERE
+    assert tool.main(["vm-desktop-x", "launcher"]) == machines_folder.NOWHERE
 
     assert stand_in.ran() is None, "machines were laid in another's folder"
     said = capsys.readouterr().err

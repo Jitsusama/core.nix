@@ -13,13 +13,16 @@ import shutil
 import sys
 from typing import TYPE_CHECKING, Protocol, cast
 
+import machines_folder
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     import pytest
 
-# The longest folder the tool lays a run under, as its LONGEST_RUNTIME_BASE says.
+# The longest folder the tool lays a run under, as machines_folder.py's
+# LONGEST_RUNTIME_BASE says.
 LONGEST = 40
 
 # A script the driver runs top to bottom, as VM tests were written before
@@ -153,26 +156,9 @@ class Tool(Protocol):
     def nix_string(self, text: str) -> str:
         """Write text as a Nix string."""
 
-    # Where the tool reads the mounts, and the folder it lays runs under when
-    # the cache folder can't hold them, each put in a test's own folder.
-    MOUNTS: Path
-    ELSEWHERE: Path
-
     @property
     def USAGE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
         """What a run asked for wrongly is refused with."""
-
-    @property
-    def HELD(self) -> int:  # noqa: N802 the module's constant, read through the protocol
-        """What a run whose kept machines another run holds ends with."""
-
-    @property
-    def NOWHERE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
-        """What a run with no folder on a disk to run in ends with."""
-
-    @property
-    def LATER(self) -> int:  # noqa: N802 the module's constant, read through the protocol
-        """What a run that can't begin now, but may later, ends with."""
 
 
 def program(path: Path, source: str) -> None:
@@ -213,8 +199,10 @@ class StandIn:
         if len(str(longest)) > LONGEST:
             msg = f"{longest} is too long for the tool to lay a run under; shorten TMPDIR"
             raise AssertionError(msg)
-        monkeypatch.setattr(tool, "ELSEWHERE", self.elsewhere)
-        monkeypatch.setattr(tool, "MOUNTS", folder / "mountinfo")
+        # Where the tool reads the mounts, and the folder it lays runs under
+        # when the cache folder can't hold them, each put in a test's own.
+        monkeypatch.setattr(machines_folder, "ELSEWHERE", self.elsewhere)
+        monkeypatch.setattr(machines_folder, "MOUNTS", folder / "mountinfo")
         self.mounted({})
         self.free(100)
         monkeypatch.setenv("XDG_CACHE_HOME", str(short / "c"))
