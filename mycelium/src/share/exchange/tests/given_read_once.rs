@@ -5,6 +5,7 @@
 //! a mark at all only once the table of what moved under its
 //! state heard that mark's folder move.
 
+use super::super::super::moved::{MOST, Moved};
 use super::super::rests::{WHOLE_EVERY, ahead_here, whole_here};
 use super::rests::{linked_to, rested};
 use super::*;
@@ -352,5 +353,124 @@ fn a_look_asks_the_disk_of_a_persons_stop_again_only_once_its_table_heard_it_mov
     assert!(
         !skiff.places.ledgers().shares(QUEST),
         "told that the mark moved, the next look ends the share the stop left"
+    );
+}
+
+// A look is answered of a mark without the disk only while its
+// table can say what moved. Each of these leaves it unable to, or
+// tells it that anything may have, and the look asks the disk of
+// the mark as every look did.
+#[test]
+fn a_look_whose_table_hears_no_watch_asks_the_disk_of_each_gift() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    near.rest.moved = Moved::of(&skiff.places.state);
+    whole_look(&mut near);
+    unmarked(&skiff);
+    assert!(
+        says_none_served(&mut near),
+        "a table that watches nothing can't say that no mark moved"
+    );
+}
+
+#[test]
+fn a_look_told_of_more_than_its_table_keeps_asks_the_disk_of_each_gift() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    unmarked(&skiff);
+    let ledger = format!("{BESIDE}.json");
+    let ledger = skiff.places.state.join("shared").join(ledger);
+    for _ in 0..=MOST {
+        near.rest.moved.hear(&ledger);
+    }
+    assert!(
+        says_none_served(&mut near),
+        "more moved than the table keeps, the mark perhaps among it"
+    );
+}
+
+#[test]
+fn a_look_told_that_anything_moved_asks_the_disk_of_each_gift() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    unmarked(&skiff);
+    let begun = skiff.places.state.join("begun").join("tern");
+    near.rest.moved.hear(&begun.join(BESIDE));
+    assert!(
+        says_none_served(&mut near),
+        "what moved names no machine's gifts, so it may be any of them"
+    );
+}
+
+#[test]
+fn a_look_told_of_a_gift_by_a_name_in_other_letters_asks_the_disk_of_it() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    unmarked(&skiff);
+    let given = skiff.places.state.join("given");
+    near.rest.moved.hear(&given.join("TERN").join(QUEST));
+    assert!(
+        says_none_served(&mut near),
+        "a disk that folds letters keeps one folder for both names"
+    );
+}
+
+#[test]
+fn a_look_whose_watch_is_to_be_asked_again_asks_the_disk_of_each_gift() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    unmarked(&skiff);
+    near.rest.moved.hear(&skiff.places.state.join("siblings"));
+    assert!(
+        says_none_served(&mut near),
+        "a folder of marks was made, and what it held before its watch told nothing"
+    );
+}
+
+// What this process writes holding the gifts it may ask of at
+// once, before any watch has told of it.
+#[test]
+fn a_look_finds_a_gift_this_process_took_back_though_its_table_heard_nothing() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    let taken = skiff.places.take_back("tern", QUEST);
+    taken.expect("the quest is taken back from tern");
+    assert!(
+        says_none_served(&mut near),
+        "taken back holding the gifts, which every look of this process is told of"
+    );
+}
+
+// One that holds the gifts may ask at once of what it wrote, so
+// while this process holds them a look asks the disk of each.
+#[test]
+fn a_look_made_while_this_process_holds_the_gifts_asks_the_disk_of_each_gift() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    gifts_wait_here(Duration::from_millis(50));
+    let held = skiff.places.holds_gifts();
+    let held = held.expect("held, as a person's word holds them");
+    unmarked(&skiff);
+    assert!(
+        says_none_served(&mut near),
+        "the gifts are held, and what their holder wrote no table has heard yet"
+    );
+    drop(held);
+}
+
+// A look that stops an ended quest takes it back from its worker
+// holding no gifts, and no look goes on by the mark it remembers.
+#[test]
+fn a_look_finds_a_gift_taken_back_as_its_quest_ended_though_its_table_heard_nothing() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    let mut near = rests_given(&skiff, &tern);
+    skiff.write("README.md", &shared_readme("concluded"));
+    let ended = near.stops_ended(&skiff.places.ledgers(), QUEST);
+    assert!(ended.expect("stopped"), "ended here, it is shared no more");
+    skiff.write("README.md", &shared_readme("active"));
+    share(&skiff, QUEST);
+    assert!(
+        says_none_served(&mut near),
+        "shared again, it is tern's no longer: its mark went as the quest ended"
     );
 }
