@@ -468,6 +468,16 @@ pub trait Hands {
     ///
     /// When it fails, with what it said.
     fn carry_rest(&mut self, quest: &str, to: &str) -> Result<(), String>;
+    /// Whether what no session carried went already, with the work
+    /// of a session this carry told: the word of the node of the
+    /// machine carried from, of a run of `pi-carry` it asked to
+    /// carry the whole hypha and read as ended well. Asked only of
+    /// a carry of the whole hypha, which then runs no
+    /// [`Hands::carry_rest`] ([`gathered`]). Never so where nothing
+    /// here can ask that node.
+    fn rest_went(&mut self, _quest: &str) -> bool {
+        false
+    }
     /// Whether the quest may be shared from here once its sessions have
     /// carried, asked before any is told, since a share refused after
     /// they have ended leaves nothing running here or there.
@@ -500,6 +510,16 @@ pub trait Hands {
     ///
     /// When the node can't start it.
     fn start(&mut self, start: Start) -> Result<Started, String>;
+    /// Whether `one`, a session's done file, starts on `to` by the
+    /// start that lands its session parked and starts no pi
+    /// ([`parked_arriving`]): where `to` said it lands one so, and
+    /// the done file, read again as this carry read it, says its
+    /// session was at rest. Asked only of a carry a cell or a node
+    /// ordered, and never of the hypha's own done file
+    /// ([`start_each`]). Never so where nothing here can tell.
+    fn lands_parked(&mut self, _one: &Done, _to: &str) -> bool {
+        false
+    }
     /// Whether `start` would be placed as [`Hands::start`] places it,
     /// starting nothing, asked before any session is told, since a start
     /// refused after they have ended leaves nothing running here or
@@ -2715,9 +2735,13 @@ mod tests {
     mod framed;
     mod handed;
     mod held_elsewhere;
+    mod lands_parked;
     mod node_stopped;
+    mod parked_refused;
     mod parts_sent;
     mod refused_later;
+    mod rest_went;
+    mod sighting;
     mod steps_said;
     mod told;
 
@@ -2825,6 +2849,9 @@ mod tests {
         ends_after: usize,
         steered: Vec<(String, Value)>,
         rest: Option<String>,
+        /// Whether its node says what no session held went already,
+        /// and how many times that was asked.
+        rest_went: (bool, usize),
         /// Whether what no session held is the quest's own trees alone,
         /// with no ended session's work beside them.
         rest_trees_alone: bool,
@@ -2872,6 +2899,9 @@ mod tests {
         marked_on: BTreeMap<String, String>,
         /// The session, by id, whose start there fails.
         refuses: Option<String>,
+        /// What a start that lands its session parked is refused
+        /// with, where it is, and each start refused, in turn.
+        turned_away: (Option<String>, Vec<Start>),
         /// The session, by id, whose done file can't be marked started.
         unmarkable: Option<String>,
         /// The session, by id, whose start there lands but whose answer
@@ -2900,6 +2930,12 @@ mod tests {
         /// there, as one whose pi took it up and parked it idle, which
         /// another machine's link lists as ended.
         parked_there: BTreeSet<String>,
+        /// The sessions, by id, that read parked there so on each
+        /// look up to the one numbered, and running on those after.
+        parked_until: BTreeMap<String, usize>,
+        /// What the presence of each session there, by id, says it
+        /// was written at; nothing where none is named.
+        written_at: BTreeMap<String, Value>,
         /// The sessions, by id, whose record there reads parked under a
         /// hold of before this carry's start, as a park left from an
         /// earlier stay there that no pi of this start took up.
@@ -2980,6 +3016,9 @@ mod tests {
         /// can't.
         unsaid: Option<String>,
         started: Vec<Start>,
+        /// The sessions, by id, its hands say land parked, and each
+        /// they were asked that of.
+        lands_parked: (BTreeSet<String>, Vec<String>),
         /// Every tie the node holds.
         ties: Vec<Value>,
         /// Why the node can't say its ties, where it can't.
@@ -3070,7 +3109,10 @@ mod tests {
                     let ended_before = self.ended_before.contains(id);
                     let parked_before = self.parked_before.contains(id);
                     let earlier = parked_before || ended_before;
-                    let parks = self.parked_there.contains(id) || parked_before;
+                    let naps = self.parked_until.get(id);
+                    let parks = self.parked_there.contains(id)
+                        || parked_before
+                        || naps.is_some_and(|until| self.looks <= *until);
                     let state = if self.ended_there.contains(id) || ended_before || parks {
                         "ended"
                     } else if self.unreachable_there.contains(id) || flapped {
@@ -3089,11 +3131,14 @@ mod tests {
                     } else {
                         format!("h{index}")
                     };
-                    there.presence = Arc::new(if parks {
-                        json!({"session": listed, "state": "parked", HELD_AS: held})
-                    } else {
-                        json!({"session": listed, HELD_AS: held})
-                    });
+                    let mut body = json!({"session": listed, HELD_AS: held});
+                    if parks {
+                        body["state"] = json!("parked");
+                    }
+                    if let Some(at) = self.written_at.get(id) {
+                        body["at"] = at.clone();
+                    }
+                    there.presence = Arc::new(body);
                     there.held = Some(held);
                     Some(there)
                 })
@@ -3343,6 +3388,10 @@ mod tests {
             self.pass(RESTING);
             Ok(())
         }
+        fn rest_went(&mut self, _quest: &str) -> bool {
+            self.rest_went.1 += 1;
+            self.rest_went.0
+        }
         fn shareable(&mut self, _quest: &str) -> Result<(), String> {
             self.unshareable.clone().map_or(Ok(()), Err)
         }
@@ -3363,8 +3412,13 @@ mod tests {
         fn start(&mut self, start: Start) -> Result<Started, String> {
             self.pass(STARTING);
             let session = start.command.get(6).cloned();
-            if self.refuses.is_some() && self.refuses == session {
-                return Err("the machine there refused it".to_owned());
+            let parked = super::parked_arrival(&start.command).is_some();
+            let lands = self.turned_away.0.clone().filter(|_| parked);
+            let wakes = (self.refuses.is_some() && self.refuses == session)
+                .then(|| "the machine there refused it".to_owned());
+            if let Some(why) = lands.or(wakes) {
+                self.turned_away.1.push(start);
+                return Err(why);
             }
             // As the node does, an ask under a name it started already
             // is answered with that start, never a second.
@@ -3387,6 +3441,10 @@ mod tests {
                 folder: "/home/joel".into(),
                 ..Started::held_on("tern".to_owned(), held, attach.collect())
             })
+        }
+        fn lands_parked(&mut self, one: &Done, _to: &str) -> bool {
+            self.lands_parked.1.push(one.session.clone());
+            self.lands_parked.0.contains(&one.session)
         }
         fn takes(&mut self, taking: &Taking) -> Result<(), Untaken> {
             self.asked_takes.push(taking.clone());

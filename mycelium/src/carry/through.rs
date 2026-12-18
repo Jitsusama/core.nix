@@ -3292,7 +3292,9 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 mod tests {
     mod bulk_asked;
     mod filed_under;
+    mod lands_parked;
     mod looks;
+    mod rest_went;
     mod unanswered;
     mod woken;
     use std::collections::BTreeSet;
