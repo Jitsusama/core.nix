@@ -9,7 +9,7 @@
 
 pub(in crate::node::worker) mod carried;
 mod its_lane;
-mod moved_on;
+pub(super) mod moved_on;
 pub(in crate::node::worker) mod stands;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -635,8 +635,8 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// words the node's own socket answers a session in. A lane a carry
 /// moved is asked to end where this node hears it stand now
 /// ([`moved_on::stands_now`]), and answered of the id asked and the
-/// machine it ended on; its end is kept of the machine it began on
-/// and the id asked too, as the book names it ([`super::lanes`]).
+/// machine it ended on; its end, and its asking where no answer
+/// came, is kept of the lane as the book names it too ([`moved_on`]).
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -666,7 +666,7 @@ async fn end_started<S: Store>(
     let (on, ends) = moved.unwrap_or_else(|| (on, held.to_owned()));
     said!("{address} in {below} asks {on} to end {ends}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.ask_end(&on, &ends, by).await {
+    match moved_on::asks_end(shared, (&on, &ends), (began.as_deref(), held), by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
