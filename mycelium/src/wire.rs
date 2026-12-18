@@ -37,8 +37,8 @@ mod business;
 pub use business::{Business, Linked};
 mod carried;
 pub use carried::{
-    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, SettleLanded, Settled,
-    SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
+    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, SendAhead, SentAhead, Settle, SettleAsked,
+    SettleLanded, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
 mod carry;
 pub use carry::{Carry, Newer};
