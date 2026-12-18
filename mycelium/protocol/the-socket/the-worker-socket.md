@@ -386,7 +386,8 @@ none, so it names no hold, neither is that session again nor ends
 what stands, and stands for none as it closes. A Mac tells no
 start of a process, and the number its kernel gave that process
 alone is read in its place; where a machine tells neither, the
-process's number is taken at its word. The node's log says that a presence stands, and that
+process's number is taken at its word. The node's log says that a
+presence stands, and that
 one which stood is let go as another session presents, each once a
 minute at most, whatever the sessions, and counts the rest; one let
 go as its hold ends or parks is said each time, as is one kept for a

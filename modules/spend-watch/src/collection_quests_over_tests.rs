@@ -143,3 +143,96 @@ fn each_quest_says_what_its_sessions_spent_over_each_span() {
          it was on"
     );
 }
+
+// A plan's turns cost nothing but its price, which is no quest's and no
+// session's (`budget_pieces`, `src/series.rs`), and the spans name only
+// what spent a cent (`spans_by`, `src/report/spans.rs`). So a hypha
+// served only on the person's own plan is named nowhere a reader off the
+// machine takes a hypha's spend from, and one served on the plan and on
+// the employer's cap says the cap's dollars alone.
+#[test]
+fn a_hypha_served_only_on_a_plan_is_not_named() {
+    let mut said = serde_json::json!({
+        "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
+        "state": "/none", "zone": "UTC",
+    });
+    said["budgets"] = serde_json::json!([
+        {"name": "proxy", "label": "Your proxy cap", "kind": "cap",
+         "whose": "employer", "default": true},
+        {"name": "claude", "label": "Claude Pro", "kind": "plan",
+         "whose": "own", "providers": ["claude-code"],
+         "price": {"dollars": 20, "per": "month"}},
+    ]);
+    let config: crate::config::Config = serde_json::from_value(said).expect("a config");
+    let history = History::memory();
+    // A session's turns are kept apart by their time, so its two differ.
+    for (session, provider, quest, ago, total) in [
+        (
+            "01a1271f-home",
+            "claude-code",
+            "QEST-20261001-HOME00",
+            600.0,
+            9.0,
+        ),
+        (
+            "01a1271f-both",
+            "claude-code",
+            "QEST-20261001-BOTH00",
+            600.0,
+            9.0,
+        ),
+        (
+            "01a1271f-both",
+            "anthropic",
+            "QEST-20261001-BOTH00",
+            660.0,
+            4.0,
+        ),
+        (
+            "01a1271f-work",
+            "anthropic",
+            "QEST-20261001-WORK00",
+            600.0,
+            2.0,
+        ),
+    ] {
+        let mut turn = turn_of(session, NOW - ago, total);
+        turn.provider = provider.into();
+        turn.quest = Some(quest.into());
+        history
+            .add_event(&Event::Turn(turn))
+            .expect("the turn is kept");
+    }
+    let picture = Picture::read(&history, &config, NOW).expect("the picture reads");
+    let worth: f64 = picture
+        .pieces
+        .iter()
+        .filter(|piece| piece.budget == "claude")
+        .map(|piece| piece.list)
+        .sum();
+    assert!(
+        (worth - 18.0).abs() < 1e-9,
+        "the fixture's turns on the plan weren't kept as the plan's: {worth} at list"
+    );
+    let collected =
+        serde_json::to_value(collection(&picture, &[], &config)).expect("the collection is JSON");
+    let named = |over: &str| -> Vec<String> {
+        let spans = collected[over].as_object().expect("spans by id");
+        spans.keys().cloned().collect()
+    };
+    assert_eq!(
+        named("questsOver"),
+        ["QEST-20261001-BOTH00", "QEST-20261001-WORK00"],
+        "a hypha served only on a plan was named, or one that spent the employer's \
+         wasn't"
+    );
+    assert_eq!(
+        collected["questsOver"]["QEST-20261001-BOTH00"]["month"]["dollars"], 4.0,
+        "a hypha's figure held what its turns on a plan were worth"
+    );
+    assert_eq!(
+        named("sessionsOver"),
+        ["01a1271f-both", "01a1271f-work"],
+        "a session that ran only on a plan was named"
+    );
+}

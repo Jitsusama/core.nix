@@ -456,6 +456,8 @@ QtObject {
             backUnreadDone: "what it asked when you said done can't be read",
             backUnreadPutOff: "what it asked when you put it off can't be read",
             backTurned: "its session turned your done back",
+            backTurnedChanged: "its session turned your done back, and {changed} changed"
+                + " since you said done",
             askTitle: "its title", askSteps: "its steps", askAt: "its time",
             askDeadline: "its deadline", askDone: "how it's known done",
             askAnd: "{all} and {last}" };
@@ -496,6 +498,19 @@ QtObject {
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h",
                 "back \u00b7 its session turned your done back \u00b7 waiting 15 h"
                     + " \u00b7 it costs $& more"]);
+        // One back for both, its done turned back and its ask changed since,
+        // rings once as the turning (WaitingWord.js), so its note is where
+        // he reads that what it asks changed too.
+        const both = Object.assign(turnedBack("it moved", 1), { changed: ["steps", "at"] });
+        expect("one turned back whose ask changed since says both, and what changed by name",
+            [NeedsYou.backWhy(both, phrases),
+                NeedsYou.note(folder({ back: both }), phrases, told),
+                NeedsYou.backWhy(Object.assign({}, both, { anew: true, changed: [] }), phrases)],
+            ["its session turned your done back, and its steps and its time changed since"
+                + " you said done",
+                "back \u00b7 its session turned your done back, and its steps and its time"
+                    + " changed since you said done \u00b7 waiting 15 h \u00b7 it moved",
+                "its session turned your done back"]);
         expect("without its turning weighed it is (b), and as (e) the journal is told how often"
             + " and none of the why",
             [Word.letter({ back: turnedBack("its own words", 1) }, at),

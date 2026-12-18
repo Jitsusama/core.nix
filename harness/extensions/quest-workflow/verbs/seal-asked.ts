@@ -199,6 +199,7 @@ import {
 import {
 	heldByUnanswered,
 	heldByWriting,
+	journalHeld,
 	journalLeftOut,
 } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
@@ -713,6 +714,7 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
+	journalHeld(state, quest, judged);
 	if (why === undefined || why === HELD_AS_THEIRS.unread) {
 		// Nothing shows whose it is, or only a log this machine can't
 		// read may: it stays open and nothing rings. A row that stood

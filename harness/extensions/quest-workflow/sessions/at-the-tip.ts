@@ -12,6 +12,18 @@
  * told count for nothing, as a record nothing can probe does: none of
  * them locks a hypha.
  *
+ * A session that retracts holds the tip no longer, and says so in
+ * both things read here. The hypha's list says it detached, so its
+ * record there reads live no longer though its process runs. Its own
+ * record is moved off the hypha (put-down.ts), and its presence says
+ * the hypha that record names, so it says none from then on: here at
+ * once, and on another machine once its node brings that presence.
+ * Until 18 December 2026 a retract wrote neither, so a session that
+ * had retracted said its hypha as before: five starts of one hypha
+ * were refused in a day for a session that had let it go on a machine
+ * about to stop. A session that still extends the hypha says so and
+ * holds it.
+ *
  * It loads no pi and none of the verbs, so a script the launcher
  * waits on reads a tip as a session does.
  */
@@ -24,8 +36,11 @@ import {
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { presencesHere } from "./presences-here.ts";
 
-/** A cell present on the mesh, as far as a tip is read from it. */
-export type PresentCell = Pick<Presence, "session" | "quest">;
+/**
+ * A cell present on the mesh, as far as a tip is read from it: its
+ * machine is said only of one on another machine, as its node brought it.
+ */
+export type PresentCell = Pick<Presence, "session" | "quest" | "machine">;
 
 /**
  * The cells a tip is read from, among the presences this machine
@@ -63,8 +78,9 @@ export async function presentCells(
  * first: each of `sessions` that reads live, and each cell `present`
  * that extends the hypha. A record that reads live counts for nothing
  * where its session's own presence says it extends another hypha or
- * none: it retracted, and its record stands as it was. A live record
- * with no presence at all still counts, since its process runs.
+ * none: it left, and the hypha's list was not written, or not yet
+ * read. A live record with no presence at all still counts, since its
+ * process runs.
  */
 export function liveAtTip(
 	hypha: string,

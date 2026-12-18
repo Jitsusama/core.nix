@@ -9,5 +9,16 @@
     "state": ["gone", "on", "summed", "writing", "written"],
     "summed": "stamp",
     "underway": "count"
+  },
+  "about": "The person's calls as they are written down: calls/WORD/calls is the calls whole, which calls/WORD names too, and calls/WORD/calls/STAMP one call by the moment it started. No title, person or word said on a call leaves, so read the transcript itself once told, on the machine that holds it.",
+  "means": {
+    "ended": "When the call that latest names ended.",
+    "ends": "When the call ended.",
+    "latest": "The stamp of the call that ended last of those whose transcript stands.",
+    "sort": "Which sort the call is, or the call that latest names: meet for a call at a meeting of the person's calendar, tuple for one with a person on Tuple, other for neither.",
+    "starts": "When the call started.",
+    "state": "on until the call ends, writing until its transcript stands, written until its summary does, summed after, and gone for a call that isn't held.",
+    "summed": "The stamp of the call that ended last of those summed up.",
+    "underway": "How many calls are being written down now."
   }
 }

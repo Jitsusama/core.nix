@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { journeyLinesHolding } from "../../../lib/internal/quest/documents/journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { reachKept } from "../../../lib/mesh/code-run.ts";
@@ -350,6 +351,9 @@ export async function endingOf(
 		...(own.typed === undefined ? {} : { typed: own.typed }),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
+		counted: (line) =>
+			left?.dir !== undefined &&
+			journeyLinesHolding(left.dir, (kept) => kept.includes(line)).length > 0,
 		close: own.close,
 		stay: own.stay,
 	};

@@ -214,10 +214,13 @@ pub struct Collection {
     /// it started then, whatever the sessions' ids or machines, and
     /// none of a quest under it. A cell outlives its sessions, so a
     /// reader can take a cell's spend here by its quest, where
-    /// `sessions_over` gives it its newest session's alone; on 16
-    /// December nothing reads it yet. Spend on no quest is no
-    /// quest's, so the quests' sum can be under the sessions', and
-    /// over by a run no session is recorded as starting.
+    /// `sessions_over` gives it its newest session's alone. Spend on
+    /// no quest is no quest's, so the quests' sum can be under the
+    /// sessions', and over by a run no session is recorded as
+    /// starting. It says nothing of whose money a figure is: a quest
+    /// served only on a plan isn't named, a plan's turns costing
+    /// nothing, but one on a key of the person's own is, as any
+    /// other.
     pub quests_over: BTreeMap<String, report::Spans>,
     /// How far back `quests_over` names: `month`, each quest that
     /// spent this month in a log this watch reads. It vouches for

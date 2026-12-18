@@ -98,9 +98,11 @@ gives the screens `profile`. A second line follows the start's, naming
 whose code the samples fell in, busiest first: an extension or pack by
 its folder, the harness's library or host, pi, Node, a package, native
 code, garbage collection or idle. Under a harness built whole, whose
-extensions are built into few files, an extension's own built file is
-the extension's and the files they share are the harness's built code
-as one, since each holds many modules. The samples count every conversation
+extensions are built into few files, each built file lies where its
+source does and is whose that place says: an extension's under its
+folder, the library's under `lib`. Only a file built of several owners'
+modules, under `built/chunks`, is the harness's built code as one. The
+samples count every conversation
 on the thread, which is the question when a start is slow for a busy
 thread. It profiles one start at a time, at most one in each
 ten-minute window across the realm's hosts of a kind, children

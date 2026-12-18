@@ -21,6 +21,16 @@
 //! begun anew once it is over, landed or not, since each run of an
 //! act leaves a file of its own.
 //!
+//! A pass ahead of a session is a send of its own ([`Of::pass`]),
+//! taken where the session's ahead file stands at that pass and is
+//! bound to the machine ([`ahead::bound_to`]), with no carry's mark
+//! read for it. It waits its turn to the machine as any send does,
+//! so a carry ordered while a pass crosses is sent behind it, and it
+//! ends no send in hand. A session is sent ahead pass after pass, so
+//! a pass that is over takes the place of the session's pass before
+//! it to that machine among those a node answers for, and passes
+//! crowd out no other session's send ([`Kept::over`]).
+//!
 //! A send is taken only for a session whose carry is marked as going
 //! to the machine ([`going::goes_to`]), and is counted among what the
 //! node's machine holds from then until it is over
@@ -37,7 +47,7 @@ use super::ground::{Folder, Ground};
 use super::lines::is_name;
 use super::resumed::{self, Dials};
 use super::sending::{Fared, Faring, Sending};
-use super::{going, unsent};
+use super::{ahead, going, unsent};
 use crate::carry::through::short_host;
 use crate::hold::in_hand::{self, InHand};
 
@@ -59,6 +69,20 @@ pub struct Of {
     pub session: String,
     /// The machine its parts go to.
     pub to: String,
+    /// The pass ahead the parts are of, where they are sent before
+    /// any carry of the session; none for a carry's parts and for a
+    /// handed file.
+    pub pass: Option<u64>,
+}
+
+impl Of {
+    /// Whether `other` is a pass ahead of the same session to the
+    /// same machine, numbered before this one.
+    fn follows_the_pass(&self, other: &Self) -> bool {
+        let same =
+            (&self.quest, &self.session, &self.to) == (&other.quest, &other.session, &other.to);
+        same && other.pass.is_some() && other.pass < self.pass
+    }
 }
 
 /// The sends a node has in hand, and those over it still answers
@@ -98,11 +122,23 @@ impl Kept {
     }
 
     /// Notes that the send of `of` is over, forgetting the one that
-    /// ended first where more than [`OVER_KEPT`] are.
+    /// ended first where more than [`OVER_KEPT`] are; and, where it
+    /// is a pass ahead, each pass of its session to that machine
+    /// numbered before it that is over, whose place it takes.
     fn over(&mut self, of: &Of) {
         if let Some(send) = self.sends.get_mut(of) {
             send.over = true;
             self.over.push_back(of.clone());
+        }
+        if of.pass.is_some() {
+            let sends = &mut self.sends;
+            self.over.retain(|other| {
+                let before = of.follows_the_pass(other);
+                if before {
+                    sends.remove(other);
+                }
+                !before
+            });
         }
         while self.over.len() > OVER_KEPT {
             if let Some(first) = self.over.pop_front() {
@@ -157,10 +193,10 @@ impl Sends {
         D: Dials + Send + Sync + 'static,
     {
         let here = short_host(ground.here()).to_owned();
-        if ![&of.quest, &of.session, &of.to]
+        let named = [&of.quest, &of.session, &of.to]
             .into_iter()
-            .all(|name| is_name(name))
-        {
+            .all(|name| is_name(name));
+        if !named || !of.pass.is_none_or(ahead::numbers_a_pass) {
             return Err(unsent::no_send_said(&here));
         }
         if let Some(stands) = self.kept().stands(&of, false) {
@@ -216,6 +252,7 @@ impl Sends {
             quest: quest.to_owned(),
             session: file.to_owned(),
             to,
+            pass: None,
         };
         let again = || unsent::handed_in_hand(&here, &of.session, &of.to);
         if self.kept().stands(&of, true).is_some() {
@@ -293,21 +330,30 @@ impl Sends {
 
 /// What the send of `of` from `ground`'s machine, `here`, is read
 /// from on its disk, with the mark that counts it among what is held
-/// in `held`.
+/// in `held`: a carry's parts where its mark says it goes to the
+/// machine, a pass ahead's where its ahead file is bound there.
 fn read(
     ground: &impl Ground,
     held: &std::path::Path,
     of: &Of,
     here: &str,
 ) -> Result<(Sending, InHand), String> {
-    let going = Folder::at(ground.scratch())
-        .ok()
-        .and_then(|scratch| scratch.within(&of.quest).ok())
-        .is_some_and(|quest| going::goes_to(&quest, here, &of.session, &of.to));
-    if !going {
-        return Err(unsent::not_going(here, &of.session, &of.to));
-    }
-    let sending = Sending::of(ground, &of.to, &of.quest, &of.session)?;
+    let marked = |marked: fn(&Folder, &str, &str, &str) -> bool| {
+        Folder::at(ground.scratch())
+            .ok()
+            .and_then(|scratch| scratch.within(&of.quest).ok())
+            .is_some_and(|quest| marked(&quest, here, &of.session, &of.to))
+    };
+    let sending = match of.pass {
+        None if !marked(going::goes_to) => {
+            return Err(unsent::not_going(here, &of.session, &of.to));
+        }
+        None => Sending::of(ground, &of.to, &of.quest, &of.session)?,
+        Some(_) if !marked(ahead::bound_to) => {
+            return Err(unsent::not_bound(here, &of.session, &of.to));
+        }
+        Some(pass) => Sending::ahead(ground, &of.to, (&of.quest, &of.session), pass)?,
+    };
     let counted =
         in_hand::laid(held).map_err(|error| unsent::uncounted(here, &error.to_string()))?;
     Ok((sending, counted))

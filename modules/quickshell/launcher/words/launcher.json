@@ -186,6 +186,14 @@
         "stands-waiting-undated": "waiting",
         "stands-parked": "parked",
         "asked-person": "you",
+        "parts-open": "{count} open",
+        "parts-held": "{count} held up",
+        "parts-ended": "{count} ended",
+        "changes-merged": "{merged} of {proposed} merged",
+        "changes-behind": "{count} not on your machines yet",
+        "changes-reached-some": "{count} on your machines",
+        "changes-reached": "on your machines",
+        "changes-reached-all": "all on your machines",
         "unsearched": "open hyphae only: Hyphae isn't answering",
         "moved-landed": "landed: {words}",
         "moved-landed-more": "landed: {words}, and {more} more",
@@ -201,8 +209,8 @@
         "reads-waiting": "Waiting on: {words}.",
         "reads-now": "Now: {words}.",
         "reads-landed": "Landed: {words}.",
-        "reads-parts": "Parts: {count}.",
-        "reads-parts-held": "Parts: {count}, {held} held up."
+        "reads-changes": "Changes: {words}.",
+        "reads-parts": "Parts: {words}."
       }
     },
     {
