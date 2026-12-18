@@ -917,6 +917,12 @@ def test_a_plain_move_on_his_halves(shell: Shell) -> None:
         time.sleep(2)
         shell.as_account(f"niri msg action focus-window --id {left['id']}")
         burst(shell, heard, "w3-plain-move-back-three-letters", rests(left, 3), 30 + 30 * SLOW)
+        time.sleep(2)
+        ask_waited(shell, True)
+        burst(shell, heard, "w4-he-holds-one-out", rests(left, 3, offers=True), 30 + 30 * SLOW)
+        time.sleep(2)
+        ask_waited(shell, False)
+        burst(shell, heard, "w5-he-lays-it-back", rests(left, 3, offers=False), 30 + 30 * SLOW)
         say_letters(shell, "held")
 
     scene("a plain move frame-by-frame", play)
