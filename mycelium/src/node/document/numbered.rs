@@ -61,7 +61,25 @@ impl Known {
 
     /// The words whose keys are `keys`, kept as their numbers.
     pub(super) fn keep(&mut self, keys: &[u32]) -> Said {
-        todo!("the {} words kept as their numbers", keys.len())
+        let mut numbers: Vec<u32> = keys.iter().map(|key| self.learn(*key)).collect();
+        numbers.sort_unstable();
+        numbers.dedup();
+        let mut bytes = Vec::with_capacity(numbers.len() + numbers.len() / 8);
+        let mut next = 0_u32;
+        for number in numbers {
+            let mut step = number.wrapping_sub(next);
+            loop {
+                let [low, ..] = step.to_le_bytes();
+                step >>= 7;
+                if step == 0 {
+                    bytes.push(low & 0x7f);
+                    break;
+                }
+                bytes.push(low | 0x80);
+            }
+            next = number.wrapping_add(1);
+        }
+        Said(bytes.into_boxed_slice())
     }
 
     /// Puts the keys met since the last settling among the settled,

@@ -44,8 +44,9 @@
 //! mark too, and the realm its README names, in [`leaves`], and
 //! what that judge answered is kept by its day in [`judged`]. Which
 //! quests say an ask's words is answered in [`chemosense`], on the
-//! terms a read is, and how often one asker is answered that is
-//! counted in [`paced`].
+//! terms a read is, from a map that keeps each word a document says
+//! as a small number ([`numbered`]), and how often one asker is
+//! answered that is counted in [`paced`].
 
 use std::collections::VecDeque;
 use std::fs;

@@ -4,7 +4,8 @@
 //! of the quest that holds it, and a store sent whole to be searched
 //! is more than a network carries. So the node keeps a map, for each
 //! document it would send, of which words it says ([`words::keys`])
-//! and none of its text, and an ask is answered from the map, with a
+//! and none of its text, each word as a small number
+//! ([`numbered`]), and an ask is answered from the map, with a
 //! passage cut from the few documents that say the most.
 //!
 //! One judge, and no second: a document is matched, and a passage
@@ -47,7 +48,7 @@ use super::folders::{file_in, folder_below, folder_in, if_there, root_at};
 use super::front::realm_of;
 use super::pieces::MOST_WHOLE;
 use super::{Documents, Missing, SLOW, Text, attached, marked_home, says_it_is_of};
-use super::{text_within, words};
+use super::{numbered, text_within, words};
 use crate::wire::{Chemosense, OneSaid, Row};
 
 /// The folder of a quest's journey, a file a day.
@@ -82,15 +83,17 @@ fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
 struct Doc {
     /// The document as it was read.
     stamp: Stamp,
-    /// The key of each word it says, in order; none where it was
+    /// Each word it says, as the map numbers it; none where it was
     /// passed over, as one an ask by name would not be sent.
-    keys: Option<Box<[u32]>>,
+    keys: Option<numbered::Said>,
 }
 
 /// Which words each document says, by its quest and its name.
 #[derive(Default)]
 pub(super) struct Map {
     docs: BTreeMap<(String, String), Doc>,
+    /// The number each word any of them said is kept by.
+    known: numbered::Known,
 }
 
 /// A document that says enough of an ask's words to be opened.
@@ -349,12 +352,14 @@ impl Map {
                 if !held {
                     left -= stamp.0;
                     let keys = text_of(&folder, &key.1).map(|text| words::keys(&text));
+                    let keys = keys.map(|keys| self.known.keep(&keys));
                     self.docs.insert(key.clone(), Doc { stamp, keys });
                 }
                 seen.insert(key);
             }
         }
         self.docs.retain(|key, _| seen.contains(key));
+        self.known.settle();
         Ok(looked)
     }
 
@@ -374,6 +379,7 @@ impl Map {
         let wanted: Vec<Vec<u32>> = (parts.iter())
             .map(|word| word.iter().map(|part| words::key(part)).collect())
             .collect();
+        let mut wanted = numbered::Asked::of(&self.known, &wanted);
         let need = parts.len().min(2);
         let mut said = OneSaid {
             saying: vec![0; parts.len()],
@@ -402,11 +408,9 @@ impl Map {
                 quest = Some(of.as_str());
             }
             let mut says = 0;
-            for (word, any) in wanted.iter().zip(says_any.iter_mut()) {
-                if word.iter().all(|key| keys.binary_search(key).is_ok()) {
-                    says += 1;
-                    *any = true;
-                }
+            for (said, any) in wanted.said_by(keys).zip(says_any.iter_mut()) {
+                says += usize::from(said);
+                *any |= said;
             }
             if says >= need {
                 candidates.push(Candidate {
