@@ -132,6 +132,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"fell-not-judged",
 		"unstated-told",
 		"stated-within-a-day",
+		"mission-time-said",
 		"ends",
 		"ended",
 		"ended-never-told",
