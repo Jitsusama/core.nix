@@ -13,10 +13,19 @@
  * resting session's carry is given no scratch and no fence, since
  * nothing says them for a session no pi runs; this one's are said by
  * its node's run, which lies in the session's own fence, so they go
- * as a pi carrying itself would send them. Two things such a pi sends
- * don't go: its hypha's remembered facts, and a checkout it was
- * started in that no record of the work tool names. A node that
- * knows a session holds either wakes it.
+ * as a pi carrying itself would send them.
+ *
+ * Two things such a pi sends, this pack doesn't, and no node knows
+ * of either. The checkout a session was started in, where no record
+ * of the work tool names it, goes with a pi's own carry by its
+ * folder (start-taken.ts): a session whose own carry would take one,
+ * or that can't be told from one, is refused here, so its node wakes
+ * it and nothing it made stays behind unsaid. Its hypha's remembered
+ * facts go in a pi's done file into the store of the machine it
+ * lands on; gathering them marks the store, which a fenced run can't
+ * write, so they don't go. They are read where it lands all the
+ * same, from the notes each machine writes beside the hypha's record
+ * (shared-notes.ts), as another machine's and not that one's own.
  *
  * It goes whole or not at all, as a pi carrying itself asks: one
  * tree refused and nothing of the session is placed. It packs the one
@@ -38,7 +47,11 @@
  * order, so it can't send a scratch in parts, and what is past an
  * archive's bounds would stay behind. Its node then wakes it and it
  * carries itself, as before, by an order that says how its scratch
- * goes.
+ * goes. A hidden name below the scratch's top does go, which a pi's
+ * carry sends only where the machine it goes to says it lays one
+ * (arrival-takes.ts): a pack is asked only for a machine that says
+ * it lands a session parked, and every harness that says that lays
+ * them.
  *
  * The fence its run lies in keeps the folder carries stage in,
  * beside the scratches, read-only. So where the system says that
@@ -46,13 +59,22 @@
  * own scratch, under `tmp/` (stage.ts says why that is safe for a
  * fenced run and for no other), and takes that folder away when it
  * ends with nothing left in it. Run unfenced, it stages where every
- * carry does.
+ * carry does. That is the agent fence on Linux, which its node lays
+ * it in and no other: the fence keeps writable only the scratch its
+ * `TMPDIR` names, so its node says `TMPDIR=SCRATCH/tmp` beside where
+ * the scratches lie, and a run laid without it can write no handover
+ * and is refused. A strict fence and a Mac's refuse a write by other
+ * words than a read-only disk's, so a pack laid in one is refused
+ * too, and its session takes the wake road; a node packs no session
+ * of a strict hold.
  *
- * A done file of the session's name that says this very park, by the
- * moment it parked, is this pack asked again: nothing is packed and
- * it answers as the first did. Any other file of that name is some
- * earlier carry's, or nobody's, and goes aside as an earlier done
- * file does. The answer is yes only where this park's done file
+ * A done file of the session's name that stands as it begins is
+ * believed for nothing, whatever it says: a fenced command of the
+ * hypha writes the handover and reads the moment the session parked,
+ * so one saying this very park may be nobody's pack. The session is
+ * packed over it, as over an earlier carry's, and an ask that comes
+ * again packs again, taking what its scratch and its cache carry
+ * hold since. The answer is yes only where this park's done file
  * stands at the end.
  *
  * Nothing here says whether a pi began on the session while it was
@@ -71,12 +93,16 @@
 import { dirname } from "node:path";
 import type { FenceKind } from "../../mesh/presence.ts";
 import type { Parked } from "../session/park-marker.ts";
+import { cutTreeDir } from "../work-records.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
 import { messageOf } from "./message.ts";
+import { sessionBegan } from "./older-files.ts";
 import { type ParkedFrom, parkedAlong } from "./parked-along.ts";
 import type { QuestHere } from "./quest-here.ts";
 import { type CarryingRest, carryRest, type RestLine } from "./rest.ts";
 import { stagesBeside, stagingInScratch, stagingWithin } from "./stage.ts";
+import { startReads } from "./start-folder.ts";
+import { startTakenBy } from "./start-taken.ts";
 import { scratchIn } from "./stays-scratch.ts";
 
 /** What packing a parked session needs: a rest's carry, and the park. */
@@ -96,10 +122,18 @@ export interface PackingParked extends Omit<CarryingRest, "packs"> {
 	 * where it is as one a pi runs; none where it could ask of all.
 	 */
 	readonly unseen?: readonly string[];
+	/** Where the work tool cuts its trees; this machine's unless a test names one. */
+	readonly trees?: string;
 }
 
 /** The hypha's scratch a handover lies in: `SCRATCH/handover/MACHINE`. */
 const scratchOf = (into: string): string => dirname(dirname(into));
+
+/**
+ * What the machine a pack goes to lays of a scratch: a hidden name
+ * below its top, as every harness that lands a session parked does.
+ */
+const LAYS = { hiddenGoes: true } as const;
 
 /**
  * Why the scratch at `folder` can't go in the one archive this pack
@@ -114,13 +148,43 @@ async function tooHeavy(
 	const trees = here.held
 		.filter((tree) => tree.sessions.includes(session))
 		.map((tree) => tree.path);
-	const there = await scratchIn(folder, here.quest, trees);
+	const there = await scratchIn(folder, here.quest, trees, undefined, LAYS);
 	if (there === undefined) return undefined;
 	if ("unread" in there) return `couldn't be listed (${there.unread})`;
 	const { sized } = there;
 	if (sized === undefined) return undefined;
 	const more = sized.more > 0 ? ` and ${sized.more} more` : "";
 	return `holds more than one archive carries (${sized.names.join(", ")}${more})`;
+}
+
+/**
+ * Why the checkout `marker`'s session was started in keeps it from
+ * being packed, or nothing where it doesn't: its own carry would
+ * take that checkout by its folder, or what it holds couldn't be
+ * told. One a tree among `held` covers goes by its record, and one
+ * holding nothing of its own is left by a pi's carry too.
+ */
+async function startKeeps(
+	marker: Parked,
+	held: readonly string[],
+	places: { readonly home: string; readonly trees: string },
+): Promise<string | undefined> {
+	const { session, cwd, sessionFile } = marker;
+	try {
+		const start = await startTakenBy(
+			session,
+			cwd,
+			held,
+			{ ...places, began: sessionBegan(session, sessionFile) },
+			startReads(),
+			// This run lies in a fence already and lays none inside it.
+			() => Promise.reject(new Error("a pack reads none")),
+		);
+		if (start === undefined || "stays" in start) return undefined;
+		return `was started in ${start.folder}, which holds work of its own that no record of the work tool names; its own carry takes that by its folder, and this pack doesn't`;
+	} catch (error) {
+		return `was started in a checkout that couldn't be told to hold nothing of its own: ${messageOf(error)}`;
+	}
 }
 
 /** `here` as the one session's alone: it, and the trees it holds. */
@@ -201,12 +265,20 @@ export async function packParked(packing: PackingParked): Promise<boolean> {
 	}
 	const done = doneFileOf(into, session);
 	const packed = () => isThisParks(done, quest, session, parkedAt);
-	// An ask that came again finds the first's done file and packs nothing.
-	const before = packed();
 	const scratch = scratchOf(into);
-	const heavy = before
-		? undefined
-		: await tooHeavy(scratch, packing.here, session);
+	const held = packing.here.held
+		.filter((tree) => tree.sessions.includes(session))
+		.map((tree) => tree.path);
+	const start = await startKeeps(marker, held, {
+		home: packing.home,
+		trees: packing.trees ?? cutTreeDir(),
+	});
+	if (start !== undefined) {
+		return refused(
+			`${session} ${start}, so it isn't packed where it lies; its node wakes it to carry itself`,
+		);
+	}
+	const heavy = await tooHeavy(scratch, packing.here, session);
 	if (heavy !== undefined) {
 		return refused(
 			`${session}'s hypha's scratch ${heavy}, and this pack sends a scratch in one archive alone, so it isn't packed where it lies; its node wakes it to carry itself, by an order that says how its scratch goes`,
@@ -226,8 +298,8 @@ export async function packParked(packing: PackingParked): Promise<boolean> {
 			packs: {
 				session,
 				alone: !hypha,
-				over: !before,
 				along: {
+					...LAYS,
 					park: (folder) =>
 						parkedAlong(marker, packing.from, folder, packing.largestFile),
 					scratch,
