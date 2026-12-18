@@ -501,7 +501,7 @@ async fn a_strangers_run_that_is_laid_keeps_its_scratch_past_the_line_its_laying
             panic!("{key}: the one scratch made for it stands past its laying's line: {left:?}");
         };
         let own = dir.path().join("scratch").join(own);
-        let kept = fs::read_dir(crate::run::laid::kept_in(&link.runs.journal));
+        let kept = fs::read_dir(run::laid::kept_in(&link.runs.journal));
         let kept = kept.expect("where laid runs are kept");
         let said: Vec<String> = kept
             .filter_map(|entry| Some(entry.ok()?.path()))
@@ -682,9 +682,9 @@ async fn a_scratch_that_cant_be_taken_away_is_said_once_and_tried_by_no_later_ru
 /// so it runs for as long as that is held.
 fn a_laid_run_that_began_in(journal: &Path, scratch: &Path) -> fs::File {
     use std::os::unix::ffi::OsStrExt as _;
-    let (kept, letters) = (crate::run::laid::kept_in(journal), "abcdefghijklmnop");
+    let (kept, letters) = (run::laid::kept_in(journal), "abcdefghijklmnop");
     fs::create_dir_all(&kept).expect("where laid runs are kept");
-    let record = crate::run::laid::Kept {
+    let record = run::laid::Kept {
         name: format!("skiff:{letters}"),
         by: By::Agent(crate::declared::Kind::Strict),
         quest: None,
@@ -698,7 +698,7 @@ fn a_laid_run_that_began_in(journal: &Path, scratch: &Path) -> fs::File {
         cut_bytes: 0,
         ended: None,
     };
-    crate::run::laid::keep(&kept, letters, &record).expect("its record is kept");
+    run::laid::keep(&kept, letters, &record).expect("its record is kept");
     let beside = |kind: &str| kept.join(format!("{letters}.{kind}"));
     fs::write(beside("scratch"), scratch.as_os_str().as_bytes()).expect("its scratch is kept");
     let lock = fs::File::create(beside("lock")).expect("its lock is made");
@@ -728,8 +728,8 @@ async fn a_node_that_starts_takes_away_what_a_node_before_it_left_and_no_laid_ru
         fs::create_dir_all(folder.join("tmp")).expect("a folder is made");
     }
     fs::create_dir_all(&shares.state).expect("a folder is made");
-    let _runs = a_laid_run_that_began_in(&shares.state.join("runs.jsonl"), &held);
-    let socket = super::super::one_budget::socket_in(dir.path());
+    let socket = one_budget::socket_in(dir.path());
+    let _runs = a_laid_run_that_began_in(&socket.with_file_name("runs.jsonl"), &held);
     let none = Vec::<Piped>::new();
     let _running = node_sharing(
         &Memory::default(),
