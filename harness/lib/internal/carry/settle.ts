@@ -39,6 +39,12 @@
  * inside the one named would go with its folder, so it is judged too
  * and keeps the named one where it holds more.
  *
+ * A hypha's tree its carry named at a place of its own stands where
+ * its hypha cut it, not at that place, and its done file says where
+ * (stood-at.ts): it is judged, said and let go there while nothing
+ * stands at the place, asked for by either name, and stays while
+ * another session of its hypha may run here.
+ *
  * A settle judges what a tree holds and who stands in it here. That
  * the session landed where it was carried to is its caller's to
  * know, for one tree as for the whole carry: the node asks only once
@@ -86,12 +92,13 @@ import {
 	type TempLine,
 	type TempShed,
 } from "./settle-temp.ts";
+import { asLeft, namesOf, sharedStill } from "./stood-at.ts";
 
 /** One line settling says, as `pi-carry settle` prints it. */
 export type SettleLine =
 	| {
 			readonly kind: "tree";
-			/** Within home, as the done file names it. */
+			/** Within home, as the done file names it: where it stood, for one judged there. */
 			readonly path: string;
 			readonly did: "let go" | "gone" | "stays" | "kept";
 			readonly why?: string;
@@ -186,19 +193,20 @@ const OWN_CHECKOUT =
 /**
  * Those of `trees` that lie at `asked`, a whole path on this machine
  * or one within `home` as a done file names it, letter for letter but
- * for a closing slash. Nothing is folded, so a path that climbs with
+ * for a closing slash: the path it names a tree at, or where it says
+ * the tree stood. Nothing is folded, so a path that climbs with
  * `..`, or doubles a slash, names no tree; no link is followed and no
  * folder is looked at. What a carry left is what its done file names,
  * wherever a link leads now.
  */
-export function leftAt<Tree extends { readonly path: string }>(
-	trees: readonly Tree[],
-	home: string,
-	asked: string,
-): Tree[] {
+export function leftAt<
+	Tree extends { readonly path: string; readonly stoodAt?: unknown },
+>(trees: readonly Tree[], home: string, asked: string): Tree[] {
 	const at = wholeAt(asked, home);
 	if (!isAbsolute(at)) return [];
-	return trees.filter((tree) => wholeAt(tree.path, home) === at);
+	return trees.filter((tree) =>
+		namesOf(tree).some((name) => wholeAt(name, home) === at),
+	);
 }
 
 /** Why nothing is let go for `asked`, which `session`'s carry left no tree at. */
@@ -319,10 +327,15 @@ export async function settleTo(settling: Settling): Promise<SettleEnd> {
 	}
 	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
 	const { tree: asked } = settling;
+	// Each where it stands here: one named at a place of its own, where it stood.
+	const left = (tree: HandedTree) => asLeft(tree, settling.home);
+	const all = done.trees.map(left);
 	const trees =
-		asked === undefined ? done.trees : leftAt(done.trees, settling.home, asked);
+		asked === undefined
+			? all
+			: leftAt(done.trees, settling.home, asked).map(left);
 	if (asked !== undefined && trees.length === 0) {
-		say({ kind: "failed", why: noTreeAt(session, asked, done.trees) });
+		say({ kind: "failed", why: noTreeAt(session, asked, all) });
 		return "unnamed";
 	}
 	const judged: [HandedTree, Judged][] = [];
@@ -330,7 +343,7 @@ export async function settleTo(settling: Settling): Promise<SettleEnd> {
 		const one =
 			asked === undefined
 				? await judge(settling, tree, carried)
-				: await judgedAlone(settling, tree, done.trees, carried);
+				: await judgedAlone(settling, tree, all, carried);
 		judged.push([tree, one]);
 	}
 	const shed = async (kept?: string): Promise<void> => {
@@ -530,6 +543,10 @@ async function judge(
 			(await worktreesBeside(ask));
 		if (why !== undefined) return { kind: "stays", why };
 	}
+	const shared = sharedStill(tree, folder, home, () =>
+		settling.seated(carried.hypha, settling.session),
+	);
+	if (shared !== undefined) return { kind: "stays", why: shared };
 	// Before any git reads its files: its changes are taken anew below,
 	// by an add that reads whichever folder its settings name.
 	const top = await ask("rev-parse", "--show-toplevel");
