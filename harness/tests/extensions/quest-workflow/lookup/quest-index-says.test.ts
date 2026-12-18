@@ -8,7 +8,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { endedQuestsIn } from "../../../../extensions/quest-workflow/quest-index.ts";
+import {
+	clearDiscoveryCache,
+	discoverQuests,
+} from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	CHILD,
 	listedIn,
@@ -89,5 +93,17 @@ describe("the quests the desktop lists", () => {
 		expect(listed.find((entry) => entry.id === OLD)).not.toHaveProperty(
 			"asker",
 		);
+	});
+
+	it("say who asked for a quest that has ended too, so what it was a part of counts it", () => {
+		quest(MISSION, "status: active\nasker: person", "# Bootstrap osprey");
+		quest(MIDDLE, "status: concluded\nsplit-from: misson", "# Split off");
+		quest(OLD, "status: retired", "# Asked by nobody it names");
+
+		const ended = endedQuestsIn(discoverQuests(root).index, root);
+
+		expect(ended.map((entry) => entry.id)).toEqual([MIDDLE, OLD]);
+		expect(ended[0]?.asker).toBe("MISSON");
+		expect(ended[1]).not.toHaveProperty("asker");
 	});
 });

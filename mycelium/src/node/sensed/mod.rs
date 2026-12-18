@@ -696,6 +696,7 @@ mod rest;
 mod resting;
 mod retaken;
 mod rolled;
+pub(super) mod senseable;
 mod source;
 mod staying;
 #[cfg(test)]

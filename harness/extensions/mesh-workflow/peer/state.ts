@@ -54,6 +54,7 @@ import { meshTransport } from "../../../lib/mesh/node-transport.ts";
 import { nodeWordOf, vouchingNode } from "../../../lib/mesh/node-word.ts";
 import { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { quietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
 import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { heedingNoReceptor } from "../../../lib/mesh/receptor.ts";
 import {
@@ -719,6 +720,9 @@ export function createState(
 		looksClock: undefined,
 		steering: undefined,
 		steerRoot: undefined,
+		...(paths.steer === undefined
+			? {}
+			: { inboxes: quietInboxes(paths.steer) }),
 		restartAsked: undefined,
 		prompts: 0,
 		atRunEnd: [],

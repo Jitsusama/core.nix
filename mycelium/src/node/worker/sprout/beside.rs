@@ -7,15 +7,16 @@
 //! answered once a session of it is present there ([`present`]), and
 //! ended there for its cell ([`ended`]). The wait ends nothing.
 
+mod moved_on;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, no_repository, shown_by, write};
+use super::super::super::{Shared, no_repository, write};
 use super::super::{Reply, Said, own, reads};
-use super::Sprouting;
+use super::{Sprouting, ended_first};
 use crate::declared::Kind;
 use crate::facts::{Attended, Machine};
 use crate::hold::end::{Asker, Ending};
@@ -606,12 +607,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// the old hold say its session came back, and a lane this node
 /// began again here as it did the cell is held to the hold the cell
 /// sprouted the same way ([`Shared::sprouted_whence`]). A lane held
-/// here ends as
-/// the node's own socket ends one for its starter, that lane and none
-/// with it ([`super::ends_with::for_its_starter`]): until 11 December
-/// 2026 it was refused, and ended only once its asker's hold had
-/// gone. One beside ends through the
-/// link reaching that room for the cell as the start's starter
+/// here ends as the node's own socket ends one for its starter, that
+/// lane and none with it ([`super::ends_with::for_its_starter`]). One
+/// beside ends through the link reaching that machine for the cell as
+/// the start's starter
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
@@ -629,7 +628,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// asked, plain and bounded as a refusal passed on is, and what the
 /// link to that room says where no answer came is said as this
 /// node's ([`crate::node::ended::Unended::to_a_session`]), the
-/// words the node's own socket answers a session in.
+/// words the node's own socket answers a session in. A lane a carry
+/// moved is asked to end where this node hears it stand now
+/// ([`moved_on::stands_now`]), and answered of the id asked and the
+/// machine it ended on.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -691,7 +693,8 @@ async fn end_started<S: Store>(
              only the person ends it, from a machine they work on"
         ));
     }
-    if on == shared.machine {
+    let moved = moved_on::stands_now(shared, &sessions, (&on, held));
+    if on == shared.machine && moved.is_none() {
         let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
         let held = held.to_owned();
         return Ok(Ended {
@@ -700,9 +703,10 @@ async fn end_started<S: Store>(
             ending,
         });
     }
-    said!("{address} in {below} asks {on} to end {held}, whose start it is");
+    let (on, ends) = moved.unwrap_or_else(|| (on, held.to_owned()));
+    said!("{address} in {below} asks {on} to end {ends}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.ask_end(&on, held, by).await {
+    match shared.ask_end(&on, &ends, by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
@@ -711,11 +715,11 @@ async fn end_started<S: Store>(
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its machine answers of that hold. Its
             // word of another hold is noted of neither.
-            if !shared.lost.end_answered((&on, held), (&machine, &ended)) {
-                said!("{on} answered {address} in {below} of another hold than {held}, refused");
-                return Err(crate::node::ended::answered_another(&on, held));
+            if !shared.lost.end_answered((&on, &ends), (&machine, &ended)) {
+                said!("{on} answered {address} in {below} of another hold than {ends}, refused");
+                return Err(crate::node::ended::answered_another(&on, &ends));
             }
-            said!("{on} ended {held} for {address} in {below}, {ending:?}");
+            said!("{on} ended {ends} for {address} in {below}, {ending:?}");
             Ok(Ended {
                 machine: on,
                 held: held.to_owned(),
@@ -724,12 +728,12 @@ async fn end_started<S: Store>(
         }
         // Nothing else is answered as an end ([`Shared::ask_end`]).
         Ok(_) | Err(Unended::NoEnd) => {
-            said!("{on} answered the end of {held} for {address} with no end");
-            Err(Unended::NoEnd.to_a_session(&on, held))
+            said!("{on} answered the end of {ends} for {address} with no end");
+            Err(Unended::NoEnd.to_a_session(&on, &ends))
         }
         Err(why) => {
-            let told = why.to_a_session(&on, held);
-            said!("{on} didn't end {held} for {address}: {told}");
+            let told = why.to_a_session(&on, &ends);
+            said!("{on} didn't end {ends} for {address}: {told}");
             Err(told)
         }
     }
@@ -752,7 +756,9 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 /// many and a link that may be down, and a node that merely can't see a
 /// lane must never end one that may live. An ask again under its name joins
 /// the start and waits again, and the cell ends it by the end the refusal
-/// names ([`ended`]).
+/// names ([`ended`]). One whose hold this node's book of starts comes to
+/// keep the end of first is refused then, saying how it ended and, where
+/// it was `named`, that its name stays held ([`ended_first`]).
 ///
 /// The answer says the address that session is present as, where the
 /// sessions listed show one alone in the lane's hold, busy or idle,
@@ -771,13 +777,16 @@ pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     mut started: Started,
+    named: bool,
 ) -> Result<Started, String> {
-    let shown = shared
-        .present_within(&shown_by(&started), PRESENT_WITHIN)
-        .await;
+    let shown = ended_first::present_before(shared, &started, PRESENT_WITHIN).await;
     if let Some(shown) = shown {
         started.address = shared.its_own(&started, shown);
         return Ok(started);
+    }
+    let waited = (PRESENT_WITHIN, named);
+    if let Some(why) = ended_first::refused(shared, address, &started, waited).await {
+        return Err(why);
     }
     let (on, held) = (&started.machine, &started.held);
     let shown = format!(

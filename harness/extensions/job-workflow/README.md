@@ -169,6 +169,18 @@ and direct children were killed, writing into a log a later job had
 reused and holding a VM the machine queue counted free. The tool lists
 and stops only its own session's jobs.
 
+A job whose call stands at an approval panel is not hung, and its
+state says so in place of `running`: `waits on the person's approval
+of` and each guard that asks, or the panel's title where no guard
+does. The tool's `list` and `read`, `/jobs` and the line that says a
+call moved all read it (`waitsOn` on its job's spec, from the note
+its work runs under, `lib/core/exec/call-asks.ts`). A script's call
+met such a panel, the script moved saying only that it ran, and its
+session stopped it and made the call again, which asked the person
+twice for one thing. The same act asked again while the first asking
+stands is refused, naming this job (`lib/guardian/asked-already.ts`),
+and a stopped job's panel comes down with it.
+
 `read` with an id says what a running background command has shown
 so far: its last forty lines unless `lines` asks for another count, at
 most 400 and 8,000 characters, with how long ago it last showed

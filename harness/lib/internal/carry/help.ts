@@ -71,6 +71,7 @@ Usage:
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
+  pi-carry trees-ahead HYPHA --session ID --from MACHINE
   pi-carry left [--session ID]
   pi-carry brings FOLDER
   pi-carry reads FOLDER [BEGAN]
@@ -90,7 +91,10 @@ Forms:
   settle   let go of the trees a confirmed carry left here, or of
            the one --tree names by its whole path, as its session
            asks from where it landed; a path the carry left no
-           tree at is asked wrongly
+           tree at is asked wrongly. Asked of the whole carry it
+           writes this machine's record of how the session left
+           and says it last, a line of kind record: whole, or
+           what it lacks
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
@@ -98,6 +102,15 @@ Forms:
            carry brought in, for a room's launcher to enter
   takes    print what this pi-carry's arrival takes here, the line
            a room's declaration holds for machines sessions leave
+  trees-ahead  cut the trees a session's ahead file names, on
+           the machine it will land on, before any carry of it
+           is ordered, asked by that machine's launcher beside
+           the pass that lays its scratch: each stands on no
+           branch at a commit its remote holds, for its arrival
+           to take up. One named no more is taken away, as all
+           are where no file stands. Its one line counts those
+           cut, standing, left to their arrival, taken and kept,
+           and it exits 0 whatever came of each tree
   left     say of each session this machine holds, or of one,
            whether a carry took it from here, for whoever would
            stop the machine: carrying while its carry is staged,
@@ -108,7 +121,11 @@ Forms:
            stop a machine on no line that says no: a scratch it
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
-           it arrived whole, not that nothing needed stayed here
+           it arrived whole, not that nothing needed stayed here:
+           whole says that, true or false, where this machine
+           wrote its record of the carry as it settled, and lacks
+           names each thing that keeps it from whole. A session
+           gone with no whole has no such record
   brings   say whether the carry of a session a pi runs, started
            in FOLDER, in a git checkout on no record of the work
            tool's, would bring that checkout whole: its branch,

@@ -3,7 +3,7 @@
  * owner says how: from what a prefetch already brought, or behind a
  * command that takes the fetch's turn.
  *
- * World's store on the desktop is fetched by one program, which writes
+ * A heavy checkout's store on the desktop is fetched by one program, which writes
  * every branch of origin under `refs/prefetch/remotes/origin/` and
  * fetches nothing during a call. The work tool fetched it as well: a
  * tree, a branch, a rebase or a sync fetched main, and a snapshot of
@@ -16,8 +16,8 @@
  * one of a remote's branches answered by moving its tracking ref
  * forward to the prefetched commit, and a fetch of no named ref
  * answered by the prefetch having brought every branch already. A
- * fetch it can't answer runs behind the section's `through`, for World
- * a check that no call is on and the push turn that takes one World
+ * fetch it can't answer runs behind the section's `through`, for a heavy checkout
+ * a check that no call is on and the push turn that takes one heavy
  * fetch at a time: one of a commit by its id, of a remote nothing
  * prefetched, with an option the answer can't honour, writing a ref
  * outside the remote's own, or of a branch the prefetch doesn't hold

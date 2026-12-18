@@ -147,7 +147,8 @@ const QUERY_GUIDE =
 	"preceded_by, gap_ms, new_tokens, stop_reason, thinking_chars, " +
 	"text_chars, run_id, run_turn, repo, quest, document; its session_id " +
 	"joins sessions, whose role is the role the session was started " +
-	"under, '' for none and null where no log was read for it); misses (turn_facts rows " +
+	"under, '' for none and null where no log was read for it, and whose " +
+	"moved_role a turn stamped from moved_at on is under); misses (turn_facts rows " +
 	"whose cache write ran past what was new, with excess_tokens, " +
 	"excess_cost and cause); cycles (one per compaction: turns, cost, " +
 	"side_cost, context_start, context_end, closed); runs (one per typed message: " +
@@ -505,7 +506,8 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			"it. Group by repo, hypha, document, model, day, session, kind, " +
 			"thinking level or role, or omit a dimension for the overall total. " +
 			"By role answers what each kind of work cost and on which model: " +
-			"the role each session was started under, and each role with each " +
+			"the role each session was started under, or was moved up to from " +
+			"its move on, and each role with each " +
 			"model that answered under it; a session started on a model by " +
 			"name is under no role. Indexing is " +
 			"incremental and runs automatically before a report; pass " +

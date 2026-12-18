@@ -7225,10 +7225,11 @@ Scope {
         talkActs = "";
         talkPicked = -1;
     }
-    // An answer shown under the field two seconds is one Joel has read, as a session's drawer
-    // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
-    // open no more after a restart. It's told again each two seconds while one is shown
-    // unread, since the daemon may not yet have heard of the answer the shell shows.
+    // An answer shown under the field two seconds is one Joel has read, his Talk having asked
+    // for it there, which its place tells whoever keeps it, so it's open no more after a
+    // restart; a drawer kept on a row reads none (Agents.qml's heard). It's told again each
+    // two seconds while one is shown unread, since the daemon may not yet have heard of the
+    // answer the shell shows.
     Timer {
         interval: 2000
         repeat: true

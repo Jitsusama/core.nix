@@ -437,7 +437,7 @@ export interface TreeMemory {
 	 * millions of reads in the folders Joel's windows wait on. A record
 	 * written under another name then reads as none, which keeps its tree.
 	 * Another record naming the same path is left: none names a git
-	 * snapshot (the paths two records share are World's, under its two
+	 * snapshot (the paths two records share are a heavy checkout's, under its two
 	 * keys), and one would read as live again only were the path cut anew.
 	 */
 	whileUnusedSince(
@@ -686,7 +686,7 @@ async function goingNow(
  * Refuse to take up the tree at `path` while any of `records` there is
  * marked: with {@link TreeGoing} while its removal runs, or with
  * {@link TreeHalfGone} once it stopped. Every record at a path is judged,
- * since World keeps two under two keys for one tree.
+ * since one provider keeps two under two keys for one tree.
  */
 async function refuseWhileMarked(
 	records: readonly HeldTree[],
@@ -801,7 +801,7 @@ async function joinerStands(
  * its marked records since the mark, and any owner of a record at its
  * path left unmarked. The removal marks every record at the path, so an
  * unmarked one there was written since, by a session from before marks
- * that filed the tree under another key, as World files one tree under
+ * that filed the tree under another key, as one provider files one tree under
  * two, and its owner may be working in it.
  */
 async function workingSinceMark(

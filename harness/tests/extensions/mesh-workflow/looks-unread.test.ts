@@ -232,7 +232,7 @@ describe("the looks clock, told a carry's records couldn't be read", () => {
 			ctx: shown.it,
 			transport: { send: () => undefined },
 			seen: new Set<string>(),
-			presences: { listed: async () => [ended] },
+			presences: { listed: async () => [ended], all: () => [] },
 		} as unknown as MeshState;
 		// Only the clock's own timer is made up: what a tick reads off
 		// its thread comes in real time.

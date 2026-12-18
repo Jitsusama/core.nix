@@ -1,5 +1,6 @@
-//! `mycelium receptors found` and `mycelium sensed`, each run as its
-//! own process: what it asks a node, what it prints, and how it ends.
+//! `mycelium receptors found`, `mycelium sensed` and `mycelium
+//! senseable`, each run as its own process: what it asks a node, what
+//! it prints, and how it ends.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -198,10 +199,16 @@ fn a_word_that_cant_be_a_source_is_asked_wrongly_and_a_node_that_refuses_is_a_fa
 /// Runs `mycelium --realm work sensed` and `words`, asking the node at
 /// `socket`.
 fn sensed(dir: &Path, socket: &Path, words: &[&str]) -> Output {
+    asked("sensed", dir, socket, words)
+}
+
+/// Runs `mycelium --realm work` with `command` and `words`, asking the
+/// node at `socket`.
+fn asked(command: &str, dir: &Path, socket: &Path, words: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(socket)
-        .arg("sensed")
+        .arg(command)
         .args(words)
         .env("HOME", dir)
         .env("XDG_RUNTIME_DIR", dir)
@@ -281,6 +288,69 @@ fn an_asker_that_isnt_the_cell_ends_77_and_one_no_node_can_answer_ends_69() {
         wordless.status.code(),
         Some(64),
         "and no cell named is asked wrongly"
+    );
+}
+
+#[test]
+fn what_may_be_sensed_is_printed_as_one_line_for_the_session_named_or_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let said = json!({"fence": "strict", "sources": {
+        "cells": {"units": [["NODE"]], "fields": {"state": ["busy", "idle"]},
+                  "open": ["cells/kestrel"]},
+    }});
+    let answers = vec![json!({"Ok": {"Senseable": said}})];
+    let (socket, asks) = node_answering(dir.path(), answers.clone());
+    let told = asked("senseable", dir.path(), &socket, &["--session", "AAAAAA"]);
+    assert_eq!(
+        next(&asks),
+        json!({"Senseable": {"address": "AAAAAA"}}),
+        "the session that asks is named by its address"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&told.stdout),
+        format!("{said}\n"),
+        "the node's answer whole, as one line"
+    );
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+    let unnamed = dir.path().join("unnamed");
+    std::fs::create_dir(&unnamed).expect("a folder");
+    let (socket, asks) = node_answering(&unnamed, answers);
+    let told = asked("senseable", dir.path(), &socket, &[]);
+    assert_eq!(
+        next(&asks),
+        json!({"Senseable": {}}),
+        "and with none named, none is said"
+    );
+    assert!(told.status.success(), "which is answered all the same");
+}
+
+#[test]
+fn a_node_from_before_it_said_what_may_be_sensed_ends_69_as_no_node_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let nowhere = dir.path().join("none.sock");
+    let gone = asked("senseable", dir.path(), &nowhere, &[]);
+    assert_eq!(gone.status.code(), Some(69), "no node answers");
+    let unknown = json!({"Err": "not a request: unknown variant `Senseable`, expected one of"});
+    let (socket, asks) = node_answering(dir.path(), vec![unknown]);
+    let old = asked("senseable", dir.path(), &socket, &[]);
+    next(&asks);
+    assert_eq!(old.status.code(), Some(69), "nor a node of an older build");
+    assert!(old.stdout.is_empty(), "and nothing is printed of it");
+    let why = String::from_utf8_lossy(&old.stderr);
+    assert!(why.contains("says nothing of what may be sensed"), "{why}");
+    let failing = dir.path().join("failing");
+    std::fs::create_dir(&failing).expect("a folder");
+    let (socket, asks) = node_answering(&failing, vec![json!({"Err": "it couldn't be read"})]);
+    let failed = asked("senseable", dir.path(), &socket, &[]);
+    next(&asks);
+    assert_eq!(
+        failed.status.code(),
+        Some(1),
+        "a node that fails is a failed run"
     );
 }
 

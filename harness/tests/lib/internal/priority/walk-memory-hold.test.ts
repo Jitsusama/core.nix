@@ -1,5 +1,5 @@
 /**
- * What memory holds a walk of World's objects to: the lines the
+ * What memory holds a walk of Wharf's objects to: the lines the
  * desktop's switch stops on, MemAvailable and the person's programs all
  * stalling, not the machine's pressure every agent's own limit fills
  * (WCJQSG, 2 December).
@@ -37,7 +37,7 @@ const fetch = job("fetch", {
 });
 const build = job("build");
 
-describe("memory's hold on a walk of World's objects", () => {
+describe("memory's hold on a walk of Wharf's objects", () => {
 	it("lets a walk go while MemAvailable is past 12 GiB and the person's programs don't stall", () => {
 		expect(PRESSED.memoryPressure, "the machine reads pressed").toBeGreaterThan(
 			MOST_MEMORY_PRESSURE,

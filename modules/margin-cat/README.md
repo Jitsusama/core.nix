@@ -513,7 +513,11 @@ under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.8 s between his laptop's
 two rows on his halves and where it bounds from a stack alone, its
 bolt taking longer than that over either height,
 since out at the foot and in at the head a fifth of a second later is
-two dogs. Of two edges it takes the nearer.
+two dogs. Of two edges it takes the nearer. Off her ground, or whole
+past her top's end, it's drawn anywhere across the screen
+(`MarginCatLedge.qml`'s `reach`): waiting on the next column's top to
+go round down, it was cut away at her top's end, gone five seconds (a
+real niri, 2026-12-18).
 
 Up from a ground that reaches no edge, as the lower row of a stack in a
 middle column, it sprang a window's height beside the side. It never
@@ -533,7 +537,8 @@ the corner, up at 4.2 s, 4.9 s after. Only where it would be
 by her before she sits does it wait: on the floor, at its run-up
 short of the screen's edge, the last place in sight before its round
 (`Leaps.drops`), sat and looking up at her, its way found anew from
-there, and out once she's whole on her top. Stopped short of its
+there, and out once she's whole on her top; it's off its row's end
+the one way it has, waiting or not. Stopped short of its
 row's end for her, she on its ground yet, it waits there and goes the
 whole way once she's up. Where her own top reaches no edge either, and
 down a middle column's stack, it hops yet:
@@ -589,7 +594,11 @@ tile it's drawn on is no longer hers (`astray`, through `scouts`),
 and judges nothing until they're heard:
 
 - Another top under the row at its level is its own, and the puppy's
-  way is found from it. She fallen or ridden to a seat on another
+  way is found from it; under all of the row but half the puppy's
+  square at an end is under it (`Grounds.SHORT`). At a quarter of his
+  square the row fell alone from beside her, she up on that top yet
+  at her play and nine pixels of the puppy past its end (a real niri,
+  2026-12-18; E6N55C: "a fall is only for ground truly gone"). She fallen or ridden to a seat on another
   level with no way said, that seat is her seat to be
   (`Grounds.leaves`), so it goes after her by the edge or the tops.
 - While she's there with no seat said, sat or on a wander along her

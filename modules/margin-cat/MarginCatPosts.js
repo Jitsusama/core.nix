@@ -103,9 +103,10 @@ function leaves(to, wanted) {
         if (to.chase?.legs && now.puppy.set === "laden") {
             const drops = Boolean(to.chase.legs[0].falls);
             if (to.chase.waits && !(drops && Leaps.through(to, to.chase))) {
-                Waits.waits(to, to.chase);
                 if (drops) {
                     Leaps.drops(to, to.chase);
+                } else {
+                    Waits.waits(to, to.chase);
                 }
             } else {
                 Leaps.goes(to, to.chase);

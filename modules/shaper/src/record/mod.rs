@@ -241,7 +241,8 @@ fn taken(
     reply: Reply,
     from: Option<Ipv4Addr>,
     gateway: Option<Ipv4Addr>,
-) -> Option<Sent> {
+    counters: impl FnOnce() -> (u64, u64),
+) -> Option<(Sent, (u64, u64))> {
     let asked = match (reply, outstanding.get(&seq)?.to) {
         (Reply::Timestamp, Some((_, reflector))) => Some(reflector),
         (Reply::Echo, None) => gateway,
@@ -250,7 +251,9 @@ fn taken(
     if from.is_none() || from != asked {
         return None;
     }
-    outstanding.remove(&seq)
+    // The raw socket also hears every other prober's replies. Only a
+    // sample for the journal needs the link's two statistics from sysfs.
+    Some((outstanding.remove(&seq)?, counters()))
 }
 
 /// The pool's line in the journal, which says when a choice `kept` it.
@@ -369,14 +372,15 @@ impl Recorder<'_> {
                 return;
             }
         }
-        let (rx, tx) = self.counted.read(&self.links, counters);
+        let mut counts = || self.counted.read(&self.links, counters);
         if let Some(reply) = stamped
-            && let Some(sent) = taken(
+            && let Some((sent, (rx, tx))) = taken(
                 &mut self.outstanding,
                 reply.seq,
                 Reply::Timestamp,
                 icmp::source(packet),
                 self.gateway,
+                &mut counts,
             )
             && let Some((operator, address)) = sent.to
         {
@@ -397,12 +401,13 @@ impl Recorder<'_> {
             }
             self.journal.write(&line);
         } else if let Some(echoed) = icmp::echo_reply(packet, self.id)
-            && let Some(sent) = taken(
+            && let Some((sent, (rx, tx))) = taken(
                 &mut self.outstanding,
                 echoed,
                 Reply::Echo,
                 icmp::source(packet),
                 self.gateway,
+                counts,
             )
         {
             self.journal.write(&json!({
@@ -613,7 +618,17 @@ mod tests {
             ),
             (2, Sent { to: None, at }),
         ]);
-        let mut take = |seq, reply, from| taken(&mut outstanding, seq, reply, from, gateway);
+        let reads = std::cell::Cell::new(0);
+        let mut take = |seq, reply, from| {
+            taken(&mut outstanding, seq, reply, from, gateway, || {
+                reads.set(reads.get() + 1);
+                (10, 20)
+            })
+            .map(|(sent, counts)| {
+                assert_eq!(counts, (10, 20));
+                sent
+            })
+        };
         assert!(
             take(1, Reply::Echo, Some(reflector.1)).is_none(),
             "an echo carrying a reflector's number was taken for its probe"
@@ -646,6 +661,7 @@ mod tests {
             take(2, Reply::Echo, gateway).is_some_and(|sent| sent.to.is_none()),
             "the gateway's own echo found nothing"
         );
+        assert_eq!(reads.get(), 2, "only our two replies need link statistics");
         assert!(outstanding.is_empty(), "each probe is taken once");
         assert!(
             taken(
@@ -653,7 +669,8 @@ mod tests {
                 3,
                 Reply::Echo,
                 None,
-                None
+                None,
+                || panic!("a stray echo asked for link statistics"),
             )
             .is_none(),
             "with no gateway known, an echo from nowhere was taken"

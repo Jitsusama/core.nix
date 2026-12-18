@@ -206,11 +206,13 @@ fn take_away_rest(folder: &Path, rest: Vec<PathBuf>) -> io::Result<()> {
     gone.and(restored)
 }
 
-/// `folder` itself, never a link in its place, made writable by its owner
-/// alone, with the mode it had. Its mode is read, set and given back
-/// through the handle, not its path, so a scratch swapped for a link
-/// meanwhile is refused rather than having what the link leads to given
-/// the link's own mode, on Linux open to every user.
+/// `folder` itself, never a link in its place, made writable by its
+/// owner, with the mode it had. Its owner's bits are added to that mode
+/// and none is taken away, so whoever could read it still can while its
+/// entries go. Its mode is read, set and given back through the handle,
+/// not its path, so a scratch swapped for a link meanwhile is refused
+/// rather than having what the link leads to given the link's own mode,
+/// on Linux open to every user.
 fn held_writable(folder: &Path) -> io::Result<(fs::File, fs::Permissions)> {
     use rustix::fs::{Mode, OFlags};
     use std::os::unix::fs::PermissionsExt;
@@ -220,7 +222,7 @@ fn held_writable(folder: &Path) -> io::Result<(fs::File, fs::Permissions)> {
         Mode::empty(),
     )?);
     let mode = handle.metadata()?.permissions();
-    handle.set_permissions(fs::Permissions::from_mode(0o700))?;
+    handle.set_permissions(fs::Permissions::from_mode(mode.mode() | OWNERS))?;
     Ok((handle, mode))
 }
 
@@ -237,12 +239,22 @@ fn remove(path: &Path) -> io::Result<()> {
     make_writable(path).and_then(|()| fs::remove_dir_all(path))
 }
 
-/// `folder` itself writable by its owner, leaving what is in it be.
+/// The bits a folder's owner needs to empty it: to list it, to remove
+/// its entries and to pass through it.
+const OWNERS: u32 = 0o700;
+
+/// `folder` itself writable by its owner, leaving what is in it be. Its
+/// owner's bits are added to the mode it has and none is taken away: a
+/// scratch may be the node's own and worked in through its group by the
+/// account its sessions run as, and where the taking then sticks on a
+/// folder of that account, that account is asked to shed what is left
+/// (`shed`), which it can only in a scratch still open to its group.
 fn owner_writable(folder: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+        let mode = fs::metadata(folder)?.permissions().mode();
+        fs::set_permissions(folder, fs::Permissions::from_mode(mode | OWNERS))?;
     }
     Ok(())
 }
@@ -610,6 +622,107 @@ mod tests {
         assert_eq!(outer, before, "not even where it leads");
     }
 
+    /// A folder sunk under `top` deeper than a path may name, holding a
+    /// file and closed to its owner's writes. A taking reaches it through
+    /// the folders it holds open and can't empty it, and can't name it by
+    /// its path to make it writable, as it can't make writable a folder
+    /// of another account. What comes back opens it again.
+    #[cfg(unix)]
+    fn sunk_past_a_paths_reach(top: &Path) -> fs::File {
+        use rustix::fs::{Mode, OFlags};
+        use std::os::unix::fs::PermissionsExt;
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        let mut folder = rustix::fs::open(top, flags, Mode::empty()).expect("opened");
+        let name = "d".repeat(200);
+        for _ in 0..30 {
+            rustix::fs::mkdirat(&folder, name.as_str(), Mode::from_raw_mode(0o700)).expect("made");
+            folder =
+                rustix::fs::openat(&folder, name.as_str(), flags, Mode::empty()).expect("opened");
+        }
+        let made = OFlags::WRONLY | OFlags::CREATE | OFlags::CLOEXEC;
+        rustix::fs::openat(&folder, "held", made, Mode::from_raw_mode(0o600)).expect("written");
+        let folder = fs::File::from(folder);
+        folder
+            .set_permissions(fs::Permissions::from_mode(0o500))
+            .expect("closed");
+        folder
+    }
+
+    // A scratch's own folder is the node's wherever a link laid the
+    // first thing in it, and the account its sessions ran as is asked to
+    // shed what the node's taking left: it reads the scratch by its
+    // group alone. Its group's bits are judged everywhere, and the bit
+    // that passes its group on wherever this system keeps one.
+    #[cfg(unix)]
+    #[test]
+    fn a_taking_that_sticks_leaves_the_scratch_open_to_its_group() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir(&scratch).expect("made");
+        if let Err(why) = crate::stand_in::folder_set_to(&scratch, 0o2770) {
+            let unjudged = format!("a taking that sticks: no setgid bit to keep: {why}\n");
+            io::stderr()
+                .write_all(unjudged.as_bytes())
+                .expect("said past what a run holds back");
+            fs::set_permissions(&scratch, fs::Permissions::from_mode(0o770)).expect("shared");
+        }
+        let mode = || fs::metadata(&scratch).expect("there").permissions().mode() & 0o7777;
+        let shared = mode();
+        let sunk = sunk_past_a_paths_reach(&scratch);
+
+        let taken = take_away_keeping_aside(&scratch, &Said(false));
+        let left = mode();
+        sunk.set_permissions(fs::Permissions::from_mode(0o700))
+            .expect("opened again");
+
+        assert!(
+            matches!(taken, Removal::Stuck(_)),
+            "wanted the taking stuck on a folder closed to its owner's writes, which \
+             an account that empties one whatever its mode, as root does, can't \
+             judge: {taken:?}"
+        );
+        assert_eq!(
+            shared & 0o070,
+            0o070,
+            "the scratch was laid for its group to work in: {shared:o}"
+        );
+        assert_eq!(
+            left, shared,
+            "a taking that sticks leaves the scratch's mode as it was, its group's bits \
+             among them: {left:o} where it was {shared:o}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_scratch_held_writable_loses_no_bit_of_its_mode_meanwhile() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir(&scratch).expect("made");
+        fs::set_permissions(&scratch, fs::Permissions::from_mode(0o570)).expect("read-only");
+        let mode = || fs::metadata(&scratch).expect("there").permissions().mode() & 0o7777;
+        let before = mode();
+
+        let (handle, had) = held_writable(&scratch).expect("held");
+        let meanwhile = mode();
+        handle.set_permissions(had).expect("given back");
+
+        assert_eq!(
+            meanwhile,
+            before | 0o700,
+            "held writable it gains its owner's bits and loses none: {meanwhile:o} where it \
+             was {before:o}"
+        );
+        assert_eq!(
+            mode(),
+            before,
+            "and it is given back the mode it had: {before:o}"
+        );
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn a_file_held_open_inside_is_found_and_once_closed_is_not() {
@@ -629,5 +742,27 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert!(!Processes.inside(dir.path()), "and once closed, nothing is");
+    }
+
+    // A folder made writable gives its owner all it needs to empty it,
+    // whatever its mode kept from the owner before.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_only_its_group_could_write_is_made_writable_to_go() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let closed = scratch.join("gate");
+        fs::create_dir_all(&closed).expect("made");
+        fs::write(closed.join("run.log"), "a run\n").expect("written");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o070)).expect("closed");
+
+        let taken = take_away(&scratch, &Said(false));
+
+        assert!(
+            matches!(taken, Removal::Removed),
+            "wanted a folder its owner had no bit of made writable and taken, not {taken:?}"
+        );
+        assert!(!scratch.exists(), "and nothing of the scratch is left");
     }
 }

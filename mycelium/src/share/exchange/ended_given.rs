@@ -29,6 +29,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 
+use super::super::moved::wrote;
 use super::ended_owed::OWED_AT_ONCE;
 use super::{Exchange, Ledgers, Places, Say, has_ended, readme_at};
 
@@ -359,6 +360,9 @@ impl Exchange {
                 }
             }
         }
+        // Taken and laid holding no gifts, so no look goes on by
+        // what it remembers of them.
+        wrote(&self.places.state);
         let escaped = |names: &[String]| crate::declared::controls_escaped(&names.join(", "));
         if !taken.is_empty() {
             said!(

@@ -270,7 +270,7 @@ describe("the clock a start sets, over a look whose file is written again", () =
 			peer,
 			transport: { send: () => undefined },
 			seen: new Set<string>(),
-			presences: { listed: () => [] },
+			presences: { listed: () => [], all: () => [] },
 		} as unknown as MeshState;
 		return { m, peer, told };
 	}
