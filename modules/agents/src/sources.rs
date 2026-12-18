@@ -619,19 +619,12 @@ impl Inputs {
     /// that left have, so one to an ask lowered is said as that. An
     /// answer once turned back that the asks heard leave owed again
     /// is let go before it is handed (wants/kept/turned/again.rs).
-    /// An answer its session took is weighed last against when that
-    /// session's presence was written, the asks that left being gone
-    /// by then (`wants/kept/answer_held.rs`).
     fn keep_wants_read(&mut self, ms: i64, paths: &Paths) {
         let talks = self.talks.records().map(|(_, one)| one);
         self.kept_wants.turned_back(talks, ms);
         self.keep_wants(ms, paths);
         let said = self.kept_wants.turned_said();
-        let kept = self.kept_wants.turned_kept(ms);
-        let read = self
-            .kept_wants
-            .answers_read(&listed_written(&self.sessions));
-        for line in said.into_iter().chain(kept).chain(read) {
+        for line in said.into_iter().chain(self.kept_wants.turned_kept(ms)) {
             eprintln!("{line}");
         }
         self.write_kept_wants(paths);
@@ -1475,27 +1468,6 @@ fn near_listed(sessions: &Held) -> Vec<String> {
     let all = sessions.records().map(|(_, one)| Session(one));
     let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
     wants::kept::listed_near(&live)
-}
-
-/// When the presence of each address the node's listing has was last
-/// written, by that address in capitals: the time its session's
-/// harness stamps it with (`at`), the newest where more than one
-/// session not ended says a presence under the address. An address
-/// whose presence bears no such time is not among them.
-fn listed_written(sessions: &Held) -> HashMap<String, i64> {
-    let mut written = HashMap::new();
-    for (_, one) in sessions.records() {
-        let one = Session(one);
-        let at = one
-            .presence()
-            .and_then(|presence| clock::ms_of(&presence["at"]));
-        let Some(at) = at.filter(|_| ended_at(one).is_none()) else {
-            continue;
-        };
-        let newest = written.entry(capitals(one.address())).or_insert(at);
-        *newest = at.max(*newest);
-    }
-    written
 }
 
 /// The sessions the node's listing has saying a presence under each
@@ -5464,59 +5436,6 @@ pub(crate) mod tests {
             marked.as_ref().map(|mark| (&mark["why"], &mark["times"])),
             Some((&json!(why), &json!(1))),
             "an answer its session turned back didn't mark the ask served: {marked:?}"
-        );
-        let _ = fs::remove_dir_all(&folder);
-    }
-
-    /// An answer in reach its session took holds its ask through the
-    /// loop until that session's presence is written after the taking
-    /// (`wants/kept/answer_held.rs`): the talk's line times the taking,
-    /// the listing's presence says when it was written, and a presence
-    /// older than the taking leaves the ask said held, where one
-    /// written after it that asks the same still ends that.
-    #[test]
-    fn an_answer_its_session_took_holds_the_ask_until_its_presence_is_written_after() {
-        let folder = std::env::temp_dir().join(format!("agents-read-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
-        let paths = paths_in(&folder);
-        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
-        let mut inputs = Inputs::default();
-        let asking = |changed: i64, written: i64| {
-            let mut record = skiff_asking();
-            record["changed"] = json!(changed);
-            record["presence"]["at"] = json!(clock::text_of(written));
-            Heard::Sessions(json!({"records": [record]}))
-        };
-        let want = "question@2026-12-15T12:00:00.000Z";
-        let held = |inputs: &Inputs, ms: i64| {
-            let mut served = crate::served::Served::default();
-            served.take(inputs.made_as(u128::try_from(ms).unwrap_or(0)));
-            let record = served.get(&format!("answer-held:agents:SKIFF:{want}"));
-            (record.is_some(), served.get("want:agents:SKIFF").is_some())
-        };
-        let _ = heard(&mut inputs, asking(1, NOON), NOON);
-        let talk = "answer-1797336001000-1";
-        let chose = json!({"want": want, "value": "ebb"});
-        let took = Heard::WantTaken(
-            "SKIFF".to_owned(),
-            want.to_owned(),
-            Some(talk.to_owned()),
-            chose,
-        );
-        let _ = heard(&mut inputs, took, NOON + 1_000);
-        let talks = Heard::Talks(json!({"records": [{"key": format!("talk:SKIFF/{talk}"),
-            "address": "SKIFF", "id": talk,
-            "lines": [{"stage": "delivered", "at": clock::text_of(NOON + 2_000)}]}]}));
-        let _ = heard(&mut inputs, talks, NOON + 2_100);
-        let _ = heard(&mut inputs, asking(2, NOON + 1_500), NOON + 2_200);
-        let older = held(&inputs, NOON + 2_200);
-        let _ = heard(&mut inputs, asking(3, NOON + 2_500), NOON + 3_000);
-        assert_eq!(
-            (older, held(&inputs, NOON + 3_000)),
-            ((true, true), (false, true)),
-            "as (the ask said held, its want served) once its session said it took his \
-             answer: its presence written before the taking, and one written after it \
-             asking the same still"
         );
         let _ = fs::remove_dir_all(&folder);
     }

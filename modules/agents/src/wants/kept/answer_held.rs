@@ -39,26 +39,11 @@
 //! until it reads the answer just the same, its want served all the
 //! while. So such an ask is said too, from the node's taking of his
 //! answer until its session says how the answer went on the talk it
-//! named (receipts.rs), and one turned back stands saying so
-//! (turned.rs). Only an ask of one thing, whose answer named a talk,
-//! is said so: with a thing beside it he has more to answer, and
-//! with no talk no receipt would ever end it.
-//!
-//! A session's word that it took the answer reaches the daemon a
-//! moment before the presence that asks no more reaches anybody, so
-//! an ask said no more at that word showed for the moment between.
-//! The word is weighed against the presence instead, each by the
-//! time its session wrote it at (`Kept::answers_read`): a presence
-//! written before the taking ends nothing, and the first written
-//! after it settles the ask, whichever it says. It names the raising
-//! no more, and the ask leaves as any does, with no gap. It names
-//! the same raising still, and the ask is his again: said held no
-//! more, it stands among what waits on him, ringing nothing, and the
-//! journal says so once, by session, so that how often a session
-//! reads his answer and asks on is counted and not guessed. Where
-//! the taking or the presence bears no time, nothing tells the
-//! later, and the taking ends the wait as it did before, said in
-//! the journal the same way where the ask stands again.
+//! named (receipts.rs): read, the ask is said no more, so one its
+//! session took and asks on is his again, and one turned back stands
+//! saying so (turned.rs). Only an ask of one thing, whose answer
+//! named a talk, is said so: with a thing beside it he has more to
+//! answer, and with no talk no receipt would ever end it.
 //!
 //! What it doesn't do, each known:
 //! - A session moved or started again says its ask under a since of
@@ -69,15 +54,7 @@
 //!   session has still to read, and that ask shows until it does.
 //! - Between his answer in reach and the making that hears the node
 //!   took it, nothing is said yet.
-//! - A session that says it took his answer and then writes no
-//!   presence again is said held for as long as its ask is kept:
-//!   nothing ends the wait by time.
-//! - The shell hears a presence from the node and the ask's leaving
-//!   from here, so where the second reaches it first, the ask shows
-//!   until the first does.
 //! - A shell older than the kind watches none of them.
-
-use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
@@ -88,18 +65,6 @@ use crate::session::Session;
 /// The record kind each such ask is said as: never a want, and with
 /// no row of its own.
 pub const KIND: &str = "answer-held";
-
-/// What the journal says of an ask that stands again once its
-/// session took his answer, after the ask's name and before why.
-const BACK: &str = "waits on the person again after its session took their answer";
-
-/// Why such an ask stands again: a presence of its session's
-/// written after the taking asks it still.
-const ASKS_STILL: &str = "its presence written since asks it still";
-
-/// Why it stands again where no time tells the later of the taking
-/// and the presence.
-const UNTIMED: &str = "no time says whether its presence was written since";
 
 impl Kept {
     /// A record for each ask kept of which he answered every thing,
@@ -141,8 +106,8 @@ impl Kept {
     }
 
     /// Whether `one` is an ask of one thing that he answered in
-    /// reach, the node taking his answer as it was steered, which its
-    /// session is not yet known to ask having read the answer.
+    /// reach, the node taking his answer as it was steered, of which
+    /// its session has yet to say that it read the answer.
     fn steered_unread(&self, one: &Stood) -> bool {
         let alone = one.record["also"].as_array().is_none_or(Vec::is_empty);
         !one.beside() && alone && self.steered.holds(one) && one.turned.awaits_reading()
@@ -152,33 +117,6 @@ impl Kept {
     /// kept, or is with its session unread.
     fn said_held(&self, one: &Stood) -> bool {
         self.answered_whole(one) || self.steered_unread(one)
-    }
-
-    /// Ends the wait on each session that said it took his answer,
-    /// once the asks were heard, `written` being when each session's
-    /// presence was last written, by its address in capitals: where
-    /// that presence is the later, or where nothing tells the later
-    /// (`Tie::reads_past`). An ask that left at this making is no
-    /// longer kept, so what is left of an answer in reach is an ask
-    /// its session asks still: it is said held no more, and the
-    /// journal's line of it is given. An answer kept and handed is
-    /// the keep's own until its ask leaves, and is said nothing of.
-    #[must_use = "its lines are the journal's"]
-    pub fn answers_read(&mut self, written: &HashMap<String, i64>) -> Vec<String> {
-        let mut lines = Vec::new();
-        for at in 0..self.asks.len() {
-            let held = self.steered_unread(&self.asks[at]);
-            let one = &mut self.asks[at];
-            let written = written.get(&one.address).copied();
-            let Some(timed) = one.turned.reads_past(written) else {
-                continue;
-            };
-            if held {
-                let why = if timed { ASKS_STILL } else { UNTIMED };
-                lines.push(format!("{} {BACK}: {why}", one.named()));
-            }
-        }
-        lines
     }
 
     /// Whether what `session` asks now is an ask said held: one kept
@@ -201,16 +139,12 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
     use serde_json::{Value, json};
 
     use super::super::tests::{
         AT, NOON, answered_unheard, asks, beside, served, two_of_three_answered,
     };
     use super::super::{Gave, Heard, Kept};
-    use crate::clock::text_of;
-    use crate::receipts;
     use crate::session::Session;
 
     /// What `kept` serves of `made` by kind: how many wants, and each
@@ -376,29 +310,10 @@ mod tests {
     /// asking `asked` and the node's talks being `talks`: the
     /// receipts read, then the asks heard, as the loop makes one.
     fn made(kept: &mut Kept, asked: &[Value], talks: &[Value], now_ms: i64) -> (usize, Vec<Value>) {
-        made_with(kept, asked, talks, None, now_ms).0
-    }
-
-    /// That making with SKIFF's presence last written at `written`,
-    /// none where it bears no time: what `kept` says after it, and
-    /// the journal's lines of the asks that stand again, the answers
-    /// read once the asks were heard, as the loop reads them.
-    fn made_with(
-        kept: &mut Kept,
-        asked: &[Value],
-        talks: &[Value],
-        written: Option<i64>,
-        now_ms: i64,
-    ) -> ((usize, Vec<Value>), Vec<String>) {
         kept.turned_back(talks.iter(), now_ms);
         let _ = served(kept, asked, Heard::Without, now_ms);
         let _ = kept.turned_said();
-        let written: HashMap<String, i64> = written
-            .map(|at| ("SKIFF".to_owned(), at))
-            .into_iter()
-            .collect();
-        let lines = kept.answers_read(&written);
-        (said(kept, asked), lines)
+        said(kept, asked)
     }
 
     /// What SKIFF's session wrote of the answer under `TALK`: `stage`,
@@ -503,147 +418,6 @@ mod tests {
             [false, true, false],
             "as whether SKIFF, heard, asks what he answered: before his answer, once \
              the node took it, and once its session said it read it"
-        );
-    }
-
-    /// When SKIFF's session said it took the answer under `TALK`,
-    /// by its own clock.
-    const TOOK: i64 = NOON + 4_000;
-
-    /// What SKIFF's session wrote of the answer under `talk` at
-    /// `TOOK`: that it was delivered, and when.
-    fn took(talk: &str) -> Value {
-        json!({"address": "skiff", "id": talk,
-            "lines": [{"stage": "delivered", "at": text_of(TOOK)}]})
-    }
-
-    /// The journal's line of SKIFF's ask standing again after its
-    /// session took his answer, for `cause`.
-    fn back(cause: &str) -> String {
-        format!(
-            "agents: SKIFF's question at {AT} waits on the person again after its session \
-             took their answer: {cause}"
-        )
-    }
-
-    /// A session says it took his answer a moment before the presence
-    /// that asks no more reaches anybody, and the ask said held no
-    /// more at that word showed for the moment between (DM2UB0,
-    /// 2026-12-18). The word is weighed against the presence by their
-    /// own times: a presence written before the taking, or at its very
-    /// millisecond, ends nothing, though the node's talks drop the
-    /// receipt meanwhile, and the one written after that names the ask
-    /// no more takes it away with nothing said.
-    #[test]
-    fn an_answer_read_in_reach_holds_its_ask_until_a_presence_written_after() {
-        let asked = [asks("SKIFF", AT, "aa")];
-        let mut kept = steered(&asked, Some(TALK));
-        let read = [took(TALK)];
-        let stood = [
-            made_with(&mut kept, &asked, &read, Some(NOON), TOOK + 100),
-            made_with(&mut kept, &asked, &[], Some(TOOK), TOOK + 1_000),
-            made_with(&mut kept, &[], &[], Some(TOOK + 1_500), TOOK + 2_000),
-        ];
-        let held = ((1, vec![skiff_held()]), Vec::new());
-        assert_eq!(
-            stood,
-            [held.clone(), held, ((0, Vec::new()), Vec::new())],
-            "an ask answered in reach, as ((wants served, asks said held), the journal's \
-             lines) at: its session's word that it took the answer, its presence older; \
-             a second on, that word gone and its presence written at the taking's own \
-             millisecond; and its presence written after, asking no more"
-        );
-    }
-
-    /// A session that took his answer and asks the same thing still
-    /// is never hidden: the first presence written after the taking
-    /// that names the raising ends the wait, the ask stands again
-    /// among what waits on him, and the journal says so once, by
-    /// session, so that how often it happens is counted.
-    #[test]
-    fn an_ask_its_session_read_and_asks_still_stands_again_said_once() {
-        let asked = [asks("SKIFF", AT, "aa")];
-        let asking = json!({"presence": {"addresses": ["skiff"], "session": "s-1",
-            "wants": {"kind": "question", "since": AT}}});
-        let mut kept = steered(&asked, Some(TALK));
-        let read = [took(TALK)];
-        let first = made_with(&mut kept, &asked, &read, Some(NOON), TOOK + 100);
-        let held = kept.holds_answer_for(Session(&asking));
-        let stood = [
-            first,
-            made_with(&mut kept, &asked, &read, Some(TOOK + 1), TOOK + 1_000),
-            made_with(&mut kept, &asked, &read, Some(TOOK + 2_000), TOOK + 3_000),
-        ];
-        let again = ((1, Vec::new()), Vec::new());
-        assert_eq!(
-            (stood, held, kept.holds_answer_for(Session(&asking))),
-            (
-                [
-                    ((1, vec![skiff_held()]), Vec::new()),
-                    (
-                        (1, Vec::new()),
-                        vec![back("its presence written since asks it still")]
-                    ),
-                    again
-                ],
-                true,
-                false
-            ),
-            "an ask its session took the answer to and asks still, as ((wants served, \
-             asks said held), the journal's lines) at: the taking, its presence older; \
-             its presence written a millisecond after; and two seconds on; then whether \
-             its session's own standing read it as answered at the first and at the last"
-        );
-    }
-
-    /// Where the taking or the presence bears no time, nothing tells
-    /// which is the later, and the taking ends the wait as it did: the
-    /// ask its session asks still stands again at once, said so, and
-    /// one it asks no more leaves with nothing said.
-    #[test]
-    fn a_taking_or_a_presence_that_bears_no_time_ends_the_wait_at_the_taking() {
-        let asked = [asks("SKIFF", AT, "aa")];
-        let untimed = [went("delivered", "")];
-        let read = [took(TALK)];
-        let after = Some(TOOK + 5_000);
-        let stood = [
-            made_with(
-                &mut steered(&asked, Some(TALK)),
-                &asked,
-                &untimed,
-                after,
-                TOOK,
-            ),
-            made_with(&mut steered(&asked, Some(TALK)), &asked, &read, None, TOOK),
-            made_with(&mut steered(&asked, Some(TALK)), &[], &read, None, TOOK),
-        ];
-        let said = back("no time says whether its presence was written since");
-        let again = ((1, Vec::new()), vec![said]);
-        assert_eq!(
-            stood,
-            [again.clone(), again, ((0, Vec::new()), Vec::new())],
-            "as ((wants served, asks said held), the journal's lines) once its session \
-             said it took the answer: the taking bearing no time, the presence bearing \
-             none, and the presence bearing none of an ask it asks no more"
-        );
-    }
-
-    /// An answer kept and handed later is the daemon's to keep until
-    /// its ask leaves, so its ask is said held whatever its session's
-    /// presence says after the taking, and nothing is said of it.
-    #[test]
-    fn a_kept_answer_its_session_read_holds_its_ask_past_a_later_presence() {
-        let asked = [asks("SKIFF", AT, "aa")];
-        let mut kept = answered_unheard("aa");
-        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3_000);
-        let _ = kept.given("SKIFF", &Gave::Took);
-        let read = [took(&receipts::minted(NOON + 3_000))];
-        assert_eq!(
-            made_with(&mut kept, &asked, &read, Some(TOOK + 1_000), TOOK + 2_000),
-            ((0, vec![skiff_held()]), Vec::new()),
-            "as ((wants served, asks said held), the journal's lines) of an ask whose \
-             kept answer its session said it took, its presence written a second after \
-             asking it still"
         );
     }
 }

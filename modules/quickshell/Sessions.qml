@@ -192,8 +192,7 @@ Singleton {
     // for one; a presence says its ask on all the same until its session reads the
     // answer, seconds for most and minutes for one compacting. It says so too of an ask
     // he answered in reach, whose answer went to its session at once and is kept by
-    // nobody, until that session has said it took the answer and a presence of its
-    // written after that is heard: that ask's want is served on.
+    // nobody, until that session says it read the answer: that ask's want is served on.
     readonly property var answersHeld: {
         void heldWatch.revision;
         const by = {};
