@@ -5,9 +5,11 @@
 //! in the tree. So the lane begins in a tree this machine cuts for
 //! what its asker's tree was cut of, the zone or the repository the
 //! node keeps with that hold's lines, as one placed on a machine
-//! beside does. Where the hold was cut no tree, this machine declares
-//! no way to cut one of that, or the lane would be strict, it begins
-//! in its asker's hold's folder.
+//! beside does. Where the hold was cut no tree it begins in its
+//! asker's hold's folder. Where this machine declares no way to cut
+//! one of that, or the lane would be strict, it begins there too on
+//! a machine whose node runs its sessions itself, and with no
+//! repository where a launcher runs them (`begins_own.rs`).
 
 use super::super::super::super::Shared;
 use super::super::super::super::tree_again::Tree;
@@ -126,11 +128,13 @@ async fn a_lane_the_placing_leaves_here_begins_in_a_tree_cut_for_its_askers_zone
 }
 
 // A machine that declares no way to cut a tree can cut the lane
-// none, so it begins in its asker's hold's folder.
+// none, so it begins in its asker's hold's folder, where the node
+// runs its sessions itself and says no home of another account's.
 #[tokio::test]
 async fn a_lane_naming_nothing_from_a_hold_cut_a_tree_begins_in_its_folder_where_none_is_cut() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
+    skiff.launches_home = None;
     cut_a_zone(&mut skiff, dir.path());
     cuts_none(&skiff);
     let sprouted = match sprouts(&skiff, naming_nothing()).await {
@@ -148,11 +152,13 @@ async fn a_lane_naming_nothing_from_a_hold_cut_a_tree_begins_in_its_folder_where
 
 // A machine that cuts a zone's tree and declares no program for a
 // repository cuts no tree of one, so the lane of a hold whose tree
-// is of a repository begins in its asker's hold's folder.
+// is of a repository begins in its asker's hold's folder, where the
+// node runs its sessions itself.
 #[tokio::test]
 async fn a_lane_of_a_hold_cut_a_repositorys_tree_begins_in_its_folder_where_none_is_cut_of_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
+    skiff.launches_home = None;
     cut_a_repository(&mut skiff, dir.path());
     let sprouted = match sprouts(&skiff, naming_nothing()).await {
         Ok(sprouted) => sprouted,
@@ -170,7 +176,7 @@ async fn a_lane_of_a_hold_cut_a_repositorys_tree_begins_in_its_folder_where_none
 // A lane in a tree a machine cuts begins in the agent fence, and a
 // hold its node says runs strictly fenced sprouts none there. Its
 // lane that names nothing is not refused for the tree its hold was
-// cut: it begins strict below that hold, in its folder.
+// cut: it begins strict below that hold, and no tree is cut.
 #[tokio::test]
 async fn a_strict_holds_lane_naming_nothing_begins_below_it_though_its_hold_was_cut_a_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
