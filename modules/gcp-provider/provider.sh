@@ -1569,20 +1569,26 @@ reach() {
   # so no tunnel stands for a place no window is joined to, and a window
   # rejoining at once finds it; a link's and the runs' keep ten minutes.
   # A link, as mycelium compressed, is given a master of its own where
-  # the place's newest is past half an hour, so its tunnel is at most
+  # the place's newest is past five hours, so its tunnel is at most
   # that much older than the link and the node plans by the link's own
   # age: IAP ends a tunnel at its twelfth hour, and every link riding it
   # with it (K205V7 752d7215; PUR3W9 4e02f08e), so a link moves itself
-  # before then (20JEF4 d0e8b381). Half an hour rather than every time,
-  # so a link that comes up and falls again rides the one master (KP0L6A
-  # 3aa97734). Any other call rides the newest unless it is past eleven
+  # before then (20JEF4 d0e8b381), five and a half hours old and at most
+  # 66 minutes on, its tunnel then eleven hours 36 minutes at most. Five
+  # hours rather than every time, so a link that comes up and falls again
+  # rides the one master (KP0L6A 3aa97734), and rather than half an hour,
+  # so a link begun again for its far end's newer build does too: 38 of
+  # the 70 tunnels home opened in an hour were masters made for such a
+  # link, a gcloud each (GEC99M 1fc3502b). A link the node hands on is
+  # past five and a half hours, so its successor is given a master of
+  # its own. Any other call rides the newest unless it is past eleven
   # hours, so none begins on a tunnel in its last hour (KP0L6A 6e1092d5).
   local rides=${user} persist=10m fresh=39600 tag=''
   if [[ "${user}" = mycelium && "${compression}" != yes ]]; then
     rides=joins
     persist=10
   elif [[ "${user}" = mycelium ]]; then
-    fresh=1800
+    fresh=18000
     tag=l
   fi
   shared "${name}" "${rides}"

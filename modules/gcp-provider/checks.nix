@@ -412,7 +412,7 @@ onLinux {
   # how its WebSocket closed or an error, a master keeps its own words in
   # a file, and one ended for its silence is said in a line
   # (modules/gcp-provider/a-tunnel-file-outlives-no-tunnel.sh). A link is
-  # given a master of its own past half an hour, any other call past
+  # given a master of its own past five hours, any other call past
   # eleven hours, the older left to its riders, and `masters` says each
   # (modules/gcp-provider/a-link-rides-a-tunnel-of-its-own-age.sh). A
   # provider of one machine type offers and makes only that type, and

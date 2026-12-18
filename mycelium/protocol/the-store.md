@@ -1146,9 +1146,10 @@ through a provider's program is, since a tunnel into the machine it
 reaches may end at an hour its provider sets, as one does at its
 twelfth, and the link with it, and a way over SSH alone is not, so its
 link is never handed on and nothing that crosses it is dropped to move
-it. Once the link of a way that ends is ten hours old, and up to forty
-minutes more that the way's name alone gives, so that links begun
-together move apart, the node dials the way a second time, in its turn
+it. Once the link of a way that ends is five and a half hours old, and
+up to forty minutes more that the way's name alone gives, so that
+links begun together move apart, the node dials the way a second time,
+in its turn
 of the node's dials, and runs the link that comes of it beside the
 first. The newer asks for the machine's claim as any newer link does,
 the older lets it go and lays no mark, as above, and the node goes on
