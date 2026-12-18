@@ -30,14 +30,16 @@ expect() {
   shift 2
   "$@" > "${scratch}/out" 2> "${said}" || ended=$?
   if [[ ${ended} != "${code}" ]]; then
-    echo "${what}: ended ${ended}, not ${code}; it said: $(cat "${said}")"
+    echo "${what}: ended ${ended}, not ${code}; it said:"
+    cat "${said}"
     exit 1
   fi
 }
 # Hold what the last command said on stderr to some words.
 says() {
   grep -qF -- "$1" "${said}" || {
-    echo "it didn't say «$1» but: $(cat "${said}")"
+    echo "it didn't say «$1» but:"
+    cat "${said}"
     exit 1
   }
 }
@@ -159,6 +161,28 @@ expect 0 "a file that can't be read" hold "${between}"
 says "can't be read"
 rmdir "${holds}"
 
+# A ref of the repository's that stops a commit for every machine.
+stopped() {
+  PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${repo}/.git \
+    bash "${held}" "${holds}" git refs/judged/not
+}
+expect 1 "a ref that names nothing" stopped "${cure}"
+git -C "${repo}" update-ref refs/judged/not "${between}"
+expect 0 "a version that holds the commit the ref stops" stopped "${cure}"
+says "refs/judged/not stops ${between:0:12}"
+expect 0 "the very commit the ref stops" stopped "${between}"
+expect 1 "a version from before the commit the ref stops" stopped "${change}"
+expect 1 "a ref nobody asked of" hold "${cure}"
+blob=$(git -C "${repo}" hash-object -w --stdin <<< "no commit")
+git -C "${repo}" update-ref refs/judged/not "${blob}"
+expect 0 "a ref that names no commit" stopped "${cure}"
+says "which git can't place"
+echo "every - DM2UB0 a sitting is open" > "${holds}"
+git -C "${repo}" update-ref -d refs/judged/not
+expect 0 "a line that holds with no ref standing" stopped "${cure}"
+says "held by DM2UB0"
+rm "${holds}"
+
 ## How the swap went for the hosts.
 
 units=${scratch}/units
@@ -166,8 +190,9 @@ bin=${scratch}/bin
 mkdir -p "${units}" "${bin}"
 # systemd, as far as the reading asks it: how a unit stands, from a file
 # named for it, and the failed units, from one file.
+shell=$(command -v bash)
 cat > "${bin}/systemctl" << EOF
-#!$(command -v bash)
+#!${shell}
 case "\$2" in
   show) cat "${units}/\$3" ;;
   list-units) cat "${units}/failed" ;;
@@ -194,7 +219,8 @@ before() {
 
 before
 grep -qx 'pi-host-work-attended active 10 0' "${scratch}/before" || {
-  echo "the reading before said: $(cat "${scratch}/before")"
+  echo "the reading before said:"
+  cat "${scratch}/before"
   exit 1
 }
 expect 0 "hosts as they were, after a swap that restarts none" read_as after no

@@ -5,13 +5,14 @@
 #
 # A swap that changes the hosts' own code restarts them, with every
 # session they hold. So the guard says whether a swap does
-# (restarts-hosts.sh), holds it while a line somebody wrote holds its
-# version (held.sh), holds one that restarts until the account's shell
-# has said its person is away and no call is on, on a machine that
-# names the shell's mark (away.sh; someone on a call types nothing, so
-# the mark alone would read them as gone), and reads how the hosts stand once it is made, turning it
-# back where one fell (read.sh). What else a machine's swaps wait on is
-# the machine's to add to the same guard, in
+# (restarts-hosts.sh), holds it while a line somebody wrote, or a ref
+# of the harness's repository the machine names, holds its version
+# (held.sh), holds one that restarts until the account's shell has said
+# its person is away and no call is on, on a machine that names the
+# shell's mark (away.sh; someone on a call types nothing, so the mark
+# alone would read them as gone), and reads how the hosts stand once it
+# is made, turning it back where one fell (read.sh). What else a
+# machine's swaps wait on is the machine's to add to the same guard, in
 # `jitsusama.pi-packages.guards`: the lists join.
 #
 # Linux alone, where the hosts are units of systemd's, and only where
@@ -106,6 +107,16 @@ in
       default = "${config.xdg.stateHome}/pi/harness-holds";
       defaultText = lib.literalExpression ''"''${config.xdg.stateHome}/pi/harness-holds"'';
     };
+    stoppedBy = lib.mkOption {
+      description = ''
+        A ref of the harness's repository that stops a commit for every
+        machine at once: while it names one, a swap waits where its
+        version holds that commit. Left null, no ref is read.
+      '';
+      type = lib.types.nullOr (lib.types.strMatching "refs/[A-Za-z0-9._/-]+");
+      default = null;
+      example = "refs/judged/not";
+    };
     readsFor = lib.mkOption {
       description = ''
         How long the reading after a swap waits for the hosts to be back
@@ -129,7 +140,8 @@ in
             "${held}"
             cfg.holds
             (lib.getExe pkgs.git)
-          ];
+          ]
+          ++ lib.optional (cfg.stoppedBy != null) cfg.stoppedBy;
           why = "a hold stands on this version";
         }
       ]

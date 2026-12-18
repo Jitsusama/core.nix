@@ -48,6 +48,7 @@ let
       says = "away";
       seconds = 60;
     };
+    stoppedBy = "refs/judged/not";
   };
   guard = guardOf sat;
   # The command among those a swap waits on that is said to wait for
@@ -58,7 +59,8 @@ in
 onLinux {
   # An account with pi hosts guards its harness: whether a swap restarts
   # them is asked of the node pi runs on, a hold's line is read from the
-  # one file under the account's state whatever the swap, the shell's
+  # one file under the account's state whatever the swap, with the ref
+  # the machine says stops a commit, the shell's
   # mark and a call are asked only of a swap that restarts and only
   # where the machine names the mark, and the reading after is given every host's unit
   # and its own seconds, with room past them before it is stopped. An
@@ -72,13 +74,15 @@ onLinux {
       plain = account workstation;
     in
     holds "an-account-with-pi-hosts-guards-its-harness"
-      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; or an account with no hosts guards its harness."
+      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; or an account with no hosts guards its harness."
       (
         lib.length guard.restarts == 2
         && lib.elemAt guard.restarts 1 == lib.getExe sat.jitsusama.pi-packages.node
         && held != null
         && !held.restarting
         && lib.elemAt held.command 1 == "/home/someone/.local/state/pi/harness-holds"
+        && lib.last held.command == "refs/judged/not"
+        && lib.length (waitsFor unsat "a hold stands").command == 3
         && away != null
         && away.restarting
         &&

@@ -21,7 +21,15 @@
 # in any other shape, and a HELD git can't place all hold, since a swap
 # not made loses nothing.
 #
-#   held.sh FILE GIT
+#   held.sh FILE GIT [REF]
+#
+# REF, where given, is a ref of the harness's repository that holds for
+# every machine at once: while it names a commit, a version that holds
+# that commit is held, as whoever pushes it found the commit bad on the
+# machines that took it first. The mirror fetches every ref at each
+# update, so the ref is read there, as fresh as the version built. A
+# ref that names nothing holds nothing, and one that names no commit
+# git can place holds.
 #
 # The version built is read from PI_PACKAGES_TO_COMMIT, and its history
 # from PI_PACKAGES_MIRROR, the package's mirror.
@@ -48,16 +56,35 @@ git=$2
 built=${PI_PACKAGES_TO_COMMIT:?"the version built isn't named"}
 mirror=${PI_PACKAGES_MIRROR:?"the package's mirror isn't named"}
 
-[[ -e ${file} ]] || free
-[[ -f ${file} && -r ${file} ]] || holds "${file} can't be read"
+ref=${3:-}
 
 whole='^[0-9a-f]{40}$'
-# Whether the version built holds a commit: 0 that it does, 1 that it
-# doesn't, and git's own failing where it can't place the commit.
-built_holds() {
+# Whether the version built holds a commit, left in `placed`: 0 that it
+# does, 1 that it doesn't, and git's own ending where it can't place
+# the commit.
+placed=0
+place() {
+  placed=0
   GIT_NO_REPLACE_OBJECTS=1 "${git}" --git-dir="${mirror}" \
-    merge-base --is-ancestor "$1" "${built}" 2> /dev/null
+    merge-base --is-ancestor "$1" "${built}" 2> /dev/null || placed=$?
 }
+
+if [[ -n ${ref} ]]; then
+  # show-ref ends 1 for a ref that isn't there, and says nothing.
+  named=$("${git}" --git-dir="${mirror}" show-ref --verify --hash -- "${ref}" 2> /dev/null) \
+    || named=
+  if [[ -n ${named} ]]; then
+    place "${named}"
+    case ${placed} in
+      0) holds "${ref} stops ${named:0:12}, which this version holds" ;;
+      1) ;;
+      *) holds "${ref} names ${named:0:12}, which git can't place" ;;
+    esac
+  fi
+fi
+
+[[ -e ${file} ]] || free
+[[ -f ${file} && -r ${file} ]] || holds "${file} can't be read"
 
 number=0
 while IFS= read -r line || [[ -n ${line} ]]; do
@@ -70,8 +97,7 @@ while IFS= read -r line || [[ -n ${line} ]]; do
     holds "line ${number} of ${file} is no hold: a commit or every, a commit or -, who, and why"
   fi
   if [[ ${held} != every ]]; then
-    placed=0
-    built_holds "${held}" || placed=$?
+    place "${held}"
     case ${placed} in
       0) ;;
       1) continue ;;
@@ -79,8 +105,9 @@ while IFS= read -r line || [[ -n ${line} ]]; do
     esac
   fi
   # A cure git can't place yet hasn't landed, so the hold stands.
-  if [[ ${until} != - ]] && built_holds "${until}"; then
-    continue
+  if [[ ${until} != - ]]; then
+    place "${until}"
+    [[ ${placed} != 0 ]] || continue
   fi
   holds "held by ${by}: ${why}"
 done < "${file}"

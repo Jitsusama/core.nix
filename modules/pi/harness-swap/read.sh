@@ -96,10 +96,11 @@ while :; do
   waiting=0
   hosts=0
   for unit in "$@"; do
-    read -r _ was_state was_pid was_restarts < <(grep "^${unit} " "${before}") || {
+    was=$(grep "^${unit} " "${before}") || {
       echo "${unit} wasn't read before the swap" >&2
       exit 2
     }
+    read -r _ was_state was_pid was_restarts <<< "${was}"
     [[ ${was_state} == active ]] || continue
     hosts=$((hosts + 1))
     now=$(stands "${unit}")
