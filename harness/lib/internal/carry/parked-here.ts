@@ -43,7 +43,8 @@
  * It runs as the arrival does, as the session's account and at the
  * level its own pi runs at, outside any fence. So it writes what a pi
  * writes as it parks, in the harness's own state: the park's marker
- * (park-workflow), the cache carry and the warms sent while parked
+ * (park-workflow), the will of a timed wake (the fallow record's
+ * folder), the cache carry and the warms sent while parked
  * (compaction-workflow), and its one record in the hypha's scratch.
  * It reads the handover, which a fenced command can write, only as
  * parked-said.ts and parked-warm.ts say.
@@ -53,6 +54,8 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, realpathSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { delimiter, isAbsolute, join } from "node:path";
+import { flowFolder } from "../../mesh/own-flow.ts";
+import { dropWill, keepWill } from "../../mesh/own-wake.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { onRoom } from "../away/room.ts";
 import { neighbourLooks } from "../cache/neighbours.ts";
@@ -324,6 +327,8 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		command,
 		mark: (marker) => markParked(marker),
 		unmark: () => clearParked(session),
+		keepWill: (will) => keepWill(flowFolder(), will),
+		dropWill: () => dropWill(flowFolder(), session),
 		wake: wakeNamed(env, pid, onRoom(env)),
 		pid,
 		clock: {

@@ -18,6 +18,12 @@
  * tell a park that holds up and written nowhere: the landing marks
  * the session with those its node took with its presence.
  *
+ * Where it is to wake at a time, `wakesAt`, its will says who signs
+ * it and when it last heard (`willCell`, `willSince`), the two said
+ * together and never without the time: a pack from before them says
+ * the time alone. The landing keeps the will only where its signer is
+ * an address the session's own presence names (parked-lands.ts).
+ *
  * Its `flags` reach a pi started outside any fence, by its node at a
  * wake or by the landing itself where it doesn't park. So only the
  * flags that choose a model are kept, each with a word a node would
@@ -60,6 +66,12 @@ export interface ParkedCame {
 	readonly goesOn?: true;
 	/** The instant a timed wake of it falls, as an ISO time. */
 	readonly wakesAt?: string;
+	/**
+	 * The will that wake was kept with, where it travelled: the address
+	 * it signs with, and when what last flowed to it was written, in
+	 * milliseconds (lib/mesh/own-wake.ts's `Will`).
+	 */
+	readonly will?: { readonly cell: string; readonly since: number };
 	/** Its cache carry, exactly as it lay where it left. */
 	readonly warm?: NamedBeside;
 	/** The warms sent while it was parked, a line each. */
@@ -141,6 +153,12 @@ export function parkedSaidIn(done: unknown): ParkedSaid {
 	}
 	const wakesAt = said.wakesAt === undefined ? "" : instantIn(said.wakesAt);
 	if (wakesAt === undefined) return unread("its wakesAt is no time");
+	const will = willIn(said.willCell, said.willSince, wakesAt !== "");
+	if (will === "unread") {
+		return unread(
+			"its will says no address that signs it with a time it last heard at, or says them of no wakesAt",
+		);
+	}
 	const warm = besideIn(said.warm, said.warmBytes);
 	if (warm === "unread") {
 		return unread("its warm names no file beside it, or no count of bytes");
@@ -169,6 +187,7 @@ export function parkedSaidIn(done: unknown): ParkedSaid {
 			...(afterMs === undefined ? {} : { afterMs }),
 			...(goesOn === true ? { goesOn } : {}),
 			...(wakesAt === "" ? {} : { wakesAt }),
+			...(will === undefined ? {} : { will }),
 			...(warm === undefined ? {} : { warm }),
 			...(pendingWarms === undefined ? {} : { pendingWarms }),
 			flags,
@@ -233,6 +252,23 @@ function instantIn(value: unknown): string | undefined {
 		!Number.isNaN(Date.parse(value))
 		? value
 		: undefined;
+}
+
+/**
+ * The will a timed wake travelled with: its signer and when it last
+ * heard, none where neither is said, or one unread where one is said
+ * without the other or either of no time it wakes at (`timed`).
+ */
+function willIn(
+	cell: unknown,
+	since: unknown,
+	timed: boolean,
+): ParkedCame["will"] | "unread" {
+	if (cell === undefined && since === undefined) return undefined;
+	const heard = typeof since === "number" && Number.isFinite(since);
+	return timed && isWord(cell) && heard && since >= 0
+		? { cell, since }
+		: "unread";
 }
 
 /** A file named beside the done file with its bytes, none said, or one unread. */

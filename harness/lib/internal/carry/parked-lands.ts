@@ -48,6 +48,11 @@
  *     addresses of that presence: those its node took, never the done
  *     file's, which a fenced command of the hypha could have written
  *     as another session's.
+ *     With it, where a timed wake travelled with its will, the will
+ *     is kept as a parking session keeps its own, so the start its
+ *     node makes at that time reads as that wake (lib/mesh/
+ *     own-wake.ts). A will signed by an address its presence doesn't
+ *     name is refused at step 9, before the node is told anything.
  * 12. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
@@ -58,7 +63,7 @@
  * node, which wakes the hold for it once it has parked.
  *
  * Where a step is refused, what the steps before it laid for a park is
- * taken back (the marker, the naming, the presence said), the step and
+ * taken back (the will, the marker, the naming, the presence said), the step and
  * why are answered, and the caller starts the session's pi: awake and
  * whole, as every arrival landed before. What was laid for the session
  * itself stays: the cache carry is its pi's to take up.
@@ -71,6 +76,7 @@
  * session's log over what it wrote since.
  */
 
+import type { Will } from "../../mesh/own-wake.ts";
 import type { Parked } from "../session/park-marker.ts";
 import { messageOf } from "./message.ts";
 import type { SaidPresence } from "./parked-presence.ts";
@@ -173,6 +179,10 @@ export interface ParkedLanding {
 	readonly mark: (marker: Parked) => void;
 	/** Takes that marker away. */
 	readonly unmark: () => void;
+	/** Keeps the will a timed wake travelled with; whether it was kept. */
+	readonly keepWill: (will: Will) => boolean;
+	/** Lets that will go. */
+	readonly dropWill: () => void;
 	/** The wake its marker names, as a parking session names its own. */
 	readonly wake: string;
 	/** This process. */
@@ -269,6 +279,8 @@ interface Progress {
 	/** The naming stays: its node never said whether the hold is parked. */
 	staysNamed: boolean;
 	marker: boolean;
+	/** The will its timed wake travelled with is kept, or half kept. */
+	will: boolean;
 }
 
 /** Takes back what was laid for a park, answering what couldn't be. */
@@ -277,6 +289,13 @@ async function takenBack(
 	laid: Progress,
 ): Promise<string[]> {
 	const left: string[] = [];
+	if (laid.will) {
+		try {
+			landing.dropWill();
+		} catch (error) {
+			left.push(`its timed wake's will: ${messageOf(error)}`);
+		}
+	}
 	if (laid.marker) {
 		try {
 			landing.unmark();
@@ -313,6 +332,7 @@ export async function landParked(landing: ParkedLanding): Promise<Landed> {
 		named: false,
 		staysNamed: false,
 		marker: false,
+		will: false,
 	};
 	let landed: Landed;
 	try {
@@ -412,6 +432,13 @@ async function stepped(
 			`The presence its log keeps names no address it answers to on ${landing.from}.`,
 		);
 	}
+	const { will } = parked;
+	if (will !== undefined && !addresses.includes(will.cell)) {
+		return refused(
+			"presence",
+			"The will its timed wake travelled with is signed by an address the presence its log keeps doesn't name.",
+		);
+	}
 	const present = await node.present(presence);
 	if (!present.ok) {
 		return refused(
@@ -449,6 +476,17 @@ async function stepped(
 		throw new Error(
 			`Its park's marker couldn't be written: ${messageOf(error)}.`,
 		);
+	}
+	if (will !== undefined && wakesAt !== undefined) {
+		laid.will = true;
+		const { session } = landing;
+		const kept = { session, ...will, wakes_at: wakesAt };
+		if (!landing.keepWill(kept)) {
+			return refused(
+				"marker",
+				"The will its timed wake travelled with couldn't be kept, so nothing here would say why its node woke it.",
+			);
+		}
 	}
 	laid.step = "park";
 	const marked = await node.park(wakesAt);
