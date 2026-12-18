@@ -86,6 +86,7 @@ use std::process::ExitCode;
 
 use super::{heard_through, named};
 use crate::ready::harness;
+use crate::ready::merged::held::recount::{Counted, counted_weighed};
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
@@ -278,6 +279,18 @@ impl<'a> Past<'a> {
     /// the head weighed again, which is told with `tell`, with what
     /// stopped the yes or that the move couldn't be read.
     pub fn said(&self, at: &str, is: &str, tell: &dyn Fn(&str)) -> Option<String> {
+        self.said_by(at, is, tell, &counted_weighed)
+    }
+
+    /// [`Past::said`], the held counts made again by `count`: by
+    /// nothing yet, here.
+    fn said_by(
+        &self,
+        at: &str,
+        is: &str,
+        tell: &dyn Fn(&str),
+        _count: &dyn Fn(&str, &str) -> Counted,
+    ) -> Option<String> {
         let keep = |moved: String, on: &'static str, why: Option<String>| {
             let mains = (at.to_owned(), is.to_owned());
             let stood = Stood {
@@ -345,6 +358,9 @@ impl<'a> Past<'a> {
         answer
     }
 }
+
+#[cfg(test)]
+mod counts;
 
 #[cfg(test)]
 mod paths;

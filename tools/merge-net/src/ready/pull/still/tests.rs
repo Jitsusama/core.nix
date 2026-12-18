@@ -337,6 +337,7 @@ fn a_yes_kept_past_a_move_of_main_is_counted_again_and_let_go_where_the_head_cro
         by(AT, Counted::Crossed),
         by(IS, Counted::Crossed),
         by(IS, Counted::Stands),
+        by(IS, Counted::Unmade),
     ];
     assert_eq!(
         (got, asked.get()),
@@ -345,12 +346,17 @@ fn a_yes_kept_past_a_move_of_main_is_counted_again_and_let_go_where_the_head_cro
                 Ok(None),
                 Err(format!("head at {IS}")),
                 Ok(Some(format!("head at {IS}"))),
+                Ok(Some(format!(
+                    "head at {IS}; the yes stands uncounted, and the run on the main that \
+                     holds the merge counts them"
+                ))),
             ],
-            2
+            3
         ),
         "the held counts weren't made again for a kept yes exactly where main had moved \
-         since it was said, the head let go for a count it crosses and what a count that \
-         stands says said with the yes"
+         since it was said, the head let go for a count it crosses, what a count that \
+         stands says said with the yes, and a count that couldn't be made said with the \
+         yes standing uncounted"
     );
 }
 
