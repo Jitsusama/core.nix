@@ -37,7 +37,7 @@ use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
 mod asked;
-mod asks;
+pub(crate) mod asks;
 mod seen;
 
 /// How long the node waits on one settling before it says in its log that

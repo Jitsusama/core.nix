@@ -6,74 +6,135 @@
 //! node is the one that can say: it ordered each carry, it sees
 //! where each session runs, and it keeps what `pi-carry` said of
 //! each carry, whole or not, as it settled it
-//! ([`crate::carry::settle::Settler::unwhole`]). So it counts, of
-//! the newest carry of each session carried from here in the week
-//! settling looks back, those whose session left and that no
-//! settling says whole, and says the count in its record, for
-//! whichever node would stop the machine to read there. It stops
-//! and holds nothing itself.
+//! ([`crate::carry::settle::Settler::unwhole`]). So it counts the
+//! carries from here whose session left and that no settling says
+//! whole, and says the count in its record, for whichever node
+//! would stop the machine to read there. It stops and holds
+//! nothing itself.
 //!
 //! A session left where it is seen running on the machine its carry
 //! named, or where it wrote its done file here since the carry was
 //! ordered and is seen neither here nor refusing. One still here,
 //! one that refused and one seen back here left nothing behind that
-//! isn't in use. A session that left is counted until a settling
-//! says it whole, or until its carry is older than the week
-//! settling looks back: the count then falls to none of it, unwhole
-//! or not, so a count of none says nothing of a carry older than
-//! that.
+//! isn't in use.
 //!
-//! The count is made from the kept lines at each reading, never
-//! from what a run of the node remembers, and at most once in
-//! [`COUNTED_EVERY`], since a record is measured many times a
-//! minute: a session that left since the last count isn't in it
-//! yet. A node that settles no carries says none, and so does
-//! one that can't read its lines: neither is a count of none.
+//! A carry counted once is written down
+//! ([`crate::carry::settle::asks::left_unwhole`]) and stays counted
+//! however old it grows, though the node reads its carries only as
+//! far back as settling looks: it leaves the count where a settling
+//! of it says whole or a newer carry of its session is kept, and it
+//! isn't counted while its session is seen running here again. Past
+//! the carries that file keeps, one is counted only while the node
+//! still reads it.
+//!
+//! The count holds no clock. Which carries wait to be counted and
+//! which were written down is read from the node's carries and its
+//! two files of what settling said, and held until one of those
+//! files moves ([`Read`]); where each of those carries' sessions
+//! runs, and what each left in its handover, is read at every
+//! count. So a count is made anew whenever what it is made from
+//! moved, and one that can't be made is none and is tried again at
+//! the next. A node that settles no carries says none, and so does
+//! one that can't read its carries or those files: neither is a
+//! count of none.
 
-use std::sync::PoisonError;
-use std::time::Duration;
-
-use tokio::time::Instant;
+use std::fs::{self, File};
+use std::io;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::Slot;
-use crate::carry::kept::{self, State};
-use crate::carry::settle;
+use crate::carry::kept::{self, Kept, State};
+use crate::carry::settle::asks::left_unwhole::LeftUnwhole;
+use crate::carry::settle::{self, Settler};
 use crate::node::Shared;
 use crate::store::Store;
 
-/// How often a node counts anew.
-const COUNTED_EVERY: Duration = Duration::from_secs(10);
+/// One file as a count read it, to tell at the next count whether
+/// it moved since.
+///
+/// The node's writers add to these files at their end, or make one
+/// aside and move it into place. A longer file shows the first. For
+/// the second the file read is held open: while it is, no file made
+/// after it bears its number, so the file at the path now is the
+/// one read only where it bears that number, whatever the clock
+/// said as each was written. When it was written is compared too,
+/// which is all that shows a file written over in place to its own
+/// length, as no writer of the node's does.
+#[derive(Debug)]
+struct Read {
+    /// Where it lies.
+    path: PathBuf,
+    /// The file as it was opened, with its length and when it was
+    /// written, in seconds and the nanoseconds past them; none
+    /// where there was no file.
+    stood: Option<(File, u64, (i64, i64))>,
+}
 
-/// What a node last counted, and when.
+impl Read {
+    /// `path` as it stands now, taken before it is read, so a write
+    /// made as it is read shows at the next count.
+    ///
+    /// # Errors
+    ///
+    /// When a file is there but can't be opened or looked at.
+    fn of(path: &Path) -> io::Result<Self> {
+        let stood = match File::open(path) {
+            Ok(file) => {
+                let held = file.metadata()?;
+                Some((file, held.len(), (held.mtime(), held.mtime_nsec())))
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error),
+        };
+        let path = path.to_owned();
+        Ok(Self { path, stood })
+    }
+
+    /// Whether the file at its path is the one read, unmoved. One
+    /// that can't be looked at has moved.
+    fn stands(&self) -> bool {
+        match (&self.stood, fs::metadata(&self.path)) {
+            (None, Err(error)) => error.kind() == io::ErrorKind::NotFound,
+            (Some((file, len, written)), Ok(now)) => file.metadata().is_ok_and(|held| {
+                (held.dev(), held.ino()) == (now.dev(), now.ino())
+                    && *len == now.len()
+                    && *written == (now.mtime(), now.mtime_nsec())
+            }),
+            (None, Ok(_)) | (Some(_), Err(_)) => false,
+        }
+    }
+}
+
+/// What a node holds of its count between one count and the next.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Counted(Arc<Mutex<Held>>);
+
+/// What a [`Counted`] holds.
 #[derive(Debug, Default)]
-pub(super) struct Counted {
-    /// When it last counted.
-    at: Option<Instant>,
-    /// How many it counted then, or none where it couldn't count.
-    unwhole: Option<u32>,
+struct Held {
+    /// The files the carries below were read from, as each stood
+    /// then; none where no reading of them stands.
+    read: Option<Vec<Read>>,
+    /// The carries from here, each the newest of its session, that
+    /// no settling says whole and that aren't written down.
+    waiting: Vec<Kept>,
+    /// The carries written down as left unwhole, read as the node
+    /// first counts.
+    left: Option<LeftUnwhole>,
+    /// How many times the files were read, for the tests that hold
+    /// a count to its files.
+    #[cfg(test)]
+    reads: usize,
 }
 
 impl Slot {
-    /// What `count` says at `now`, or what it said last where that
-    /// was inside [`COUNTED_EVERY`]. It counts with the slot let go,
-    /// which the node's measure and its look take too.
-    pub(super) fn carried_unwhole(
-        &self,
-        now: Instant,
-        count: impl FnOnce() -> Option<u32>,
-    ) -> Option<u32> {
-        let held = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let lately = |at: Instant| now.saturating_duration_since(at) < COUNTED_EVERY;
-        let last = held().unwhole.at.is_some_and(lately);
-        if last {
-            return held().unwhole.unwhole;
-        }
-        let unwhole = count();
-        held().unwhole = Counted {
-            at: Some(now),
-            unwhole,
-        };
-        unwhole
+    /// What this node holds of its count, to count with the slot let
+    /// go, which the node's measure and its look take too.
+    fn counted(&self) -> Counted {
+        let laid = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        laid.unwhole.clone()
     }
 }
 
@@ -90,61 +151,76 @@ fn left(standing: &State, wrote: bool) -> bool {
 
 impl<S: Store> Shared<S> {
     /// How many sessions this machine carried that left it and that
-    /// no settling says whole elsewhere, counted at most once in
-    /// [`COUNTED_EVERY`].
-    pub(in crate::node) fn carried_unwhole(&self) -> Option<u32> {
-        (self.stops_starts).carried_unwhole(Instant::now(), || self.counts_carried_unwhole())
-    }
-
-    /// The count [`Self::carried_unwhole`] says, made now from the
-    /// kept lines: none where this node settles no carries, or where
-    /// its carries or what settling them said can't be read.
+    /// no settling says whole elsewhere: none where this node
+    /// settles no carries, or where its carries or what settling
+    /// them said can't be read. A carry it finds left that isn't
+    /// written down is written down as it is counted.
     pub(in crate::node) fn counts_carried_unwhole(&self) -> Option<u32> {
         let settler = self.settles.as_ref()?;
-        let carries = self.carries_looked_at_read().ok()?;
-        let runs_on = self.runs_on();
-        let left = |carry: &kept::Kept| {
+        let counted = self.stops_starts.counted();
+        let mut held = counted.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = &mut *held;
+        let written = held.left.get_or_insert_with(|| settler.left_unwhole());
+        if !(held.read.as_ref()).is_some_and(|read| read.iter().all(Read::stands)) {
+            held.read = None;
+            let [settled, said] = settler.counted_from();
+            let read = [&self.carries, &settled, &said].map(|file| Read::of(file));
+            let read: Vec<Read> = read.into_iter().collect::<io::Result<_>>().ok()?;
+            held.waiting = self.reads_unwhole(settler, written)?;
+            held.read = Some(read);
+            #[cfg(test)]
+            {
+                held.reads += 1;
+            }
+        }
+        let sessions = held.waiting.iter().map(|carry| carry.said("session"));
+        let runs_on = self.where_run(sessions.chain(written.sessions()));
+        let now = jiff::Timestamp::now();
+        let mut beside = 0_usize;
+        held.waiting.retain(|carry| {
             let mut seen = self.handed(carry);
             seen.runs_on = runs_on.get(carry.said("session")).cloned();
-            carry.said("from") == self.machine && left(&kept::standing(carry, &seen), seen.left)
-        };
-        let carries = settle::newest_each(carries);
-        let unwhole = settler.unwhole(carries.into_iter().filter(left).collect());
-        unwhole
-            .ok()
-            .and_then(|unwhole| u32::try_from(unwhole.len()).ok())
+            if !left(&kept::standing(carry, &seen), seen.left) {
+                return true;
+            }
+            // One the file doesn't take is counted while it waits.
+            let kept = written.add(carry, now);
+            beside += usize::from(!kept);
+            !kept
+        });
+        let away = |session: &&str| runs_on.get(*session) != Some(&self.machine);
+        u32::try_from(written.sessions().filter(away).count() + beside).ok()
+    }
+
+    /// The carries from here that wait to be counted, read anew: the
+    /// newest of each session the node ordered as far back as
+    /// settling looks, where no settling says it whole and it isn't
+    /// among `written`; none where the carries or what settling said
+    /// can't be read. `written` lets go of each carry a settling says
+    /// whole and of each whose session has a newer carry kept.
+    fn reads_unwhole(&self, settler: &Settler, written: &mut LeftUnwhole) -> Option<Vec<Kept>> {
+        let carries = settle::newest_each(self.carries_looked_at_read().ok()?);
+        let (said, _) = settler.said_whole().ok()?;
+        written.leave(|id, session| {
+            let newer = |carry: &Kept| carry.said("session") == session && carry.id != id;
+            said.get(id).is_some_and(|line| line["whole"] == true) || carries.iter().any(newer)
+        });
+        let waits = |carry: &Kept| carry.said("from") == self.machine && !written.holds(&carry.id);
+        (settler.unwhole(carries.into_iter().filter(waits).collect())).ok()
     }
 
     /// How many times this node read the files its count is made
-    /// from: a stand-in that says none.
+    /// from.
     #[cfg(test)]
     pub(in crate::node) fn unwhole_reads(&self) -> usize {
-        0
-    }
-}
-
-/// One file as a count read it: a stand-in that says no file moved.
-#[cfg(test)]
-struct Read;
-
-#[cfg(test)]
-impl Read {
-    /// `path` as it stands.
-    fn of(_path: &std::path::Path) -> std::io::Result<Self> {
-        Ok(Self)
-    }
-
-    /// Whether the file at its path is the one read, unmoved.
-    fn stands(&self) -> bool {
-        true
+        let counted = self.stops_starts.counted();
+        let held = counted.0.lock().unwrap_or_else(PoisonError::into_inner);
+        held.reads
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
-    use std::{fs, io};
-
     use crate::carry::settle::put_whole;
 
     use super::*;
@@ -182,44 +258,6 @@ mod tests {
         let read = Read::of(&file).expect("the file is read");
         fs::remove_file(&file).expect("the file goes");
         assert!(!read.stands(), "a file gone is seen");
-    }
-
-    // A record is measured many times a minute, and a count reads
-    // the node's carries and what settling each came to: so one is
-    // made at most once a span, and what couldn't be counted is
-    // none for as long.
-    #[test]
-    fn a_count_is_made_anew_only_once_its_span_is_past() {
-        let slot = Slot::default();
-        let began = Instant::now();
-        let made = Cell::new(0);
-        let count = || {
-            made.set(made.get() + 1);
-            Some(made.get())
-        };
-        assert_eq!(
-            slot.carried_unwhole(began, count),
-            Some(1),
-            "the first is made"
-        );
-        let within = began + COUNTED_EVERY - Duration::from_millis(1);
-        assert_eq!(
-            slot.carried_unwhole(within, count),
-            Some(1),
-            "inside the span it says what it counted last"
-        );
-        let past = began + COUNTED_EVERY;
-        assert_eq!(
-            slot.carried_unwhole(past, count),
-            Some(2),
-            "and counts anew once the span is past"
-        );
-        assert_eq!(
-            slot.carried_unwhole(past + COUNTED_EVERY, || None),
-            None,
-            "one that can't be made is none, never the count before it"
-        );
-        assert_eq!(made.get(), 2, "two counts were made of the four asked");
     }
 
     // A session left where it is seen running on the machine its

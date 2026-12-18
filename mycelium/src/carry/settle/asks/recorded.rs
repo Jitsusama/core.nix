@@ -121,7 +121,7 @@ fn unwhole(settled: Option<&Value>, said: Option<&Value>, since: Option<jiff::Ti
 
 impl Settler {
     /// The file of what each settling said of its carry, whole or not.
-    fn carried_whole(&self) -> PathBuf {
+    pub(super) fn carried_whole(&self) -> PathBuf {
         self.settles.kept.with_file_name(CARRIED_WHOLE)
     }
 

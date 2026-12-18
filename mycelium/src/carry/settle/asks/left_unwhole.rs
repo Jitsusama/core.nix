@@ -1,9 +1,43 @@
 //! The carries a node counted as left unwhole, written down so that
-//! each stays counted however old it grows: a stand-in that holds
-//! none and writes nothing, for the tests of what one is to do.
+//! each stays counted however old it grows.
+//!
+//! A node counts the sessions it carried off that no settling says
+//! whole elsewhere from its record of carries, which it reads only
+//! as far back as settling looks. A carry older than that would
+//! fall out of the count with nothing said of it whole, and the
+//! machine it left could be stopped over what its session still
+//! needs there. So the first count that finds a carry left unwhole
+//! writes it down here, a line of `left-unwhole.jsonl` beside what
+//! each settling said, and the carry is counted from this file from
+//! then on.
+//!
+//! A carry leaves the file two ways, and by no age: a settling of
+//! it says whole, or a newer carry of its session is kept, which is
+//! then the one settled and counted. Whoever counts says which
+//! those are ([`LeftUnwhole::leave`]); nothing here reads a
+//! settling.
+//!
+//! The file is read once, as its node first counts, and held in
+//! memory from then on: the node is its one writer. A carry is
+//! added as one line appended, which nothing waits on a disk for,
+//! since a line lost to a machine's stop is a carry counted again
+//! at the next count that finds it. A carry that leaves has the
+//! whole file made aside and moved into place. Where a write
+//! fails, what is held stands for this run of the node, the log
+//! says so once, and the next write makes the whole file.
+//!
+//! It keeps [`KEPT_MOST`] carries and no more. A carry found past
+//! those is not written down, which the log says once, and whoever
+//! counts it does so only while it reads it.
 
+use std::collections::BTreeMap;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read as _, Write as _};
 use std::path::PathBuf;
 
+use serde_json::{Value, json};
+
+use super::super::Settler;
 use crate::carry::kept::Kept;
 
 /// The file of the carries counted as left unwhole, beside the one
@@ -13,42 +47,228 @@ const LEFT_UNWHOLE: &str = "left-unwhole.jsonl";
 /// The most carries the file keeps.
 pub const KEPT_MOST: usize = 256;
 
-/// The carries a node counted as left unwhole.
+/// The most bytes of the file a node reads: far past what
+/// [`KEPT_MOST`] lines hold.
+const READ_MOST: u64 = 1 << 20;
+
+/// What the file keeps of one carry beside its id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Left {
+    /// Its session.
+    session: String,
+    /// When it was first counted, as its line says it.
+    at: String,
+}
+
+impl Left {
+    /// The carry `line` keeps, by its id; none where it names no
+    /// carry, no session or no time.
+    fn read(line: &str) -> Option<(String, Self)> {
+        let line: Value = serde_json::from_str(line).ok()?;
+        let said = |name: &str| line[name].as_str().filter(|said| !said.is_empty());
+        let left = Self {
+            session: said("session")?.to_owned(),
+            at: said("at")?.to_owned(),
+        };
+        Some((said("carry")?.to_owned(), left))
+    }
+
+    /// The line that keeps it as `carry`'s, ended.
+    fn line(&self, carry: &str) -> String {
+        let line = json!({"carry": carry, "session": self.session, "at": self.at});
+        format!("{line}\n")
+    }
+}
+
+/// The carries a node counted as left unwhole, as its file keeps
+/// them and this run of the node holds them.
 #[derive(Debug)]
-pub struct LeftUnwhole;
+pub struct LeftUnwhole {
+    /// The file that keeps them.
+    file: PathBuf,
+    /// Each carry held, by its id.
+    carries: BTreeMap<String, Left>,
+    /// Whether the log was told that no more are kept.
+    full: bool,
+    /// Whether the file lacks something held here, a write of it
+    /// having failed.
+    behind: bool,
+}
 
 impl LeftUnwhole {
-    /// The carries `file` keeps.
-    fn read(_file: PathBuf) -> Self {
-        Self
+    /// The carries `file` keeps. No file keeps none. One that can't
+    /// be read keeps none either, which the log says, as it says
+    /// how many lines read as no carry and were passed over.
+    fn read(file: PathBuf) -> Self {
+        let mut held = Self {
+            file,
+            carries: BTreeMap::new(),
+            full: false,
+            behind: false,
+        };
+        let mut text = Vec::new();
+        let read = File::open(&held.file)
+            .and_then(|file| file.take(READ_MOST).read_to_end(&mut text))
+            .map(drop);
+        match read {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return held,
+            Err(error) => {
+                said!(
+                    "which carries left unwhole couldn't be read, so each is counted only for \
+                     the seven days settling looks back: {error}"
+                );
+                return held;
+            }
+        }
+        let mut unread = 0_usize;
+        for line in String::from_utf8_lossy(&text).lines() {
+            match Left::read(line) {
+                Some((carry, left)) if held.takes(&carry) => {
+                    held.carries.insert(carry, left);
+                }
+                Some(_) => held.says_full(),
+                None => unread += 1,
+            }
+        }
+        if unread > 0 {
+            said!(
+                "{unread} lines of {} read as no carry that left unwhole and are passed over",
+                held.file.display()
+            );
+        }
+        held
+    }
+
+    /// Whether `carry` is held, or one more may be.
+    fn takes(&self, carry: &str) -> bool {
+        self.carries.contains_key(carry) || self.carries.len() < KEPT_MOST
+    }
+
+    /// Says in the log, once until a carry leaves, that no more
+    /// carries are kept.
+    fn says_full(&mut self) {
+        if !self.full {
+            said!(
+                "{KEPT_MOST} carries that left unwhole are kept and no more: a carry past them \
+                 is counted only for the seven days settling looks back, so the count is the \
+                 least there are"
+            );
+        }
+        self.full = true;
     }
 
     /// Whether `carry`, by its id, is held.
     #[must_use]
-    pub fn holds(&self, _carry: &str) -> bool {
-        false
+    pub fn holds(&self, carry: &str) -> bool {
+        self.carries.contains_key(carry)
     }
 
     /// The session of each carry held.
     pub fn sessions(&self) -> impl Iterator<Item = &str> {
-        std::iter::empty()
+        self.carries.values().map(|left| left.session.as_str())
     }
 
-    /// Holds `carry` as first counted at `now` and writes it down.
-    pub fn add(&mut self, _carry: &Kept, _now: jiff::Timestamp) -> bool {
-        false
+    /// Holds `carry` as first counted at `now` and writes it down,
+    /// where it isn't held already; false where [`KEPT_MOST`] are
+    /// held and it is not among them.
+    pub fn add(&mut self, carry: &Kept, now: jiff::Timestamp) -> bool {
+        if self.holds(&carry.id) {
+            return true;
+        }
+        if !self.takes(&carry.id) {
+            self.says_full();
+            return false;
+        }
+        let left = Left {
+            session: carry.said("session").to_owned(),
+            at: now.to_string(),
+        };
+        let line = left.line(&carry.id);
+        self.carries.insert(carry.id.clone(), left);
+        let written = if self.behind {
+            self.put()
+        } else {
+            self.append(&line)
+        };
+        self.wrote(&written);
+        true
     }
 
-    /// Lets go each carry held that `gone` says has left.
-    pub fn leave(&mut self, _gone: impl FnMut(&str, &str) -> bool) {}
+    /// Lets go each carry held that `gone` says has left, by its id
+    /// and its session, and writes the file anew where any did.
+    pub fn leave(&mut self, mut gone: impl FnMut(&str, &str) -> bool) {
+        let before = self.carries.len();
+        self.carries
+            .retain(|carry, left| !gone(carry, &left.session));
+        if self.carries.len() == before {
+            return;
+        }
+        self.full = false;
+        let written = self.put();
+        self.wrote(&written);
+    }
+
+    /// Adds `line` to the file's end, making the file and its
+    /// folder where there is none.
+    fn append(&self, line: &str) -> io::Result<()> {
+        if let Some(folder) = self.file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.file)?;
+        file.write_all(line.as_bytes())
+    }
+
+    /// Writes every carry held to a file aside and moves it into
+    /// place, so the file is whole whenever it is read.
+    fn put(&self) -> io::Result<()> {
+        let whole: String = (self.carries.iter())
+            .map(|(carry, left)| left.line(carry))
+            .collect();
+        if let Some(folder) = self.file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let aside = self.file.with_extension("jsonl.new");
+        fs::write(&aside, whole).and_then(|()| fs::rename(&aside, &self.file))
+    }
+
+    /// Notes how a write of the file went: one that failed is said
+    /// in the log, once until a write is made.
+    fn wrote(&mut self, written: &io::Result<()>) {
+        if let Err(error) = written
+            && !self.behind
+        {
+            said!(
+                "which carries left unwhole couldn't be kept, so a node started afresh counts \
+                 each only for the seven days settling looks back: {error}"
+            );
+        }
+        self.behind = written.is_err();
+    }
+}
+
+impl Settler {
+    /// The carries this node counted as left unwhole, read from
+    /// their file: for the one reading a run of the node makes.
+    #[must_use]
+    pub fn left_unwhole(&self) -> LeftUnwhole {
+        LeftUnwhole::read(self.settles.kept.with_file_name(LEFT_UNWHOLE))
+    }
+
+    /// The files of what settling carries came to and of what each
+    /// settling said of its carry, which a count of the carries
+    /// left unwhole is made from beside the node's carries.
+    #[must_use]
+    pub fn counted_from(&self) -> [PathBuf; 2] {
+        [self.settles.kept.clone(), self.carried_whole()]
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
-    use serde_json::{Value, json};
-
     use super::super::super::tests::carried;
     use super::*;
 
@@ -147,7 +367,10 @@ mod tests {
         assert_eq!(lines(&file).len(), KEPT_MOST, "nor written");
         let first = kept.first().expect("a first carry");
         left.leave(|carry, _| carry == first.id);
-        assert!(left.add(past, now), "once one leaves it is held in its place");
+        assert!(
+            left.add(past, now),
+            "once one leaves it is held in its place"
+        );
         assert_eq!(lines(&file).len(), KEPT_MOST, "and it is written");
     }
 
