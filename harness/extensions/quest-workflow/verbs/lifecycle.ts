@@ -447,7 +447,7 @@ export async function load(
 		if (cwd) targetId = questIdFromCwd(state, cwd);
 		if (!targetId) {
 			return refuse(
-				"Pass the hypha's tag (e.g. `id: AAA111`, or its long id `QEST-20260603-AAA111`) or run from inside a tree registered on one.",
+				"Pass the hypha's tag (e.g. `id: AAA111`, or its long id `HYPH-20260603-AAA111`) or run from inside a tree registered on one.",
 			);
 		}
 	}

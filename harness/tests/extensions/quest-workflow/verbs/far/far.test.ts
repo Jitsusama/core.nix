@@ -503,7 +503,7 @@ describe("showing a hypha kept on another machine by its tag", () => {
 
 		expect(asked).toEqual([[TAG, undefined]]);
 		expect(answer.guidance).toBe(
-			`⊘ No hypha with id "${TAG}". This room's node, asked for a hypha whose id ends in ${TAG}, named none, and nothing this session was shown, and no cell the mesh shows, names one. If ${TAG} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${TAG}, with the day it germinated.`,
+			`⊘ No hypha with id "${TAG}". This room's node, asked for a hypha whose id ends in ${TAG}, named none, and nothing this session was shown, and no cell the mesh shows, names one. If ${TAG} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: HYPH-YYYYMMDD-${TAG}, with the day it germinated.`,
 		);
 	});
 
@@ -783,7 +783,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 
 		expect(asked).toEqual([{ Hyphae: { quest: "1OGSE7" } }]);
 		expect(answer.guidance).toContain(
-			"show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-1OGSE7, with the day it germinated.",
+			"show it by its long id, as mesh_recall names a record: HYPH-YYYYMMDD-1OGSE7, with the day it germinated.",
 		);
 	});
 

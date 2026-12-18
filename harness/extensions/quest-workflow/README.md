@@ -192,7 +192,7 @@ shipped and tested.
   orders their work; while a live session signs with its
   address, each of those sessions names it in presence as
   `stewardedBy`, and the mesh's `person` reaches it.
-- **Works to**: `config` with `ref` `works-to=QEST-…` names,
+- **Works to**: `config` with `ref` `works-to=HYPH-…` names,
   in the README of the hypha `id` names, the hypha whose
   Context section its sessions read in their prompt as
   standing rules (`orchestration/standing-rules.ts`), and

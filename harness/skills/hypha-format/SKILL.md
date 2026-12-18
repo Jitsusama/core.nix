@@ -76,7 +76,7 @@ subdirectory.
 
 ```
 questsRoot/
-  QEST-20260603-AAA111/
+  HYPH-20260603-AAA111/
     README.md
     harness.log
     plans/
@@ -88,9 +88,9 @@ questsRoot/
         2026-06-04-from-osprey.md
       cost-by-week.png
       sweep/summary.md
-  QEST-20260605-DDD444/          (a ramus of AAA111,
+  HYPH-20260605-DDD444/          (a ramus of AAA111,
     README.md                      flat at the root,
-                                   parent: QEST-...-AAA111
+                                   parent: HYPH-...-AAA111
                                    set in its front-matter)
 ```
 
@@ -186,7 +186,7 @@ A small YAML block at the top of every hypha's README:
 
 ```yaml
 ---
-id: QEST-20260603-AAA111
+id: HYPH-20260603-AAA111
 short: Login flow
 kind: sidequest
 parent: null
@@ -271,7 +271,7 @@ Field semantics:
   section this hypha's sessions read in their prompt, in
   place of any orchestrator's. The hypha's own choice of
   any hypha at all, which is told nothing of it. Set with
-  the tool's `config` (`ref` `works-to=QEST-…`, cleared
+  the tool's `config` (`ref` `works-to=HYPH-…`, cleared
   with `works-to=`), never by hand.
 - `ties`: optional list, the hyphae this one is tied to,
   each entry a `cause` (`fuses`, `nourishes` or `draws`),
@@ -397,7 +397,7 @@ belong to:
 ---
 id: PLAN-20260603-BBB222
 kind: plan
-quest: QEST-20260603-AAA111
+quest: HYPH-20260603-AAA111
 stage: draft
 updated: 2026-06-03
 ---
@@ -498,7 +498,7 @@ Anywhere in the body, you can:
 
 - Link freely with `[text](url)`. The tool indexes any
   URL the refs library recognises.
-- Reference other hyphae by bare id: `QEST-20260601-XXX`.
+- Reference other hyphae by bare id: `HYPH-20260601-XXX`.
 - Reference documents by their id: `PLAN-20260603-YYY`.
 
 There is no typed-link taxonomy. The relationship is in

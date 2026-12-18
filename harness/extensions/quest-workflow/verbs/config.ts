@@ -133,7 +133,7 @@ const STEWARD_REF = "steward=";
 const WORKS_TO_REF = `${WORKS_TO}=`;
 
 /** How the report says a quest names the Context it works to. */
-const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}QEST-… names the hypha whose Context section a hypha's sessions read in their prompt, any hypha at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
+const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}HYPH-… names the hypha whose Context section a hypha's sessions read in their prompt, any hypha at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
 
 /** Every setting a quest's own `ref` can name, for a refusal or report. */
 const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE} ${WORKS_TO_USAGE}`;

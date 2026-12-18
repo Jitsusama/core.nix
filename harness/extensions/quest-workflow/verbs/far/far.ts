@@ -255,7 +255,7 @@ const SAID_TOGETHER = new Intl.ListFormat("en-GB", { type: "conjunction" });
 function noneByTag(tag: string, heard: Hypha): string {
 	const node = `This ${placeSaid()}'s node`;
 	const ending = `a hypha whose id ends in ${tag}`;
-	const give = `If ${tag} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${tag}, with the day it germinated.`;
+	const give = `If ${tag} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: HYPH-YYYYMMDD-${tag}, with the day it germinated.`;
 	if ("refused" in heard) {
 		return `${node} was asked for ${ending} and says: ${heard.refused.replace(/\.$/u, "")}. ${give}`;
 	}

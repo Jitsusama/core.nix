@@ -112,7 +112,7 @@ keeps, and the ties every other hypha here keeps to it.
 
 A hypha another machine keeps, of which this machine holds
 no record, is tied to by its whole long id
-(`nourishes:QEST-20261128-F0BKO3`): a bare tag is refused
+(`nourishes:HYPH-20261128-F0BKO3`): a bare tag is refused
 there, since nothing here says which hypha it is. `tie` and
 `show` say such a tie as kept and unread here. It is not
 broken, and `untie` with the same long id takes it off. A

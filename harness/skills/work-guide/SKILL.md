@@ -216,7 +216,7 @@ refused, `work carry tree:NAME` instead:
   hypha this session extends, at `handover/<this machine>/`.
 - The share carries that folder home wherever the hypha is
   shared with `handover` named, as
-  `mycelium share QEST-... --scratch handover`.
+  `mycelium share HYPH-... --scratch handover`.
 - A bundle holds only commits, so `record` first: files not
   committed stay behind, named in the answer and the note, rather
   than keeping every commit back with them.

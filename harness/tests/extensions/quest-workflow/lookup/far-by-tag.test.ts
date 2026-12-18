@@ -39,7 +39,7 @@ const record = (over: Partial<HyphaRecord> = {}): HyphaRecord => ({
 });
 
 /** What to give where a tag reads nothing. */
-const GIVE = `If ${TAG} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${TAG}, with the day it germinated.`;
+const GIVE = `If ${TAG} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: HYPH-YYYYMMDD-${TAG}, with the day it germinated.`;
 
 /** This room's own refusal of the tag. */
 const NONE = refuse(`No hypha with id "${TAG}".`);

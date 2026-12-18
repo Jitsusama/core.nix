@@ -149,7 +149,7 @@ describe("naming the quest whose Context a quest works to", () => {
 		expect(
 			[result.ok, said(result), readmeOf(id) === readme],
 			"refused, naming the setting, and unchanged",
-		).toEqual([false, expect.stringContaining("works-to=QEST-"), true]);
+		).toEqual([false, expect.stringContaining("works-to=HYPH-"), true]);
 	});
 
 	it("refuses a quest this machine holds no README of, changing nothing", async () => {

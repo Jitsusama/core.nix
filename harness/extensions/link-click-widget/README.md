@@ -20,7 +20,7 @@ Joel, 4 November 2026: "clicking on links in pi does not work at all".
 | an absolute or `~/` path that exists  | the file, as `file://`, a `:line` dropped       |
 | `owner/repo#N`                        | its issue or pull request on GitHub             |
 | a bare `#N`                           | the same, in the session's GitHub repo only     |
-| a hypha id (`QEST-...`)               | the hypha's README                              |
+| a hypha id (`HYPH-...`)               | the hypha's README                              |
 | a document id (`PLAN-`, `RSCH-`, ...) | the document's file under its hypha             |
 
 The kitty pi is shown in opens it, pi's own links included, so the
