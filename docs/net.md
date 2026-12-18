@@ -604,8 +604,9 @@ a no that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
 what was said is of a main that is gone: it is told as that, never as main's
 own red, and the weighing `ready` makes again over a main that moved asks the
-counts over the newer. A yes of a head that moves `nix/counts.sh` or the
-script reads nothing of that move, and says so. Where a head brings its own
+counts over the newer. A yes of a head that moves `nix/counts.sh`, the
+reader of pages that rule runs from main's tree (`nix/pages.sh`) or
+the script reads nothing of that move, and says so. Where a head brings its own
 `nix/counts.sh` the script may build the head's reader, for ten minutes unless
 `MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
