@@ -13,7 +13,9 @@
  * factory runs and its `session_start` handlers fire inside that
  * conversation. pi is faked: what an extension registers is kept, and
  * anything else it calls answers nothing. The report also names the
- * tools so registered that a session declares as it starts.
+ * tools so registered that a session declares as it starts, and the
+ * package's files that asked which folder the process stands in while
+ * an extension's modules loaded, before its factory was called.
  */
 
 import { readdirSync, realpathSync, statSync } from "node:fs";
@@ -21,6 +23,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { ToolLoadout } from "@earendil-works/pi-coding-agent";
 import { installHost, withSession } from "../../lib/core/session/index.ts";
+import type { stoodIn as StoodIn } from "../package/asks-the-folder.ts";
 import { type FakePi, fakePi } from "./fake-pi.ts";
 import { sessionHost } from "./session-host.ts";
 
@@ -37,6 +40,13 @@ export interface Loaded {
 	 * registering activates, less any a tool's loadout hides.
 	 */
 	readonly declared: readonly string[];
+	/**
+	 * The package's files that asked the process which folder it stands
+	 * in while an extension's modules loaded, before its factory ran.
+	 */
+	readonly stoodIn: readonly string[];
+	/** Whether a module that asks so as it loads was seen asking. */
+	readonly stoodInSeen: boolean;
 }
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -65,6 +75,63 @@ function extensionEntries(): string[] {
 			}
 		})
 		.sort();
+}
+
+/** A module that asks which folder the process stands in as it loads. */
+const ASKS_AS_IT_LOADS = join(ROOT, "tests", "package", "asks-the-folder.ts");
+
+/**
+ * The package's own files on the stack of a call, nearest first, less
+ * this one and what it installs: a path under the package that is no
+ * dependency's.
+ */
+function ownFilesOn(stack: string): string[] {
+	const files: string[] = [];
+	for (const line of stack.split("\n")) {
+		const at = line.indexOf(ROOT);
+		if (at < 0) continue;
+		const file = line.slice(at + ROOT.length + 1).replace(/:\d+:\d+\)?$/u, "");
+		if (file.includes("node_modules")) continue;
+		if (file === "tests/support/every-extension.ts") continue;
+		files.push(file);
+	}
+	return files;
+}
+
+/**
+ * Runs `load`, which imports modules and calls nothing they export, and
+ * adds to `asked` each of the package's files that asked the process
+ * which folder it stands in meanwhile. pi may import a keyed package's
+ * modules before it knows the folder a session works in (a start held
+ * at its launcher's go, core.nix's pi-windowed-starts-at-a-go.patch), so
+ * a module that reads the folder as it loads would read its launcher's.
+ * Only a call made while a module is evaluated counts: its stack ends
+ * in this file's import, where a timer an earlier extension left
+ * running, whose stack begins at the timer, asks of a folder long
+ * known.
+ */
+async function importing<T>(
+	asked: Set<string>,
+	load: () => Promise<T>,
+): Promise<T> {
+	const cwd = process.cwd;
+	const frames = Error.stackTraceLimit;
+	// A module many imports deep asks from far below this file's frame.
+	Error.stackTraceLimit = Number.POSITIVE_INFINITY;
+	process.cwd = () => {
+		const stack = new Error("asked").stack ?? "";
+		if (stack.includes(importing.name)) {
+			const [nearest] = ownFilesOn(stack);
+			if (nearest !== undefined) asked.add(nearest);
+		}
+		return cwd.call(process);
+	};
+	try {
+		return await load();
+	} finally {
+		process.cwd = cwd;
+		Error.stackTraceLimit = frames;
+	}
 }
 
 /** The listener count of every event the process has listeners for. */
@@ -186,6 +253,11 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 	// pi's, so it is counted before the extensions are.
 	await import("@earendil-works/pi-coding-agent");
 	const before = listeners();
+	const stoodIn = new Set<string>();
+	const seen = new Set<string>();
+	const asks = await importing<{ stoodIn: typeof StoodIn }>(seen, () =>
+		jiti.import(ASKS_AS_IT_LOADS),
+	);
 	const failed: string[] = [];
 	const tools: FakePi["recorded"]["tools"] = [];
 	for (const id of conversations) {
@@ -196,7 +268,10 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 			try {
 				// The host loads a conversation's extensions inside it.
 				await withSession(id, async () => {
-					const factory = await jiti.import(entry, { default: true });
+					const factory = await importing<(pi: FakePi) => unknown>(
+						stoodIn,
+						() => jiti.import(entry, { default: true }),
+					);
 					await factory(pi);
 				});
 			} catch (error) {
@@ -226,6 +301,10 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 		added,
 		failed,
 		declared: declaredAtStart(tools),
+		stoodIn: [...stoodIn].sort(),
+		stoodInSeen:
+			seen.has("tests/package/asks-the-folder.ts") &&
+			asks.stoodIn === process.cwd(),
 	};
 }
 

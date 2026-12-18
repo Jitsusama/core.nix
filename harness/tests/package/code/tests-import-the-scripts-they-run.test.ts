@@ -85,7 +85,8 @@ const HELD_SCRIPTS = [
  * the soak runs, the parity probes and the keyring's calls are; each
  * child a test starts by its path, named `-child.ts`; the engines and
  * providers a host loads by path; and the extensions' loader a node of
- * its own imports through jiti. One loaded by vitest too is only held
+ * its own imports through jiti, with the one module it loads beside
+ * them. One loaded by vitest too is only held
  * to more. A test that hands another file of tests/ to node or jiti by
  * its path adds it here.
  */
@@ -94,6 +95,7 @@ const RUN_OUTSIDE_VITEST = [
 	/^tests\/.*-child\.ts$/,
 	/^tests\/host\/end-to-end\/support\/(?:fake-engine|pi-engine|scripted-provider|keyed-provider)\.ts$/,
 	/^tests\/support\/every-extension\.ts$/,
+	/^tests\/package\/asks-the-folder\.ts$/,
 ];
 
 /** Whether `file` is one node or pi loads with no loader. */

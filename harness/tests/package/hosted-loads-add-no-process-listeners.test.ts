@@ -18,7 +18,10 @@
  * as registered rather than searched for in the source, so the rule
  * that a tool declared as a session starts says why is held here
  * (tools/declared-up-front.ts), on the load already made: a load of
- * its own would add half a minute to every merge gate.
+ * its own would add half a minute to every merge gate. So is the rule
+ * that no module asks which folder the process stands in as it loads,
+ * counted by the same child as it imports each extension, before it
+ * calls its factory (tests/support/every-extension.ts, importing).
  */
 
 import { execFileSync } from "node:child_process";
@@ -132,6 +135,20 @@ describe("process listeners", () => {
 			loaded.added.unhandledRejection,
 			"plain pi's reload-workflow adds the stale-rejection net",
 		).toBeGreaterThan(0);
+	});
+});
+
+describe("the folder the process stands in", () => {
+	it("is asked by no module of the package as it loads", LOADS, () => {
+		const loaded = loadedPlain();
+
+		expect(loaded.failed, "every extension loads and starts").toEqual([]);
+		// A count that saw no ask would pass by seeing nothing.
+		expect(loaded.stoodInSeen, "a module that asks is seen asking").toBe(true);
+		expect(
+			loaded.stoodIn,
+			"pi may load these before it knows a session's folder (a start held at a go): ask in the factory or later, of the folder pi names",
+		).toEqual([]);
 	});
 });
 
