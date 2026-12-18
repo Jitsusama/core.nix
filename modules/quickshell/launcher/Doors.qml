@@ -61,6 +61,10 @@
 // row's `held.repository`, a key its cells' trees say, matched to the
 // key Code keys the repository by); nothing here spells a network's
 // name, and whether this machine holds a cell is the daemon's number.
+// Long because every door is made and gone through the one way (`door`,
+// `leading`, `through`) over the one Agents, and each host finds them as
+// the one source `doors`: split by host, each part would be handed the
+// others' maker and walk, and a host would look for its doors in two.
 pragma ComponentBehavior: Bound
 import qs
 import Quickshell
