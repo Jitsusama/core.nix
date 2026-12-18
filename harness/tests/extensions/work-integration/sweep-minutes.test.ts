@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	nobodySitsHere,
 	runByHand,
 	SWEEP_ASKS_WITHIN_MS,
 	SWEEP_JUDGES_WITHIN_MS,
@@ -28,6 +29,27 @@ describe("a run by hand", () => {
 		expect(runByHand({}), "unset").toBe(false);
 		expect(runByHand({ PI_SWEEP_BY_HAND: "" }), "set to nothing").toBe(false);
 		expect(runByHand({ PI_SWEEP_BY_HAND: "0" }), "set to 0").toBe(false);
+	});
+});
+
+describe("a machine where nobody sits", () => {
+	it("is one that names its node's worker socket", () => {
+		expect(
+			nobodySitsHere(
+				{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
+				undefined,
+			),
+		).toBe(true);
+	});
+
+	it("is one whose disk is a cloud machine's, though its unit names no socket", () => {
+		// A cloud machine's sweep unit is given a PATH and little else:
+		// the one of 18 December named no socket.
+		expect(nobodySitsHere({}, "/wharf/trees/.pi-work")).toBe(true);
+	});
+
+	it("is no other machine", () => {
+		expect(nobodySitsHere({}, undefined)).toBe(false);
 	});
 });
 
