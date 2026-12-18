@@ -49,8 +49,7 @@ pub enum Frame {
         /// its own session's word to an end that is no worker to it
         /// ([`End::path_of`]). An end older than this names none
         /// and passes one over, and what a later one writes in
-        /// another shape is read as no machine's name
-        /// ([`path_read`]).
+        /// another shape is read as no machine's name ([`path_read`]).
         ///
         /// [`End::path_of`]: crate::link::End::path_of
         #[serde(
@@ -492,8 +491,7 @@ pub enum Frame {
         /// The value, and what runs with it.
         secret: Box<crate::wire::Secret>,
     },
-    /// Have the other end's machine take a signed build
-    /// ([`crate::take`]).
+    /// Have the other end's machine take a signed build ([`crate::take`]).
     Take {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -572,8 +570,7 @@ pub enum Frame {
         /// What to run.
         run: Run,
     },
-    /// What a run asked of this end's machine says as it goes, its end
-    /// last.
+    /// What a run asked of this end's machine says as it goes, its end last.
     Ran {
         /// Which ask.
         ask: u64,
@@ -732,8 +729,7 @@ pub enum Frame {
     Chemosense {
         /// Which ask, so what it answers finds it.
         ask: u64,
-        /// The words asked, who asked them and where its session
-        /// runs.
+        /// The words asked, who asked them and where its session runs.
         #[serde(flatten)]
         sought: Sought,
     },
