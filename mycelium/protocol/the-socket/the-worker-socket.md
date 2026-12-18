@@ -1869,7 +1869,11 @@ which units they read: a node that asks the machine that made it of
 what its cells sense goes on asking of each unit of the source that
 no line said on this machine told, or told beneath, within three of
 the reader's rounds before its last say, so a unit the reader refuses
-stays that machine's to read.
+stays that machine's to read. A unit whose last move the worker's
+account alone said, and that a parked cell senses, is asked of that
+machine all the same: such a move wakes no parked cell until the
+node's own word or that machine's says the same, and that machine's
+word of it wakes the cell.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
