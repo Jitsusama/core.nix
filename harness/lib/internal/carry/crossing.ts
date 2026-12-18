@@ -146,8 +146,11 @@ export function lackingIn(handover: Handover, from: string): string[] {
  * What an arrival by `handover` comes without, where it comes
  * without all it still lacks of the files `lacking`: `archive` where
  * that is the archive of its hypha's scratch alone, which is laid
- * where it lands later, and `others` where the bundle of a tree's
- * other local branches is among it, which nothing takes later.
+ * where it lands later, and `others`, with the bytes its done file
+ * gives them, where the bundle of a tree's other local branches is
+ * among it, which nothing takes later. A name its done file gives
+ * its log or a tree too is neither: a done file is a fenced
+ * command's to write, and that file is one the session stops for.
  * False where it lacks nothing or any other file. A session comes
  * whole without those two, told so, where its log and trees would
  * stop it, so they alone are waited for by {@link waitsUntil}'s
@@ -160,9 +163,16 @@ export function comesWithout(
 	const archive = archiveNamedIn(handover);
 	const bundles = new Set(handover.trees.map((tree) => tree.others?.bundle));
 	bundles.delete(undefined);
-	const spared = (name: string) => name === archive || bundles.has(name);
+	const stops = new Set([
+		handover.sessionFile,
+		...handover.trees.flatMap((tree) => [tree.bundle, tree.patch]),
+	]);
+	const spared = (name: string) =>
+		(name === archive || bundles.has(name)) && !stops.has(name);
 	if (lacking.length === 0 || !lacking.every(spared)) return false;
-	return lacking.some((name) => bundles.has(name)) ? "others" : "archive";
+	const others = lacking.filter((name) => bundles.has(name));
+	if (others.length === 0) return "archive";
+	return { others: owedFor(handover, others) ?? 0 };
 }
 
 /**
@@ -182,8 +192,12 @@ export function owedFor(
 		: sizes.reduce((sum, size) => sum + size, 0);
 }
 
-/** What an arrival comes without ({@link comesWithout}). */
-export type Spared = "archive" | "others";
+/**
+ * What an arrival comes without ({@link comesWithout}): the archive
+ * of its scratch alone, or the bundles of its trees' other branches,
+ * of that many bytes by its done file.
+ */
+export type Spared = "archive" | { readonly others: number };
 
 /** Where an arrival's wait for the files its done file names stands. */
 export interface Waited {
@@ -213,8 +227,10 @@ export interface Waited {
  * the archive of its scratch is all it lacks, it gives up on that a
  * minute after the last other file came, whatever their pace. Where
  * a tree's other branches are among all it lacks, later only where
- * it saw other files come, by twice what the bytes lacked take at
- * their pace, and never later than they are given at the slowest.
+ * it saw other files come, by twice what their bundles' bytes take
+ * at that pace, and never later than those are given at the
+ * slowest: an archive lacked beside them buys them no longer, since
+ * its own wait is the minute it has once they are in.
  */
 export function waitsUntil(waited: Waited): {
 	readonly until: number;
@@ -227,8 +243,9 @@ export function waitsUntil(waited: Waited): {
 	if (waited.alone) {
 		const seen = most - owed;
 		const took = came - (waited.known ?? start);
-		const paced = seen > 0 ? (PACE_TIMES * owed * took) / seen : 0;
-		const given = Math.min(crossingTakes(owed), paced);
+		const { others } = waited.alone;
+		const paced = seen > 0 ? (PACE_TIMES * others * took) / seen : 0;
+		const given = Math.min(crossingTakes(others), paced);
 		return {
 			until: came + Math.max(SCRATCH_ALONE_WAIT_MS, given),
 			longest: false,

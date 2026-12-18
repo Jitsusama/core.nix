@@ -97,10 +97,14 @@ the session landed, or says in a way that doesn't read, stops the run at 1
 as a carry not read back does; a file that says nothing of a scratch is
 said so, and the move stands. So does the move of a session whose scratch
 wasn't laid and whose file names that scratch's own archive
-(`SESSION.scratch.tar`) among what stayed and may be needed: it came on
-ahead of the archive, which its own pi lays once it lands, so the run says
-`of ADDRESS's scratch the archive is still to land on MACHINE`, keeps the
-row of it and asks the next. Four carries are out at once unless said
+(`SESSION.scratch.tar`) among what its laying left as one that wasn't
+there (`the archive isn't here`): it came on ahead of the archive, which
+its own pi lays as a turn of the session next begins once it has landed,
+so the run says `of ADDRESS's scratch the archive is still to land on
+MACHINE`, keeps the row of it and asks the next. The row is ended by a
+later run on the landing machine's own word that the archive was laid. An
+archive that landed and wasn't laid still stops the run, since no pi reads
+it again by itself, and so does a scratch that went in parts. Four carries are out at once unless said
 (`--at-once`, 1 to 16), each looked at beside the others, and one more is
 asked only once one came in: read back, refused by its session, or
 stopped at its bound.

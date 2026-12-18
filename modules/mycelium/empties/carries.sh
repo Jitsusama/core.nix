@@ -392,17 +392,19 @@ looks_at() {
 }
 
 # Whether the lines of what stayed of a session's scratch
-# (`scratch_came`'s, from its third on) name the archive of that
-# scratch, by the session's id, as one that may be needed. An
-# arrival names it so where the session came on ahead of the
-# archive, or where the archive landed and wasn't laid, and either
-# way the session's own pi lays it at a later look. The name is the
-# whole path, so another session's archive and a file a session
-# named alike under a folder of its scratch are none.
+# (`scratch_came`'s, from its third on) say the archive of that
+# scratch, by the session's id, is awaited: its laying named it as
+# one that may be needed and that wasn't there. An arrival names it
+# so where the session came on ahead of the archive, and the
+# session's own pi lays it at a later look. One that landed and
+# wasn't laid is named with another why, and no pi reads that one
+# again by itself, so it follows nothing; nor does another session's
+# archive, a file a session named alike under a folder of its
+# scratch, or a scratch that went in parts, whose row no run ends.
 archive_follows() {
 	local line
 	for line in "${@:2}"; do
-		if [[ "$line" == "needed$tab$1.scratch.tar$tab"* ]]; then
+		if [[ "$line" == "awaited$tab$1.scratch.tar" ]]; then
 			return 0
 		fi
 	done
@@ -540,8 +542,9 @@ ends_one() {
 		;;
 	follows)
 		awaited=$((awaited + 1))
-		say "of $address's scratch the archive is still to land on $to, where the session's" \
-			"pi lays it (${brought[1]} laid there)"
+		say "of $address's scratch the archive is still to land on $to (${brought[1]} laid" \
+			"there): the session's pi lays it as a turn of the session next begins there," \
+			"and a later run here ends the row kept of it"
 		stays "$address" "$quest" "${brought[@]:2}"
 		;;
 	unsaid)
