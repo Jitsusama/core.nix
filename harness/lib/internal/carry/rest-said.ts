@@ -68,7 +68,7 @@
  *   cache.
  */
 
-import { mkdtempSync, renameSync, statSync, utimesSync } from "node:fs";
+import { mkdtempSync, readFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { nodeMachine, type OrderedCarry } from "../../mesh/steer-who.ts";
 import {
@@ -84,6 +84,7 @@ import {
 	type ParkedHandover,
 	type ParkedSaid,
 	type ParkStaged,
+	stagedAs,
 	warmAlong,
 } from "./parked-along.ts";
 
@@ -206,9 +207,10 @@ export function restStaged(
  * Stages `carry`, a session's warming as taken from its pi
  * (../cache/taken-carry.ts), in the staging folder `folder` under the
  * name a parked landing reads: written by the cache's own writer, so
- * it is gzipped and its owner's alone, and dated when its entry was
- * last refreshed whatever budget it names. Answers what the done file
- * says of it.
+ * it is gzipped as a landing reads one, then staged as a park's files
+ * are, read by whoever reads the done file beside it, and dated when
+ * its entry was last refreshed whatever budget it names. Answers what
+ * the done file says of it.
  */
 function warmStaged(
 	folder: string,
@@ -218,20 +220,20 @@ function warmStaged(
 	const written = mkdtempSync(join(folder, "warm-"));
 	try {
 		writeWarmingCarry(written, carry);
-		const file = warmingCarryFile(written, carry.sessionId);
-		const refreshed = new Date(carry.refreshedAt);
-		utimesSync(file, refreshed, refreshed);
-		const warmBytes = statSync(file).size;
+		const held = readFileSync(warmingCarryFile(written, carry.sessionId));
+		const warmBytes = held.length;
 		if (warmBytes > largest) {
 			throw new Error(
 				`its cache carry is ${warmBytes} bytes, more than the share takes (${largest})`,
 			);
 		}
 		const warm = warmAlong(carry.sessionId);
-		renameSync(file, join(folder, warm));
+		stagedAs(folder, warm, held);
+		const refreshed = new Date(carry.refreshedAt);
+		utimesSync(join(folder, warm), refreshed, refreshed);
 		return { warm, warmBytes };
 	} finally {
-		// The writer's own staging lies in it, and the carry where it failed.
+		// The writer's own staging lies in it, and the carry as it wrote it.
 		tidyTree(written);
 	}
 }

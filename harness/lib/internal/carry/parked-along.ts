@@ -178,9 +178,10 @@ const AS_A_DONE_FILE = 0o666;
 /**
  * Writes `held` in the staging folder `folder` as `name`, readable
  * as the done file beside it is, and never through a file already of
- * that name.
+ * that name. A session at rest that packs itself stages its warming
+ * by it too (rest-said.ts).
  */
-function stagedAs(folder: string, name: string, held: Buffer): void {
+export function stagedAs(folder: string, name: string, held: Buffer): void {
 	writeFileSync(join(folder, name), held, {
 		mode: AS_A_DONE_FILE,
 		flag: "wx",

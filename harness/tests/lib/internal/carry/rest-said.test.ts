@@ -157,13 +157,19 @@ describe("a resting session's warming, staged to go beside its done file", () =>
 		).toEqual(CARRY);
 	});
 
-	it("is its owner's alone and dated when its cache entry was last refreshed", () => {
+	it("is read as its done file is and dated when its cache entry was last refreshed", () => {
 		const into = staging();
 
 		restStaged(resting(() => true, CARRY).rest, into);
 
 		const laid = statSync(join(into, warmAlong(SESSION)));
-		expect(laid.mode & 0o777, "who may read the conversation").toBe(0o600);
+		// A node of another account shares the handover, and passes over
+		// a file it may not read: the done file would name a warming that
+		// never crossed.
+		expect(
+			laid.mode & 0o777,
+			"whoever reads the done file beside it reads it",
+		).toBe(0o666 & ~process.umask());
 		expect(laid.mtimeMs, "the time a neighbour reads as its refresh").toBe(
 			REFRESHED,
 		);

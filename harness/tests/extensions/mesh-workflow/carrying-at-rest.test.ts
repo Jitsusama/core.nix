@@ -198,13 +198,16 @@ describe("a session its node moves while it rests", () => {
 		]);
 	});
 
-	it("lays its warming's carry beside the done file, its owner's alone, as its pi would have written it", async () => {
+	it("lays its warming's carry beside the done file, read as that file is, as its pi would have written it", async () => {
 		const one = await resting("s-rest-lays");
 
 		await one.carry();
 
 		const stat = statSync(one.warm);
-		expect(stat.mode & 0o777, "the carry holds the conversation").toBe(0o600);
+		expect(
+			stat.mode & 0o777,
+			"a node of another account that shares the done file shares it",
+		).toBe(0o666 & ~process.umask());
 		expect(
 			JSON.parse(gunzipSync(readFileSync(one.warm)).toString("utf8")),
 			"the carry as it was taken",
