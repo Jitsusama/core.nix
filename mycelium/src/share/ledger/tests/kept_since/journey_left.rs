@@ -3,7 +3,11 @@
 //! adds a line, a bound, a machine let go, a person's stop and a
 //! rename each leave the journey's bytes on the disk as another
 //! process wrote them, and a ledger looked at a hundred times still
-//! says it. Each case tells by the text of a file.
+//! says it; and that a ledger read holds none of the journey's
+//! text, which is read from the file once, when it is asked for or
+//! written. Each case tells by the text of a file, by what a
+//! ledger says of itself, or by a count of the reads of a journey
+//! from a file.
 
 use serde_json::{Value, json};
 
@@ -247,5 +251,118 @@ fn a_ledger_looked_at_a_hundred_times_says_its_journey_and_writes_nothing() {
         fs::read(whole_at(dir.path())).expect("the whole read"),
         whole,
         "and no look wrote its file"
+    );
+}
+
+/// Words of [`JOURNEY`] that no other part of a ledger says.
+const WORDS: &str = "a sextant was read";
+
+#[test]
+fn a_ledger_read_holds_none_of_its_journeys_text() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = laid_with_a_journey(dir.path());
+    let looked = format!("{:?}", ledgers.look(QUEST).expect("looked"));
+    assert!(
+        looked.contains("journey") && !looked.contains(WORDS),
+        "a ledger looked at holds its journey as left in its file, and none of its text"
+    );
+    let held = ledgers.hold(QUEST).expect("held");
+    assert!(
+        !format!("{:?}", held.ledger).contains(WORDS),
+        "and so does one held"
+    );
+}
+
+#[test]
+fn a_keep_that_sets_a_journey_keeps_none_of_its_text_as_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept(&ledgers, |ledger| {
+        ledger.journey = Some(JOURNEY.to_owned()).into();
+    });
+    assert_eq!(
+        journey_in(&whole_at(dir.path())).as_deref(),
+        Some(JOURNEY),
+        "the journey a holder set is written"
+    );
+    let looked = ledgers.look(QUEST).expect("looked");
+    assert!(
+        !format!("{looked:?}").contains(WORDS),
+        "and the ledger kept as read holds none of its text from then"
+    );
+    assert_eq!(
+        said_by(&looked).as_deref(),
+        Some(JOURNEY),
+        "which it says all the same once asked"
+    );
+}
+
+#[test]
+fn a_journey_left_is_read_from_the_file_once_and_only_when_asked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = laid_with_a_journey(dir.path());
+    let before = journey::read_here();
+    for _ in 0..100 {
+        drop(ledgers.look(QUEST).expect("looked"));
+    }
+    drop(ledgers.hold(QUEST).expect("held"));
+    assert_eq!(
+        journey::read_here(),
+        before,
+        "a hundred looks and a hold that ask for no journey read none"
+    );
+    let looked = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        looked.journey.read().expect("its journey read"),
+        Some(JOURNEY),
+        "the first to ask is answered the journey the file holds"
+    );
+    assert_eq!(journey::read_here(), before + 1, "by one read of the file");
+    let again = ledgers.look(QUEST).expect("looked again");
+    assert_eq!(
+        again.journey.read().expect("its journey read"),
+        Some(JOURNEY),
+        "a look after it is answered the same"
+    );
+    assert_eq!(
+        journey::read_here(),
+        before + 1,
+        "from what the first ask read"
+    );
+}
+
+#[test]
+fn a_whole_written_reads_a_journey_left_once_and_a_line_reads_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = laid_with_a_journey(dir.path());
+    let before = journey::read_here();
+    kept_whole(&ledgers, "handover");
+    assert_eq!(
+        journey::read_here(),
+        before + 1,
+        "a whole written reads the journey left in the file it writes over, once"
+    );
+    kept_notes(&ledgers, "one");
+    assert_eq!(
+        journey::read_here(),
+        before + 1,
+        "and a keep of one file's change, which writes a line, reads none"
+    );
+}
+
+#[test]
+fn a_whole_is_not_written_where_the_journey_left_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = laid_with_a_journey(dir.path());
+    let mut held = ledgers.hold(QUEST).expect("held");
+    fs::remove_file(whole_at(dir.path())).expect("the whole taken away by a hand");
+    held.ledger.scratch.insert("handover".to_owned());
+    assert!(
+        held.keep().is_err(),
+        "a keep whose ledger's journey went with its file fails"
+    );
+    assert!(
+        !whole_at(dir.path()).exists(),
+        "and writes no ledger without the journey it had"
     );
 }

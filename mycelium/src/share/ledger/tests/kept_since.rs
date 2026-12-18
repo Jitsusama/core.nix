@@ -116,7 +116,7 @@ fn every_map(tag: &str) -> Ledger {
             }),
         })
         .into(),
-        journey: None,
+        journey: journey::Journey::None,
         apart: None,
         scratch: BTreeSet::new(),
         clones: keyed(tag, |held| Clone {
@@ -192,7 +192,7 @@ fn every_part_of_a_ledger_comes_back_as_it_was_kept() {
         "each map holds what the second keep left in it, and no more"
     );
     let parts: [fn(&mut Ledger); 7] = [
-        |ledger| ledger.journey = Some("# Journey\n".to_owned()),
+        |ledger| ledger.journey = Some("# Journey\n".to_owned()).into(),
         |ledger| {
             ledger.scratch.insert("handover".to_owned());
         },

@@ -563,11 +563,16 @@ pub mod ledgers {
     }
 
     /// `quest`'s ledger as the disk under `state` holds it, read past
-    /// all this process keeps of it.
+    /// all this process keeps of it, its journey with it: the copy it
+    /// is read from goes as this returns, and a journey left in that
+    /// copy's file with it.
     pub fn on_disk(state: &Path, quest: &str) -> Ledger {
         let other = copied(state);
         let read = Ledgers::in_state(other.path()).look(quest);
-        Ledger::clone(&read.expect("read from the disk"))
+        let mut ledger = Ledger::clone(&read.expect("read from the disk"));
+        let journey = ledger.journey.read().expect("its journey read");
+        ledger.journey = journey.map(str::to_owned).into();
+        ledger
     }
 
     /// Has another process hold `quest`'s ledger under `state`, have

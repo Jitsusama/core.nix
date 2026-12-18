@@ -181,7 +181,7 @@ impl<'a> Laying<'a> {
         ledger.weighed = weighed.collect::<BTreeMap<_, _>>().into();
         if row.journey > 0 {
             let line = "- 16 Dec: a line of a journey, about as long as one is.\n";
-            ledger.journey = Some(line.repeat(row.journey.div_ceil(line.len())));
+            ledger.journey = Some(line.repeat(row.journey.div_ceil(line.len()))).into();
         }
         ledger
     }

@@ -38,6 +38,7 @@ mod apart;
 mod bound;
 mod heard;
 mod held_back;
+pub mod journey;
 mod lacked;
 mod lies;
 mod looked;
@@ -99,10 +100,9 @@ impl Entry {
 pub struct Ledger {
     /// Each file, by its key ([`key_of`]).
     pub files: Part<Stretches<Entry>>,
-    /// The journey both ends last held, which a merge of two journeys
-    /// written apart is taken against.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub journey: Option<String>,
+    /// The journey both ends last held, left in the file ([`journey`]).
+    #[serde(default, skip_serializing_if = "journey::Journey::is_none")]
+    pub journey: journey::Journey,
     /// The file beside the ledger that its journey and its forgotten
     /// deletions stand in, where a build wrote them apart
     /// ([`apart`]): none once read, and written by this build never.
@@ -2241,7 +2241,7 @@ mod tests {
         let quest_id = "QEST-20261013-4UHC5Q";
         assert!(!ledgers.shares(quest_id), "nothing shared yet");
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("# Journey\n".to_owned());
+        held.ledger.journey = Some("# Journey\n".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         assert_eq!(
@@ -2563,7 +2563,7 @@ mod tests {
         // A keep of any other change writes what was held back with it.
         kept_soon(&ledgers, quest_id, "two");
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("# Journey\n".to_owned());
+        held.ledger.journey = Some("# Journey\n".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         ledgers.write_unwritten();
@@ -2573,7 +2573,7 @@ mod tests {
         // back: it reads the file, changes it and writes it whole.
         kept_soon(&ledgers, quest_id, "three");
         let theirs = Ledger {
-            journey: Some("# Theirs\n".to_owned()),
+            journey: Some("# Theirs\n".to_owned()).into(),
             ..on_disk(dir.path(), quest_id)
         };
         let path = dir.path().join("shared").join(format!("{quest_id}.json"));
@@ -2723,7 +2723,7 @@ mod tests {
         drop(first);
         kept_soon(&ledgers, quest_id, "one");
         let theirs = Ledger {
-            journey: Some("# Theirs\n".to_owned()),
+            journey: Some("# Theirs\n".to_owned()).into(),
             ..on_disk(dir.path(), quest_id)
         };
         let path = dir.path().join("shared").join(format!("{quest_id}.json"));
@@ -2756,7 +2756,7 @@ mod tests {
         );
         // The other process writes once more before this one can.
         let theirs = Ledger {
-            journey: Some("# Theirs, again\n".to_owned()),
+            journey: Some("# Theirs, again\n".to_owned()).into(),
             ..on_disk(dir.path(), quest_id)
         };
         let put = path.with_extension("json.theirs");
@@ -2825,7 +2825,7 @@ mod tests {
             "a quest unshared looks empty"
         );
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("# Journey\n".to_owned());
+        held.ledger.journey = Some("# Journey\n".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         let first = ledgers.look(quest_id).expect("looked");
@@ -2834,19 +2834,15 @@ mod tests {
             "two looks share one copy"
         );
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("# Journey, on\n".to_owned());
+        held.ledger.waits_for = Some("skiff".to_owned());
         held.keep().expect("kept");
         drop(held);
         assert_eq!(
-            ledgers.look(quest_id).expect("looked").journey.as_deref(),
-            Some("# Journey, on\n"),
+            ledgers.look(quest_id).expect("looked").waits_for.as_deref(),
+            Some("skiff"),
             "and a look after a keep sees it"
         );
-        assert_eq!(
-            first.journey.as_deref(),
-            Some("# Journey\n"),
-            "while an earlier look's stands"
-        );
+        assert_eq!(first.waits_for, None, "while an earlier look's stands");
         assert!(
             ledgers.look("../etc").is_err(),
             "only a quest's id names a ledger"
@@ -2861,13 +2857,13 @@ mod tests {
         let ledgers = Ledgers::in_state(dir.path());
         let quest_id = "QEST-20261013-4UHC5Q";
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("here".to_owned());
+        held.ledger.journey = Some("here".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         let parsed = || PARSED.with(std::cell::Cell::get);
         let before = parsed();
-        let journey =
-            |ledgers: &Ledgers| ledgers.read(quest_id).ok().and_then(|l| l.journey.clone());
+        let read = |ledgers: &Ledgers| ledgers.read(quest_id).ok().unwrap_or_default();
+        let journey = |ledgers: &Ledgers| read(ledgers).journey.as_deref().map(str::to_owned);
         assert_eq!(journey(&ledgers).as_deref(), Some("here"), "read as kept");
         drop(ledgers.hold(quest_id).expect("held again"));
         assert_eq!(
@@ -2925,7 +2921,7 @@ mod tests {
         let ledgers = Ledgers::in_state(dir.path());
         let quest_id = "QEST-20261013-4UHC5Q";
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("here".to_owned());
+        held.ledger.journey = Some("here".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         let before = copied_here();
@@ -2959,7 +2955,7 @@ mod tests {
         let ledgers = Ledgers::in_state(dir.path());
         let quest_id = "QEST-20261013-4UHC5Q";
         let mut held = ledgers.hold(quest_id).expect("held");
-        held.ledger.journey = Some("here".to_owned());
+        held.ledger.journey = Some("here".to_owned()).into();
         held.keep().expect("kept");
         drop(held);
         let path = dir.path().join("shared").join(format!("{quest_id}.json"));
@@ -2992,7 +2988,7 @@ mod tests {
         let mut later = ledgers
             .hold(quest_id)
             .expect("held by one that looked before");
-        later.ledger.journey = Some("heard meanwhile".to_owned());
+        later.ledger.journey = Some("heard meanwhile".to_owned()).into();
         later.keep().expect("kept, as it thinks");
         drop(later);
         assert!(
