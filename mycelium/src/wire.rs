@@ -28,7 +28,7 @@ pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod answer;
-pub use answer::Answer;
+pub use answer::{Answer, Reply};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -1156,9 +1156,6 @@ impl Secret {
         }
     }
 }
-
-/// The node's answer to one request.
-pub type Reply = Result<Response, String>;
 
 /// What a request is answered with when it succeeds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
