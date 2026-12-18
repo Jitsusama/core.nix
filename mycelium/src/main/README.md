@@ -73,6 +73,10 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `of_started.rs`: what a session on a worker machine asks of a
+  lane its cell sprouted, by the id its sprout was answered: its
+  end and its carry to another machine, each asked of the worker
+  socket its node named to it.
 - `opened_for.rs`: a session on another machine opened through this
   one for a key a hand pinned, of a machine that didn't make this
   one: only where this machine's node joins it by a provider's
@@ -117,8 +121,9 @@ than fewer, longer ones.
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
-- `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
-  how a share gives its quest.
+- `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
+  how a share gives its quest, and how long past its bound one
+  told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,

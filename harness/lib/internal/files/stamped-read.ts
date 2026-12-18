@@ -134,8 +134,10 @@ function settle<T>(
 	const was = kept.get(path);
 	if (was?.stamp === stamp) return { answer: was.value };
 	const before = readAs(was, stamp);
+	// Its birth alone, so a read that waits holds no stat for as long.
+	const born = seen.birthtimeMs;
 	const keep = (value: T | undefined) => {
-		kept.set(path, { stamp, value, born: seen.birthtimeMs });
+		kept.set(path, { stamp, value, born });
 		return value;
 	};
 	return whole && before !== undefined && bornAs(was, seen)
@@ -174,6 +176,12 @@ interface Reading<T> {
  * file to be read is sent off it. A read under way for a file at the
  * stamp it has now is joined: the file was at that stamp before the
  * read began and is at it still, so it is the file this ask saw.
+ *
+ * While its reads are awaited an ask holds what each file reads as and
+ * nothing else of a file answered as kept: on a busy cloud room on 18
+ * December a listing's reads took sixty milliseconds and a dozen
+ * collections of the young, and what waited that long was moved to
+ * where only a collection of the whole heap finds it.
  */
 export function readsStampedOff<T>(
 	kept: Map<string, Stamped<T>>,
@@ -181,26 +189,42 @@ export function readsStampedOff<T>(
 	whole = false,
 ): (paths: readonly string[]) => Promise<(T | undefined)[]> {
 	const reading = new Map<string, Reading<T>>();
+	/** The read of `path` under way at `stamp`, or one begun now. */
+	const readAt = (
+		path: string,
+		stamp: string,
+		before: T | undefined,
+		keep: (value: T | undefined) => T | undefined,
+	): Promise<T | undefined> => {
+		const under = reading.get(path);
+		if (under?.stamp === stamp) return under.value;
+		const value: Promise<T | undefined> = read(path, before)
+			.then(keep)
+			.finally(() => {
+				if (reading.get(path)?.value === value) reading.delete(path);
+			});
+		reading.set(path, { stamp, value });
+		return value;
+	};
 	return async (paths) => {
-		// The reads this ask waits on, each file holding its place among them.
-		const awaited: Promise<T | undefined>[] = [];
-		const settled = paths.map((path) => {
+		// What each file reads as, a file being read filled in as it lands.
+		const values: (T | undefined)[] = [];
+		const landing: Promise<void>[] = [];
+		for (const path of paths) {
 			const one = settle(kept, path, seenAt(path), whole);
-			if ("answer" in one) return one;
-			const under = reading.get(path);
-			if (under?.stamp === one.stamp) return awaited.push(under.value) - 1;
-			const value: Promise<T | undefined> = read(path, one.before)
-				.then(one.keep)
-				.finally(() => {
-					if (reading.get(path)?.value === value) reading.delete(path);
-				});
-			reading.set(path, { stamp: one.stamp, value });
-			return awaited.push(value) - 1;
-		});
-		const landed = await Promise.all(awaited);
-		return settled.map((one) =>
-			typeof one === "number" ? landed[one] : one.answer,
-		);
+			if ("answer" in one) {
+				values.push(one.answer);
+				continue;
+			}
+			const at = values.push(undefined) - 1;
+			landing.push(
+				readAt(path, one.stamp, one.before, one.keep).then((landed) => {
+					values[at] = landed;
+				}),
+			);
+		}
+		await Promise.all(landing);
+		return values;
 	};
 }
 

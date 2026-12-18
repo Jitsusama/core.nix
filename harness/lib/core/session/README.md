@@ -140,6 +140,14 @@ unknown, never proof that reclaiming work is safe. askedOnce and
 askedOnceWithTicks share each host list snapshot within that census or sweep;
 start a fresh fact operation for the next sweep rather than caching verdicts.
 
+recordedFence(owner) answers the fence a live host's list names for
+the conversation owner.session: fence, strict or none as its tools
+told it, unsaid where the list holds the conversation and names none,
+and unread where the list is missing, malformed or another process's.
+The fence's census judges an idle conversation by it, since the host's
+own environment says nothing of its sessions. hostRegistryDir() names
+the folder the lists lie in.
+
 endSession(owner, why?) invokes Host.close only for an owner matching
 the installed host's full process identity. Plain owners get today's
 SIGTERM only after its recorded process identity is confirmed running;

@@ -24,7 +24,14 @@ names (`lasts`), and is left to end when a switch lands beside it. On a
 Mac its program goes to the root folder and runs the command with no
 environment and nothing to read, since sudo keeps some of its caller's;
 nothing there ends an act that never ends. Only the node of the account
-the machine names is told of the acts.
+the machine names is told of the acts, and of that account's nodes only
+its home realm's: a machine that joins a further realm gives that
+realm's node the same declaration with no act in it, so a session there
+is answered that the machine declares no such act. Told the acts, that
+node would run one for a session of a realm whose text may not cross
+into the home one, and answer it what the act read there. Which node is
+given which declaration is checked in `checks-realm.nix`, a file of its
+own beside `checks.nix`.
 
 The grant is to the account, not to the node: any program of that account
 may start an act as the node would, and on NixOS in any of systemd's job
@@ -56,9 +63,8 @@ are held apart (`apart`), which the declaration hands the node as
 `apart_s`. The node keeps them: it refuses an ask made sooner after the
 last run it began ended, or after its own start where it has run none,
 saying the second to ask again at. They bound what is asked through the
-node and nothing else of the account, and each realm's node on a machine
-keeps its own: a machine that joins two realms holds an act apart once
-for each.
+node and nothing else of the account, and a node keeps its own, by what
+it began itself.
 
 An act meant for the sessions of some hyphae alone names them by their
 ids (`hyphae`), which the declaration hands the node as they are. The
@@ -116,7 +122,7 @@ declaration hands the node as `typed_within_s`. The node then runs it
 only for a session it saw them write to itself, no more than those
 seconds ago, and refuses any other and every strictly fenced asker; the
 person asking at the machine itself is held to no line. Three things
-count as their line: one sent to the session from a surface this
+count as their line: one sent to the session from the launcher, as this
 machine's node proves, one the session's own pi said typed here where
 its commands are fenced away from it, and a key typed in a window joined
 to the session, on the word of the program that hands it on, which the

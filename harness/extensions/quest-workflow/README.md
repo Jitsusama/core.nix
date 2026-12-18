@@ -122,7 +122,9 @@ shipped and tested.
   not said again is kept. Each text is one line of at most 240
   bytes, a credential said as its kind; one past the bound, both
   ends at once or a fourth standing is refused with why, since a
-  node says a mission whole or not at all. With none of the three
+  node says a mission whole or not at all. A text past the bound
+  is told how many bytes past, and one past it by its closing
+  full stop alone is kept without that stop. With none of the three
   it reads what is stated and says how to state one. It asks
   nothing of a hypha that states none, and takes parameters the
   tool already declared, which every session sends each turn.
@@ -140,8 +142,10 @@ shipped and tested.
   the hypha's record doesn't name states it freely, and a cell
   takes one so stated as its own once. A statement that holds
   a name its cell coined (an id, an address, a path, code) is
-  refused, the first included, and told to say what each thing
-  is; one a hand or an older harness left so is said
+  refused, the first included, with each name it holds, and told
+  to say what each thing is; `reason` alone keeps a name, since
+  it is the word as it was said, which a cell is told beside how
+  to state one anew and in a refusal beside a word; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -1278,9 +1282,20 @@ while it waits its turn leaves without running.
   runs none of this, and no sweep takes what it leaves.
 - A hypha the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A hypha says who asked
-  for it as it is made, in its front matter's `asker`: `person`
-  where a line of theirs stands in the session that makes it,
-  else the address of the hypha that session is on, else the
+  for it as it is made, in its front matter's `asker`
+  (`sessions/asker-at-birth.ts`): `person` where the run that
+  makes it is on a line of theirs, one their line began or one
+  they typed into (`lib/internal/session/run-on-their-line.ts`),
+  else the address of the hypha that session is on. A hypha a
+  session makes in any other run, as one a peer's message or a
+  job's report began, is made by its own judgement, however many
+  lines they typed to it before: it is the work of the hypha the
+  session is on, and that session closes it on its own word, with
+  no row. On 18 December a session's regress of a ramus it had
+  germinated itself was held for their word, and the end of a
+  trial ramus's session stood on their list 31 minutes. A session
+  on no hypha names `person` where a line of theirs stands
+  anywhere in its log, else the
   cell its node says asked the session's start
   (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
   named also where it said the person was behind it, which says
@@ -1295,7 +1310,24 @@ while it waits its turn leaves without running.
   takes it: the word of whoever started pi, which no node
   vouches for.
   A hypha is theirs where it says `person`, or says
-  nothing and no hypha above it names an address. A hypha made
+  nothing and no hypha leads it. One led by another that says
+  nothing is read as asked for by the hypha that leads it, by its
+  address, and never as theirs, whatever that hypha's record
+  says: their say stays on the hypha that leads it, which a live
+  hypha under it holds open. A record made before 18 December
+  says `person` wherever they had ever typed to its maker, and no
+  session can correct one, so the close of a hypha that says
+  `person` reads its making first (`sessions/says-at-close.ts`):
+  where the log of the session that made it is on this machine
+  and shows a session on a hypha made it in a run no line of
+  theirs began or came into, it closes as that hypha's work, on
+  its session's word, and its Journey says whose log it was read
+  from. Made on their line, by a session on no hypha, or its
+  maker's log not here, rolled past the start of that run or not
+  to be read, it is held as theirs. A session's own end reads the
+  record alone. Until a cell's harness runs this, it calls no
+  regress, autolyse or `mesh_end` on such a ramus and leaves it
+  latent. A hypha made
   before its record named a cell says no `asker`, so the cell
   its `split-from` names is read as its asker
   (`lib/internal/quest/fields/asker.ts`), and the session's own

@@ -18,7 +18,13 @@
  */
 
 import type { Lowering } from "../../mesh/fence-lowering.ts";
-import { type Begun, begunAs, sayBegun, unsayBegun } from "./fence-begun.ts";
+import {
+	type Begun,
+	begunAs,
+	KEPT_FOR_UNFENCED,
+	sayBegun,
+	unsayBegun,
+} from "./fence-begun.ts";
 import { listedForStage } from "./fence-stage.ts";
 
 /** What a node asked to lower a fence said, short of a no, which starts nothing. */
@@ -63,8 +69,7 @@ export function listedAsBefore(
 }
 
 /** What a node goes on refusing a session it judges fenced, as it is said. */
-const STAYS_REFUSED =
-	"its commands run free, and what the node refuses a fenced session, as senses on a change or a Slack channel, stays refused to it";
+const STAYS_REFUSED = `its commands run free, and what the node refuses a fenced session, as ${KEPT_FOR_UNFENCED}, stays refused to it`;
 
 /**
  * A node's refusal to lower `session`'s fence, its own words first and

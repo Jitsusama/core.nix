@@ -18,7 +18,11 @@
  * as registered rather than searched for in the source, so the rule
  * that a tool declared as a session starts says why is held here
  * (tools/declared-up-front.ts), on the load already made: a load of
- * its own would add half a minute to every merge gate.
+ * its own would add half a minute to every merge gate. So is the rule
+ * that no module asks which folder the process stands in while it is
+ * evaluated, counted by the same child as it imports each extension,
+ * before it calls its factory (tests/support/every-extension.ts,
+ * importing).
  */
 
 import { execFileSync } from "node:child_process";
@@ -105,9 +109,17 @@ function loadInAChild(hosted: boolean): Loaded {
 }
 
 /** The load on plain pi, made once for the cases that read it. */
-let plain: Loaded | undefined;
+let plain: Loaded | Error | undefined;
 function loadedPlain(): Loaded {
-	plain ??= loadInAChild(false);
+	if (plain === undefined) {
+		try {
+			plain = loadInAChild(false);
+		} catch (error) {
+			// Each case that reads it fails with this, not a load of its own.
+			plain = error instanceof Error ? error : new Error(String(error));
+		}
+	}
+	if (plain instanceof Error) throw plain;
 	return plain;
 }
 
@@ -133,6 +145,26 @@ describe("process listeners", () => {
 			"plain pi's reload-workflow adds the stale-rejection net",
 		).toBeGreaterThan(0);
 	});
+});
+
+describe("the folder the process stands in", () => {
+	it(
+		"is asked by no module of the package while it is evaluated",
+		LOADS,
+		() => {
+			const loaded = loadedPlain();
+
+			expect(loaded.failed, "every extension loads and starts").toEqual([]);
+			// A count that saw no ask would pass by seeing nothing.
+			expect(loaded.stoodInSeen, "a module that asks is seen asking").toBe(
+				true,
+			);
+			expect(
+				loaded.stoodIn,
+				"pi may load these before it knows a session's folder (a start held at a go): ask in the factory or later, of the folder pi names",
+			).toEqual([]);
+		},
+	);
 });
 
 describe("a tool declared as a session starts", () => {

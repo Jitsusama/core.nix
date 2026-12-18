@@ -46,6 +46,7 @@ import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { QuietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
+import { isStopped } from "../../../lib/mesh/stop.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import type { WorkerLink } from "../../../lib/mesh/worker-link.ts";
@@ -104,6 +105,19 @@ export const LEFT_MS = FYI_MS;
 
 /** Why a stopped peer's message is a glance, whatever it was. */
 export const STOPPED = "from a peer this one stopped";
+
+/**
+ * Whether this peer has stopped whoever sent `message`, reading only
+ * the presence a stop of its own names, and none where it set no stop.
+ */
+export function hasStopped(
+	m: Pick<MeshState, "peer" | "presences">,
+	message: Pick<Message, "from">,
+): boolean {
+	return isStopped(message, m.peer?.stops ?? [], (session) =>
+		m.presences.of(session),
+	);
+}
 
 /** Where the mesh and the quest records live; the defaults are the machine's. */
 export interface MeshPaths extends QuestRecords {

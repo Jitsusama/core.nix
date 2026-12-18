@@ -28,6 +28,29 @@ describe("a scrub that asks each shape first", () => {
 		expect(replaced).not.toHaveBeenCalled();
 	});
 
+	it("walks its credentials and shapes making no step of a walk by `of`", () => {
+		const known = [{ name: "KESTREL_TOKEN", value: OTHER }];
+		const text = `the minute look sends ${OTHER}`;
+		// Counted by hand: a spy walks its own records by `of` as it counts.
+		const real = Array.prototype[Symbol.iterator];
+		let walks = 0;
+		Array.prototype[Symbol.iterator] = function walk(this: unknown[]) {
+			walks += 1;
+			return real.call(this);
+		};
+		let scrubbed: ReturnType<typeof scrubSecrets>;
+		try {
+			scrubbed = scrubSecrets(text, known);
+		} finally {
+			Array.prototype[Symbol.iterator] = real;
+		}
+
+		expect(walks, "walks by `of`, each an object a step").toBe(0);
+		expect(scrubbed.text).toBe(
+			`the minute look sends ${scrubbedMark("KESTREL_TOKEN")}`,
+		);
+	});
+
 	it("answers a text that holds no shape as the very text it was given", () => {
 		const text = "Reviewing a peer's change to the minute look";
 

@@ -5,7 +5,8 @@
 //! as a copy is, with whose it is, who gave no answer and as of
 //! when. The machine hung from is waited on two seconds, asked and
 //! silent, before a copy is read, and its word stands where it comes
-//! before a machine beside answers.
+//! before a machine beside answers. The node counts each view it read
+//! so and each it refused for want of a copy, and its list says them.
 
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use tokio::task::JoinHandle;
 
 use super::super::beside::carry;
 use super::super::far::{OSPREY, SKIFF, asking, dialled, handed, hanging, heard, read_of, said};
+use super::answered;
 use super::viewed::{ASKED_OF_OSPREY, copy_read, view_of, view_said};
 
 /// The view's ask of `quest`, as a machine beside is handed it: what
@@ -191,5 +193,61 @@ async fn a_lender_asked_and_silent_two_seconds_has_a_copy_read_and_its_later_wor
         read.await.expect("the reader's run"),
         read_of("osprey", &answer),
         "osprey's own word, though tern was asked meanwhile, and as no copy's"
+    );
+}
+
+// The first time the machine a worker hangs from is out of reach is
+// its own proof, read with no trial: the node counts each view it
+// read from a copy, by the machine whose copy it was, and each it
+// refused for want of one, by why, and says both on the first page
+// of its list, where it has counted any.
+#[tokio::test]
+async fn a_node_lists_how_many_views_it_read_from_a_copy_and_refused_for_want_of_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path(), "\"fence\"");
+    let list = || answered(&machine, json!({"Hyphae": {}}));
+    let none = list().await;
+    let page = &none["Ok"]["Hyphae"];
+    assert!(
+        page["records"].is_array() && page.get("copies").is_none(),
+        "a list, and no count where none was counted: {none}"
+    );
+
+    let own = asking(&machine, view_of(SKIFF));
+    let own = own.await.expect("the reader's run");
+    assert_eq!(own["Ok"]["Hypha"]["from"], "skiff", "its own copy: {own}");
+    // Tern's word of osprey's quest, a view asked for each: to ask
+    // again, its copy, and that it holds none, which is remembered.
+    let mut tern = dialled(&machine, &carry("tern")).await;
+    let words = [
+        json!({"Err": "tern asks as many as it may; ask again"}),
+        view_said(OSPREY),
+        json!({"Err": "tern answers skiff for no such hypha"}),
+    ];
+    for word in words {
+        let mut read = asking(&machine, view_of(OSPREY));
+        let asked = asked_the_view(&mut tern.0, &mut read).await;
+        said(&mut tern.1, &json!({"ask": asked["ask"], "reply": word})).await;
+        let read = read.await.expect("the reader's run");
+        assert!(read.is_object(), "answered or refused: {read}");
+    }
+    let lately = asking(&machine, view_of(OSPREY));
+    let lately = lately.await.expect("the reader's run");
+    assert!(lately["Err"].is_string(), "none asked again: {lately}");
+
+    let counted = list().await;
+    assert_eq!(
+        counted["Ok"]["Hyphae"]["copies"],
+        json!({
+            "read": {"skiff": 1, "tern": 1},
+            "refused": {"askAgain": 1, "askedLately": 1, "noneHeld": 1},
+        }),
+        "each view read from a copy by whose it was, each refused by why: {counted}"
+    );
+    let after = answered(&machine, json!({"Hyphae": {"after": SKIFF}})).await;
+    let page = &after["Ok"]["Hyphae"];
+    assert!(
+        page["records"].is_array() && page.get("copies").is_none(),
+        "said on the first page alone: {after}"
     );
 }

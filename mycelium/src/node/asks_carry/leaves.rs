@@ -24,7 +24,7 @@
 
 use serde_json::Value;
 
-use super::super::asked_carry::{OnWay, reason};
+use super::super::asked_carry::{AskedBy, OnWay, reason};
 use super::super::carried::order_stands::{self, Why};
 use super::super::carried::together::{Going, Partly, carries, told_as};
 use super::super::weighed::Owing;
@@ -244,7 +244,13 @@ impl<S: Store> Shared<S> {
                 &going,
                 (quest, to),
                 (shares, whole),
-                ((here, unit), why),
+                (
+                    AskedBy::Unit {
+                        machine: here,
+                        unit,
+                    },
+                    why,
+                ),
                 first,
             )
             .await;

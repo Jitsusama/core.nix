@@ -106,7 +106,10 @@ export interface PartsLaying {
 	 * The folder they are laid into, where that is not the scratch
 	 * itself: a pass ahead's own (scratch-ahead-laid.ts), whose files
 	 * whoever lays it flushes to the disk once, after them all, since
-	 * a pass cut short is sent again.
+	 * a pass cut short is sent again; where it says `synced` is false,
+	 * no sync is there to do that, and each file is flushed as it is
+	 * laid. A file that differs from the one standing there is laid
+	 * over it whatever their times (scratch-laid.ts's `own`).
 	 */
 	readonly into?: string;
 	/** This machine's clock, in milliseconds. */
@@ -256,20 +259,23 @@ interface Hand {
 /**
  * The scratch of `laying` to lay parts into from where `from` says
  * an earlier laying stood, each part made sure of by `synced`, or
- * each file flushed as it is laid where there is none; neither
- * where they are laid into a folder of a pass ahead's own.
+ * each file flushed as it is laid where there is none. Where they
+ * are laid into a folder of a pass ahead's own, no part is synced,
+ * and each file is flushed only where the laying says no sync is.
  */
 function handOn(
 	laying: PartsLaying,
 	from: Stands | undefined,
 	synced: Synced | undefined,
 ): Hand {
-	const flushed = synced === undefined && laying.into === undefined;
+	const own = laying.into !== undefined;
+	const flushed = own ? laying.synced === false : synced === undefined;
 	const into = layingInto(
 		{
 			scratch: laying.into ?? laying.scratch,
 			now: laying.now,
 			...(flushed && { durable: true as const }),
+			...(own && { own: true as const }),
 			bounds: {
 				...BOUNDS,
 				archiveBytes: Number.POSITIVE_INFINITY,

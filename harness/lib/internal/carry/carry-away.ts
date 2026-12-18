@@ -95,9 +95,9 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import { packedAfter } from "./scratch-ahead-packed.ts";
+import { packedLeaving } from "./scratch-ahead-packed.ts";
 import { wentThenLeft } from "./scratch-packed.ts";
-import { archivesOf, type Lays, packedWhole } from "./scratch-parts-packed.ts";
+import { archivesOf, type Lays } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { packedAway } from "./start-fenced.ts";
@@ -358,10 +358,8 @@ async function carryAll(
 			? undefined
 			: await watch.step(
 					"scratch",
-					async () =>
-						// What changed since a pass sent ahead, where one stands.
-						(await packedAfter(carrying, stage.folder, tried)) ??
-						packedWhole(carrying, stage.folder, tried),
+					// What changed since a pass sent ahead, where one stands.
+					async () => packedLeaving(carrying, stage.folder, tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,

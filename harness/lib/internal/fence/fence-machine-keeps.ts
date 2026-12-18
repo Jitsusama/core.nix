@@ -1,7 +1,8 @@
 /**
  * What a machine's owner keeps read-only to every fenced command, though
  * it lies where commands write: a git store shared outside the home,
- * and a settings file beside its trees.
+ * a settings file beside its trees, and a folder whose every entry a
+ * program outside the fence trusts.
  *
  * Git runs outside every fence in such a store, as the machine's own
  * units and as root, and reads its settings, its hooks and the files
@@ -11,8 +12,8 @@
  * one the machine's grants name; only the machine knows what else it
  * shares, so the machine says it, in a file only root can write,
  * `/etc/pi-sandbox/fence-keeps.json`, as
- * `{"gitFolders": [FOLDER, ...], "files": [FILE, ...]}`, either list
- * left out where it names none:
+ * `{"gitFolders": [FOLDER, ...], "files": [FILE, ...], "folders":
+ * [FOLDER, ...]}`, any list left out where it names none:
  *
  * - **`gitFolders`** names git folders, a bare repository's own folder
  *   or a clone's `.git`. Of each, what makes git run code is kept
@@ -21,6 +22,11 @@
  *   elsewhere (`fence-kept-git.ts`); its objects, refs, logs and
  *   `worktrees` stay as they were.
  * - **`files`** names single files, each kept as it is.
+ * - **`folders`** names folders, each kept whole: nothing in one is
+ *   made, changed, moved or taken away, however deep. For a folder
+ *   whose names themselves are trusted, as one of links to the programs
+ *   an account runs: a link can't be named under `files`, and a file
+ *   that isn't there yet binds nothing.
  *
  * A file of its own beside the machine's grants and doors, for the
  * doors' reason (`fence-machine-doors.ts`), and honoured under the same
@@ -36,10 +42,12 @@
  * An entry is held to the bar of a grant to read (`entryRefusal`):
  * absolute, in its plainest form, through no link, in no home and in
  * nothing the system or the fence needs whole. Nor may it lie among the
- * devices or in a runtime folder, which the fence lays itself, where a
- * bind would bring back what it emptied. A git folder must be a folder
- * and a file a plain file where they are there. One that isn't on this
- * machine's disk is taken and binds nothing. A git folder one of whose
+ * devices or anywhere in `/run`, where the fence lays or covers folders
+ * itself (a runtime folder, a lender's folder) after its grants, and a
+ * bind laid last would bring back what it emptied. A git folder must
+ * be a folder and a file a plain file where they are there, and a
+ * folder kept whole a folder. One that isn't on this machine's disk is taken, and
+ * a git folder or a file then binds nothing. A git folder one of whose
  * code names is a link is kept in the others, and the link said:
  * bubblewrap can't bind over a link, and leaving the folder out for it
  * would open its settings to whoever laid the link.
@@ -51,20 +59,41 @@
  * fenced git is said in `fence-kept-git.ts`. bubblewrap
  * binds only what is there, so a store's missing code is made first,
  * empty, as this account (`madeFirst`): a command can't then make a
- * `hooks` folder of its own where the store had none. The strict
+ * `hooks` folder of its own where the store had none. A folder kept
+ * whole that isn't there is made first too, empty, where the folder
+ * that holds it stands: left to a command, it would be made filled as
+ * the command likes, and every later fence would keep that. The folder
+ * above it is never made, being the machine's to make, so such a folder
+ * binds nothing until it stands: name the folder that holds it where
+ * no command may make it first. A folder that holds the folder a
+ * session works in keeps that too, and its commands then write nothing
+ * there. The strict
  * profile is Landlock's, which only grants, so a folder it writes that
  * holds a kept path is written only beside the way to it
  * (`../sandbox/strict-rules.ts`): a strict command makes no new entry
  * in a folder on that way, though it writes a worktree's own git
- * folder whole where the machine grants it `worktrees`. pi's own file
- * tools are refused what the agent fence keeps, there yet or not.
+ * folder whole where the machine grants it `worktrees`, and nothing at
+ * all in a folder kept whole, which it reads and runs. pi's own file
+ * tools are refused what the agent fence keeps and all a kept folder
+ * holds, there yet or not.
+ *
+ * The machine changes a kept folder in place. One swapped whole for
+ * another, as by a rename over it, loses its bind in every fence laid
+ * before, whose commands then meet the new folder through the pin above
+ * it, written where that is. And a harness older than a key reads a
+ * file that names it as of another shape, keeps nothing and says so:
+ * name `folders` only once every pi on the machine reads it.
+ *
+ * Tried on Linux only. A Mac's profile is read from the same mounts
+ * (`fence-seatbelt.ts`), so a keeps file read there closes the same
+ * paths to its commands, which no test here runs.
  *
  * A place that hands no keeps of its own is read the machine's, so no
  * caller laying a fence can forget them.
  */
 
 import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	entryRefusal,
 	GRANT_DISK,
@@ -91,10 +120,16 @@ export interface MachineKeeps {
 	readonly gitFolders: readonly string[];
 	/** Single files, each kept as it is. */
 	readonly files: readonly string[];
+	/** Folders, each kept whole: all it holds, and all it comes to hold. */
+	readonly folders: readonly string[];
 }
 
 /** No keep at all: what a machine without a keeps file has. */
-export const NO_KEEPS: MachineKeeps = { gitFolders: [], files: [] };
+export const NO_KEEPS: MachineKeeps = {
+	gitFolders: [],
+	files: [],
+	folders: [],
+};
 
 /** What reads a machine's keeps for a session's place, unless `machineKeeps`. */
 type KeepsReader = (place: GrantPlace) => MachineKeeps;
@@ -108,13 +143,25 @@ interface KeepsPlace {
 }
 
 /** The keys a keeps file may have. */
-const KEYS = ["gitFolders", "files"] as const;
+const KEYS = ["gitFolders", "files", "folders"] as const;
+
+/** The shape of a keeps file, as its refusal says it. */
+const SHAPE =
+	'{"gitFolders": [FOLDER, ...], "files": [FILE, ...], "folders": [FOLDER, ...]}';
 
 /** The folder the fence lays its own devices in. */
 const DEVICES = "/dev";
 
 /** The folder every account's runtime folder lies in. */
 const RUNTIME_FOLDERS = "/run/user";
+
+/**
+ * The folder the system's running state lies in, only root's to make
+ * names in. The fence covers folders there after its grants, as each
+ * lender's (`fence-builders.ts`), so a keep, bound later still, would
+ * lay the machine's own copy back over the cover.
+ */
+const RUNNING = "/run";
 
 /** Whether `path` is `folder`, holds it or lies in it. */
 function meets(path: string, folder: string): boolean {
@@ -149,11 +196,7 @@ export function machineKeeps(
 	};
 	if ("refused" in taken) return refused(taken.refused);
 	const named = keepsNamed(taken.given);
-	if (named === undefined) {
-		return refused(
-			'it isn\'t {"gitFolders": [FOLDER, ...], "files": [FILE, ...]}',
-		);
-	}
+	if (named === undefined) return refused(`it isn't ${SHAPE}`);
 	const kept = (key: (typeof KEYS)[number]) =>
 		named[key].filter((entry) => {
 			const why =
@@ -173,10 +216,10 @@ export function machineKeeps(
 			);
 		}
 	}
-	return { gitFolders, files: kept("files") };
+	return { gitFolders, files: kept("files"), folders: kept("folders") };
 }
 
-/** A file's two lists, or none where it is of another shape. */
+/** A file's three lists, or none where it is of another shape. */
 function keepsNamed(given: unknown): MachineKeeps | undefined {
 	if (typeof given !== "object" || given === null || Array.isArray(given)) {
 		return undefined;
@@ -185,8 +228,9 @@ function keepsNamed(given: unknown): MachineKeeps | undefined {
 	if (Object.keys(given).some((key) => !known.includes(key))) return undefined;
 	const gitFolders = Reflect.get(given, "gitFolders") ?? [];
 	const files = Reflect.get(given, "files") ?? [];
-	return isList(gitFolders) && isList(files)
-		? { gitFolders, files }
+	const folders = Reflect.get(given, "folders") ?? [];
+	return isList(gitFolders) && isList(files) && isList(folders)
+		? { gitFolders, files, folders }
 		: undefined;
 }
 
@@ -200,8 +244,8 @@ function isList(listed: unknown): listed is string[] {
 /**
  * Why the fence can't keep `entry` where it lies, for the session at
  * `place`, or none where it can: among the devices or in a runtime
- * folder, both of which the fence lays itself, or anywhere a grant to
- * read is refused.
+ * folder, both of which the fence lays itself, elsewhere in `/run`,
+ * where it covers folders, or anywhere a grant to read is refused.
  */
 function placeRefusal(
 	entry: string,
@@ -218,13 +262,16 @@ function placeRefusal(
 	) {
 		return "is, holds or lies in a runtime folder, which the fence empties";
 	}
+	if (meets(entry, RUNNING)) {
+		return `is or lies in ${RUNNING}, where the fence covers folders a keep would bring back`;
+	}
 	return entryRefusal(entry, "read", place, [], disk);
 }
 
 /**
  * Why `entry`, as this disk holds it, is nothing `key` names, or none
- * where it is or isn't there: a git folder that is no folder, or a file
- * that isn't a plain one.
+ * where it is or isn't there: a git folder or a folder kept whole that
+ * is no folder, or a file that isn't a plain one.
  */
 function kindRefusal(
 	entry: string,
@@ -235,20 +282,25 @@ function kindRefusal(
 	if (found === undefined) return undefined;
 	if (key === "files") {
 		if (found.kind === "folder") {
-			return "is a folder, where gitFolders names a git folder and files a single file";
+			return "is a folder, where files names a single file, folders a folder kept whole and gitFolders a git folder";
 		}
 		return found.kind === "file" ? undefined : "is no plain file";
 	}
-	return found.kind === "folder" ? undefined : "is no folder, so no git folder";
+	if (found.kind === "folder") return undefined;
+	return key === "folders" ? "is no folder" : "is no folder, so no git folder";
 }
 
-/** Every path `keeps` closes: each git folder's code, and each file. */
+/**
+ * Every path `keeps` closes: each git folder's code, each file, and
+ * each folder kept whole by its own path, which closes all in it.
+ */
 export function keptPaths(keeps: MachineKeeps): string[] {
 	return [
 		...keeps.gitFolders.flatMap((git) =>
 			GIT_CODE.map((name) => join(git, name)),
 		),
 		...keeps.files,
+		...keeps.folders,
 	];
 }
 
@@ -272,10 +324,12 @@ function kindAt(path: string): "file" | "folder" | "other" | undefined {
  * hooks folder would leave a command free to make one. Only in a folder
  * that holds git's settings already, so nothing is made where a store
  * is still to be cloned, and never a named file, whose text is the
- * machine's to write. What can't be made is left: a store this account
- * can't write, no command of its can either. Its `worktrees` is made
- * the same way, and each worktree's missing `config.worktree`
- * (`worktreesMadeFirst`).
+ * machine's to write. Its `worktrees` is made the same way, and each
+ * worktree's missing `config.worktree` (`worktreesMadeFirst`). A folder
+ * kept whole that isn't there is made too, where the folder that holds
+ * it stands and nothing stands at its name: a command would else make
+ * it first, filled as it likes. What can't be made is left: a store or
+ * a folder this account can't write, no command of its can either.
  */
 export function madeFirst(keeps: MachineKeeps): MachineKeeps {
 	for (const git of keeps.gitFolders) {
@@ -293,6 +347,17 @@ export function madeFirst(keeps: MachineKeeps): MachineKeeps {
 			}
 		}
 		worktreesMadeFirst(git);
+	}
+	for (const folder of keeps.folders) {
+		if (kindAt(folder) !== undefined) continue;
+		// Never the folders above it, which are the machine's to make.
+		if (kindAt(dirname(folder)) !== "folder") continue;
+		try {
+			mkdirSync(folder);
+		} catch {
+			// Made meanwhile, or held by a folder this account can't write,
+			// where no command of its can make it either.
+		}
 	}
 	return keeps;
 }

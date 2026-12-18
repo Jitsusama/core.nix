@@ -294,19 +294,6 @@ export function subagentsJoin(folder: string = stageFolder()): boolean {
 	return spawnsJoin(folder) || everyoneJoins(folder);
 }
 
-/**
- * When every agent's pi joined the stage, in ms, as its file was last
- * written; nothing while they haven't.
- */
-export function everyoneJoinedAt(
-	folder: string = stageFolder(),
-): number | undefined {
-	const file = statSync(join(folder, EVERYONE_JOINS), {
-		throwIfNoEntry: false,
-	});
-	return file?.isFile() ? file.mtimeMs : undefined;
-}
-
 /** Let every agent's pi join the stage, saying why. */
 export function joinEveryone(
 	why: string,

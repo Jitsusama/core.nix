@@ -3,8 +3,9 @@
  * real carry and a real arrival: the carry brings only what changed
  * since the pass its order names (lib/internal/carry/carry-away.ts),
  * and the arrival places what was sent ahead with it, counted
- * against its done file (arrival-lays.ts), at once or once its
- * archive lands (scratch-late.ts).
+ * against its done file (arrival-lays.ts), at once, once its
+ * archive lands, or once another process has let the passes'
+ * folder go (scratch-late.ts).
  *
  * On 18 December 2026 a session with a scratch of 7.1 GB took 113
  * seconds to move, 69 of them its scratch packed, sent and laid
@@ -22,12 +23,19 @@ import {
 	aheadFileOf,
 	aheadNamedIn,
 } from "../../../../lib/internal/carry/scratch-ahead.ts";
-import { layPass } from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
+import { HELD_BY_ANOTHER } from "../../../../lib/internal/carry/scratch-ahead-held.ts";
+import {
+	folderHeld,
+	layPass,
+} from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
 import {
 	passAhead,
 	passLanded,
 } from "../../../../lib/internal/carry/scratch-ahead-packed.ts";
-import { laysLate } from "../../../../lib/internal/carry/scratch-late.ts";
+import {
+	awaitsArchive,
+	laysLate,
+} from "../../../../lib/internal/carry/scratch-late.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
@@ -54,10 +62,11 @@ const { carried, left, arriving } = leaving(made);
 
 /**
  * A session whose scratch was sent ahead in one pass that landed
- * whole, then written to, and carried after that pass: the scratch
- * it left, the one it lands in, and its handover folder there.
+ * whole, then written to unless `written` is false, and carried
+ * after that pass: the scratch it left, the one it lands in, and
+ * its handover folder there.
  */
-async function sentAhead() {
+async function sentAhead(written = true) {
 	const scratch = left();
 	const landing = join(folder(made, "landing"), QUEST);
 	const from = join(landing, "handover", LEFT);
@@ -81,11 +90,38 @@ async function sentAhead() {
 	const laid = layPass({ ...lands, said, now: CAME - 60_000 });
 	if (!("pass" in laid) || !laid.whole) throw new Error(JSON.stringify(laid));
 	passLanded(passing, laid.pass);
-	wrote(scratch, "labs/later.txt", "ran again\n");
+	if (written) wrote(scratch, "labs/later.txt", "ran again\n");
 	const ahead = { from: LEFT, to: LANDS, pass: laid.pass };
 	await carried(undefined, { scratch, ahead, into: from });
 	return { scratch, landing, from };
 }
+
+/**
+ * Arrives with what lies in `from`, and records the arrival in the
+ * scratch at `landing` as an arrival does: what it was told of its
+ * scratch.
+ */
+async function arrived(landing: string, from: string) {
+	const { whole, told } = await arriving(from);
+	const [scratch] = told;
+	recordArrival(landing, SESSION, {
+		at: new Date(CAME).toISOString(),
+		from: LEFT,
+		whole,
+		said: [],
+		...(scratch === undefined ? {} : { scratch }),
+	});
+	return scratch;
+}
+
+/** What `pi-carry lays` does for the session in the scratch at `landing`. */
+const laysFor = (landing: string) =>
+	laysLate({
+		workspaces: dirname(landing),
+		session: SESSION,
+		now: LANDED,
+		room: false,
+	});
 
 /** What an arrival is told of that scratch, placed. */
 const PLACED = {
@@ -137,19 +173,9 @@ describe("a session carried after its scratch was sent ahead", () => {
 		const { landing, from } = await sentAhead();
 		const held = join(from, "..", ARCHIVE);
 		renameSync(join(from, ARCHIVE), held);
-		const workspaces = dirname(landing);
-		const lays = () =>
-			laysLate({ workspaces, session: SESSION, now: LANDED, room: false });
+		const lays = () => laysFor(landing);
 
-		const { whole, told } = await arriving(from);
-		const [lacking] = told;
-		recordArrival(landing, SESSION, {
-			at: new Date(CAME).toISOString(),
-			from: LEFT,
-			whole,
-			said: [],
-			...(lacking === undefined ? {} : { scratch: lacking }),
-		});
+		const lacking = await arrived(landing, from);
 		const before = lays();
 		renameSync(held, join(from, ARCHIVE));
 		const late = lays();
@@ -162,4 +188,36 @@ describe("a session carried after its scratch was sent ahead", () => {
 		expect(recordRead(landing, SESSION)).toMatchObject({ scratch: PLACED });
 		expect(landedIn(landing)).toEqual(["ran\n", "ran again\n"]);
 	});
+
+	it.each([
+		["with what changed since", true, PLACED],
+		[
+			"and no archive, nothing having changed since",
+			false,
+			{ laid: true, files: 1, bytes: 4, stayed: [], counted: { files: 1 } },
+		],
+	])(
+		"is placed by `pi-carry lays` where another process held its passes as it arrived, %s",
+		async (_, written, placed) => {
+			const { landing, from } = await sentAhead(written);
+			const letGo = folderHeld({
+				scratch: landing,
+				from: LEFT,
+				session: SESSION,
+			});
+
+			const held = await arrived(landing, from);
+			letGo?.();
+			const asks = awaitsArchive(dirname(landing), SESSION, LANDED);
+			const late = laysFor(landing);
+
+			expect(held).toMatchObject({ laid: false, files: 0 });
+			expect(held?.stayed[0]).toMatchObject({ path: ARCHIVE, needed: true });
+			expect(held?.stayed[0]?.why).toContain(HELD_BY_ANOTHER);
+			expect(asks, "what its own pi asks for as a run begins").toBeDefined();
+			expect(late).toMatchObject({ did: "read", late: { laid: placed } });
+			expect(recordRead(landing, SESSION)).toMatchObject({ scratch: placed });
+			expect(readFileSync(join(landing, "labs/out.txt"), "utf8")).toBe("ran\n");
+		},
+	);
 });

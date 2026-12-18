@@ -23,6 +23,11 @@
 //! holds back no other, and the starts are braked by how many the
 //! node started that no list names ([`Lists::spare`]).
 //!
+//! Where the machines root's file names give fewer than a reading
+//! wants and a line of it names a mark, the stopped machines that
+//! bear the mark are asked started for the rest
+//! ([`super::marked`]).
+//!
 //! Nothing here stops a machine: every guard of a stop stands as it
 //! was. What it costs is a start on two readings five seconds apart
 //! that a third would have taken back, which the twenty quiet
@@ -294,7 +299,9 @@ impl<S: Store> Shared<S> {
     /// than may stand named by no list or root's file lets stand
     /// started for the lists ([`Lists::spare`]). Each
     /// asking is begun here and ends by itself, its line kept in
-    /// `folder`.
+    /// `folder`. Where those machines give fewer than are wanted
+    /// and root's file names a mark, the rest are asked of the
+    /// machines that bear it ([`Self::starts_by_mark`]).
     pub(super) async fn starts_at_need(
         &self,
         reading: &Reading,
@@ -335,7 +342,13 @@ impl<S: Store> Shared<S> {
         let all = left::before(gone, (&others, &tainted), all);
         let asks = starting.asks.clone();
         let begins = |one: &str| !stopping.asks(one) && asks.begin(one, now);
-        for machine in due_at_need(&self.machine, may, &all, &up, wanted, begins) {
+        let due = due_at_need(&self.machine, may, &all, &up, wanted, begins);
+        let short = wanted.saturating_sub(due.len());
+        if let Some(mark) = starting.mark.as_ref().filter(|_| short > 0) {
+            let held = (&starting.asks, &starting.marking);
+            self.starts_by_mark((mark, short), may, held, lists.is_some(), folder);
+        }
+        for machine in due {
             let by = By::of(&machine, &names, &others);
             said!(
                 "asks to start {machine} at need: {NEED_SAID} readings together said one \

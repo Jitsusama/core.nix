@@ -327,7 +327,7 @@ windows"
 
 - Held by `margin-cat-rides.qml`: "told of the resize late, it rides as far into niri's spring
   as the edge has gone"
-- Held by `margin-cat-rides.qml`: "its column narrowed out from under it, it falls"
+- Held by `margin-cat-rides.qml`: "it rides its middle to its seat"
 
 ### Closed Rows
 

@@ -200,6 +200,7 @@ fn of_holds(holds: &Holds) -> Taken {
             | Tree::Held(_)
             | Tree::HoldsKept
             | Tree::End(..)
+            | Tree::Carry(_)
             | Tree::EndOwn
             | Tree::AgainOwn { .. }
             | Tree::ParkOwn

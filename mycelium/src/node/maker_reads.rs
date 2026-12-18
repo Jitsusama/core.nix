@@ -115,6 +115,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let mut asking: BTreeMap<String, Asking> = BTreeMap::new();
         let failing = Failing::default();
         let mut again = false;
+        self.let_go_of_makers_before();
         loop {
             let wanted = self.asked_of_maker();
             let due: BTreeSet<String> = if again {
@@ -183,6 +184,22 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .filter(|(machine, _)| *machine == maker)
             .map(|(_, link)| link)
             .next()
+    }
+
+    /// Forgets what rested here as shut by a machine that is this
+    /// one's maker no more
+    /// ([`super::sensing::Sensing::shut_by_maker_alone`]), as what asks
+    /// the maker starts: no answer of the maker read now would open it.
+    fn let_go_of_makers_before(&self) {
+        let maker = self.reads_its_maker().ok();
+        let let_go = self.sensing.shut_by_maker_alone(maker.as_deref());
+        if let_go > 0 {
+            said!(
+                "mycelium: {let_go} units rested as shut by a machine that isn't the one that \
+                 made this room now, so each is forgotten and cells here sense it once more"
+            );
+            self.said.sessions_said();
+        }
     }
 
     /// Lets go of each unit the machine that made this one said is

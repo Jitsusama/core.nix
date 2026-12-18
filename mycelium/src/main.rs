@@ -77,7 +77,7 @@ mod sending;
 use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
-use sharing::{Gift, Sharing, Unsharing};
+use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
 #[path = "main/sprouting.rs"]
@@ -86,6 +86,8 @@ use sprouting::Sprouting;
 #[path = "main/starting.rs"]
 mod starting;
 use starting::{Starting, start};
+#[path = "main/of_started.rs"]
+mod of_started;
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
@@ -2481,6 +2483,8 @@ struct Holds {
     /// cut a start's tree ask where a cut failed.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
+    #[command(flatten)]
+    carrying: of_started::Carrying,
     /// For `self again`: starts it at once when the program running
     /// now next exits as parked.
     #[arg(long)]
@@ -2514,6 +2518,9 @@ enum HoldAct {
     /// the session that runs in it and the cell its node's book names as
     /// its starter may.
     End,
+    /// Carries a lane this session sprouted to the machine `--to` names,
+    /// for the reason `--why` says: its starter alone may.
+    Carry,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
     Park,
@@ -2579,6 +2586,8 @@ enum Tree {
     /// The session held by this id, here or elsewhere, ended for good,
     /// with what its ender says of its tree.
     End(String, Option<hold::end::Tree>),
+    /// A lane this session's cell sprouted, carried to another machine.
+    Carry(of_started::Carry),
     /// The hold this command runs in, ended for good by the node whose
     /// worker socket it reaches, which finds it by the kernel's word.
     EndOwn,
@@ -2642,11 +2651,13 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         tree,
         command,
         at_once,
+        carrying,
         lines: Lines,
     } = holds;
     if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
         return Err("--tree is for holds ID end".to_owned());
     }
+    carrying.fits(matches!(act, Some(HoldAct::Carry)))?;
     let own = id.as_deref() == Some("self");
     if *at_once && !(own && matches!(act, Some(HoldAct::Again))) {
         return Err("--at-once is for holds self again".to_owned());
@@ -2688,6 +2699,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
+        (Some(id), Some(HoldAct::Carry)) => carrying.of(id).map(Tree::Carry),
         (Some(_), Some(HoldAct::Park)) if own => Ok(Tree::ParkOwn),
         (Some(id), Some(HoldAct::Park)) => Err(format!(
             "a hold is marked parked from within it, by holds self park: {id}'s program \
@@ -3739,11 +3751,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
-        // A session on a worker machine has no node socket, so the end it asks
-        // of a hold goes to the worker socket its node named to it,
-        // which ends only a lane its cell sprouted beside.
-        if let (Tree::End(id, tree), Some(_)) = (&asked, via_worker) {
-            return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
+        // What a session on a worker machine asks of a lane its cell sprouted.
+        if let (Some(done), Some(_)) = (of_started::asked(&asked), via_worker) {
+            return done.map(|()| ExitCode::SUCCESS);
         }
         // Nor, under another account's node, a socket that says what it keeps.
         if let (Tree::HoldsKept, Some(_)) = (&asked, via_worker.filter(|at| taken::anothers(at))) {
@@ -4207,6 +4217,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             return attach_next(socket, realm, &held, this);
         }
         Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
+        Tree::Carry(_) => Err(of_started::no_worker()),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::StoodOwn => stood_own(),
@@ -7109,18 +7120,11 @@ fn steer_swarm(
     writeln!(io::stdout().lock(), "{said}")
 }
 
-/// How long past its bound a share told to wait may take to say what it
-/// found: whoever runs it under a time of their own, as the harness's
-/// spawn does, is answered before that time ends it having said nothing.
-/// Longer than the wait's own last looks take where this machine's node
-/// answers none of them, two asks of two seconds a look, so what those
-/// find is still what is said.
-const SHARE_SAYS_PAST: std::time::Duration = std::time::Duration::from_secs(10);
-
 /// Shares `quest`, and if told `to`, waits as long as `within` seconds for
-/// that machine to hold it, printing what it found as a JSON line whatever
-/// it was, and failing with why unless held. The seconds count from
-/// before the quest is offered, and one still held up
+/// that machine to hold it, or, told none, while files go on landing
+/// there ([`reached::Bound`]), printing what it found as a JSON line
+/// whatever it was, and failing with why unless held. The seconds count
+/// from before the quest is offered, and one still held up
 /// [`SHARE_SAYS_PAST`] them is said refused ([`shared_within`]).
 fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     let Sharing {
@@ -7144,9 +7148,9 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         let why = format!("{to} is this machine, so {quest} is there already");
         (Ok(Reached::refused(&quest, &to, why)), None, None)
     } else {
-        let within = std::time::Duration::from_secs(within);
+        let bound = reached::Bound::of(within);
         let what = (quest.clone(), scratch, gift);
-        shared_within(shares, what, (machine, to.clone()), within, socket)
+        shared_within(shares, what, (machine, to.clone()), &bound, socket)
     };
     let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let reached = &reached;
@@ -7367,8 +7371,8 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
 }
 
 /// Offers `quest` and its `scratch` to the machine `to`, given as `gift`
-/// says ([`given_as`]), and waits for it to hold them, all `within` its
-/// bound, answering what [`reached::reach`] found, and what stands of the
+/// says ([`given_as`]), and waits for it to hold them, all within its
+/// `bound`, answering what [`reached::reach`] found, and what stands of the
 /// machine's writing as it answers: `given` where its mark says then
 /// that it writes the quest, whoever gave it; `taken-back` where this
 /// share took it back and none gave it since; and nothing where it
@@ -7385,14 +7389,16 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
 /// wait is given what the offer left of it, its own clock and bounds
 /// counting from where it began, and its usual bounds judged by what
 /// was left; an offer that left none is given one look, which says
-/// what stands then. The run left behind ends
+/// what stands then. The bound of a share told no time moves out as
+/// its wait's looks find fewer files lacked, and is read here as it
+/// stands each time it runs out. The run left behind ends
 /// with the process, as it would had its caller ended it, and what it
 /// did of the sharing by then stands.
 fn shared_within(
     shares: Places,
     (quest, scratch, gift): (String, Vec<String>, Gift),
     (machine, to): (String, String),
-    within: std::time::Duration,
+    bound: &reached::Bound,
     socket: &Path,
 ) -> (
     io::Result<Reached>,
@@ -7400,6 +7406,7 @@ fn shared_within(
     Option<jiff::Timestamp>,
 ) {
     use std::sync::mpsc::RecvTimeoutError;
+    let wait = bound.clone();
     let began = std::time::Instant::now();
     // Whether the quest was offered and given, whether a writing
     // that --read found could be taken back, and the taking back
@@ -7424,7 +7431,7 @@ fn shared_within(
                     let _ = done.2.set(at);
                 }
             });
-        let left = within.saturating_sub(began.elapsed());
+        let left = wait.left_after(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
@@ -7432,10 +7439,10 @@ fn shared_within(
         // Nobody hears it once the wait for it ended.
         let _ = tell.send(reached);
     });
-    let reached = told
-        .recv_timeout(within.saturating_add(SHARE_SAYS_PAST))
+    let reached = bound
+        .heard(&told, began, SHARE_SAYS_PAST)
         .unwrap_or_else(|ended| {
-            let secs = within.as_secs();
+            let secs = bound.stands().as_secs();
             let why = if ended == RecvTimeoutError::Disconnected {
                 format!("the sharing of {quest} with {to} ended without saying what it found")
             } else if done.0.load(Ordering::Relaxed) {
@@ -10357,23 +10364,6 @@ fn end_own(socket: &Path) -> io::Result<()> {
     print_reply(socket, &Request::End(EndAsked { held, tree: None }))
 }
 
-/// Ends the lane held as `id` that this session's cell sprouted on a
-/// machine beside its own, by asking the worker socket its node named to
-/// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is a word of a node's
-/// own socket alone, which the worker socket's ask has no place for,
-/// so it is refused here and nothing is asked.
-fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
-    if tree.is_some() {
-        return Err(asked_wrongly_by(
-            "--tree is a word of a node's own socket alone, and a session on a worker machine \
-             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
-        ));
-    }
-    let ask = serde_json::json!({"EndStarted": {"held": id}});
-    asked_of_own(&ask, "no lane sprouted beside is ended")
-}
-
 /// What `mycelium holds` says, ahead of why, where the hold a process
 /// runs in wasn't read of its node: a worker machine's node gave none
 /// ([`held_on_worker`]), or the process is named a worker socket that
@@ -12376,6 +12366,9 @@ mod tests {
 
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
+
+    // The cases of how long a share is told to wait.
+    mod share_told;
 
     // The cases of the flag a send is said for a program by.
     mod send_flags;

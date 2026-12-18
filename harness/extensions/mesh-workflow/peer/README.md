@@ -48,6 +48,9 @@ add a level every import then names.
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `bearing-heard.ts`: keeping a bearing a message lays in a group
+  the peer hears, listing the peers only once a laying asks whether
+  another's keeper stands.
 - `elsewhere.ts`: what a landing is to the other peers here: a
   file its name gives to nobody here, passed by unread, and the
   parked peer a message carried in wakes.

@@ -265,7 +265,7 @@ in
                   in words that say what the session does instead. The
                   person asking at the machine itself is held to no
                   line. What counts is a line this machine's own node
-                  saw: one sent from a surface it proves, or one a
+                  saw: one sent from the launcher, as it proves, or one a
                   session's own pi said typed here where its commands
                   are fenced from it. A key typed in a window joined
                   to a session counts only where the program that
@@ -388,7 +388,10 @@ in
         where an act says so, by name: each a fixed command a session
         asks for by its name and passes nothing to. An act may be asked
         twice and by any session the node answers, so name only what is
-        harmless run again.
+        harmless run again. That node is the one of the account's home
+        realm: the node of a further realm the machine joins is told no
+        act, and answers an act's name as one the machine doesn't
+        declare.
       '';
     };
 

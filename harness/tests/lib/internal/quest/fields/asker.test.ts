@@ -1,6 +1,7 @@
 /**
  * Who a quest's record names as its asker: what it says itself, else
- * what the nearest quest above it says, and nothing where none does.
+ * the quest that leads it, and nothing where it says nothing and no
+ * quest leads it.
  */
 import { describe, expect, it } from "vitest";
 import { discoverQuests } from "../../../../../lib/internal/quest/discovery/discovery.ts";
@@ -49,17 +50,33 @@ describe("who a quest's record names as its asker", () => {
 		expect([said(top), said(low)]).toEqual(["person", "TOP111"]);
 	});
 
-	it("is what the nearest quest above says, where the quest says nothing or nothing a line holds", () => {
-		const top = quest("QEST-20261201-TOP111", null, "person");
+	it("is the quest that leads it, by its address, where the quest says nothing or nothing a line holds", () => {
+		const top = quest("QEST-20261201-TOP111", null, "CELL42");
 		const mid = quest("QEST-20261202-MID222", top, "TOP111");
 		const low = quest("QEST-20261203-LOW333", mid);
 		const empty = quest("QEST-20261204-EMPTY4", top, "");
 		const listed = quest("QEST-20261205-LIST55", top, ["TOP111"]);
 
 		expect([said(low), said(empty), said(listed)]).toEqual([
+			"MID222",
 			"TOP111",
-			"person",
-			"person",
+			"TOP111",
+		]);
+	});
+
+	// Their say stays on the quest that leads it, which stays open.
+	it("is the quest that leads it and never the person, where that quest says the person or says nothing", () => {
+		const theirs = quest("QEST-20261201-TOP111", null, "person");
+		const nobodys = quest("QEST-20261202-BARE22", null);
+		const under = quest("QEST-20261203-UNDER3", theirs);
+		const deeper = quest("QEST-20261204-DEEP44", under);
+		const bare = quest("QEST-20261205-LOW555", nobodys);
+		const { index } = discoverQuests(questState().questsRoot);
+
+		expect([under, deeper, bare].map((id) => askerRead(index, id))).toEqual([
+			{ asker: "TOP111", split: false },
+			{ asker: "UNDER3", split: false },
+			{ asker: "BARE22", split: false },
 		]);
 	});
 
@@ -73,14 +90,14 @@ describe("who a quest's record names as its asker", () => {
 		expect([made, named, low].map((id) => askerRead(index, id))).toEqual([
 			{ asker: "TERN02", split: true },
 			{ asker: "person", split: false },
-			{ asker: "TERN02", split: true },
+			{ asker: "MADE22", split: false },
 		]);
 	});
 
 	it.each(["person", "Machine", "ABC", "not a cell"])(
-		"reads no asker from a split that names %s, and goes on to the quest above",
+		"reads no asker from a split that names %s, and goes on to the quest that leads it",
 		(split) => {
-			const top = quest("QEST-20261201-TOP111", null, "TOP111");
+			const top = quest("QEST-20261201-TOP111", null, "CELL42");
 			const alone = quest("QEST-20261202-ALONE2", null, undefined, split);
 			const under = quest("QEST-20261203-UNDER3", top, undefined, split);
 
@@ -88,34 +105,18 @@ describe("who a quest's record names as its asker", () => {
 		},
 	);
 
-	it("is nothing where no quest up to the top says, or the quest is not held", () => {
-		const top = quest("QEST-20261201-TOP111", null);
-		const low = quest("QEST-20261202-LOW222", top);
-		const orphan = quest(
-			"QEST-20261203-ORPHAN",
-			"QEST-20261101-GONE00",
-			undefined,
-		);
+	it("is the quest its record says leads it, where that quest is not held", () => {
+		const orphan = quest("QEST-20261203-ORPHAN", "QEST-20261101-GONE00");
 
-		expect([said(low), said(orphan), said("QEST-20261215-GONE00")]).toEqual([
-			undefined,
-			undefined,
-			undefined,
-		]);
+		expect(said(orphan)).toBe("GONE00");
 	});
 
-	it("reads no further than sixteen quests above one", () => {
-		let above = quest("QEST-20261201-TOP000", null, "person");
-		for (let depth = 1; depth <= 16; depth += 1) {
-			above = quest(
-				`QEST-20261201-DEEP${String(depth).padStart(2, "0")}`,
-				above,
-			);
-		}
+	it("is nothing where the quest says nothing and no quest leads it, or the quest is not held", () => {
+		const top = quest("QEST-20261201-TOP111", null);
 
-		expect([said(above), said("QEST-20261201-DEEP15")]).toEqual([
+		expect([said(top), said("QEST-20261215-GONE00")]).toEqual([
 			undefined,
-			"person",
+			undefined,
 		]);
 	});
 });

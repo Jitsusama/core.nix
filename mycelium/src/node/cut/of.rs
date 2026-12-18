@@ -7,10 +7,18 @@
 //! program run as the sessions' account is handed only a zone of
 //! plain parts or a repository as a node spells one itself: no
 //! asker's letters name an option, a path or a program to it.
+//!
+//! And which of the words a start goes within names such a program,
+//! or the one that makes a sprout's own folder, as its holder is
+//! told it ([`told`]): a holder reads its launcher anew as
+//! each start begins, and a launcher takes those words for a
+//! session's start only where they name the program it declares
+//! itself, so the holder reads that program with the launcher.
 
 use std::path::{Path, PathBuf};
 
-use crate::declared::Trees;
+use crate::declared::{Declared, TreeProgram, Trees};
+use crate::hold::launcher::{Follows, TreeWord};
 use crate::wire::CutTree;
 
 /// What a tree is cut of.
@@ -55,6 +63,53 @@ pub(in crate::node) fn program<'a>(trees: &'a Trees, of: &CutOf) -> Option<&'a P
         CutOf::Zone(_) => Some(trees.cut.as_path()),
         CutOf::Repository(_) => trees.repository.as_deref(),
     }
+}
+
+/// How many words stand before the program in the words a start
+/// goes within after its launcher's, those that cut its tree
+/// ([`super::cut_by`]) and those that make its own folder
+/// ([`super::within_own`]) alike: `sh -c WORDS cut` or `sh -c WORDS
+/// own`.
+const BEFORE_THE_PROGRAM: usize = 4;
+
+/// The word, of those a start goes `within`, that names the program
+/// `trees` declares for its tree, and the key it is declared under,
+/// as its holder is told them: of a start whose first `launcher`
+/// words are its launcher's, that cuts the `tree` answered beside
+/// those words or has its `own` folder made by them
+/// ([`super::within_as_declared`]). None where it does neither, and
+/// none where the word at that place isn't the program declared, so a
+/// holder is never told to read a program into another word's place.
+fn program_word(
+    trees: Option<&Trees>,
+    (within, launcher): (&[String], usize),
+    (tree, own): (Option<&CutTree>, bool),
+) -> Option<TreeWord> {
+    let key = match tree {
+        Some(tree) if tree.repository.is_some() => TreeProgram::Repository,
+        Some(_) => TreeProgram::Cut,
+        None if own => TreeProgram::Own,
+        None => return None,
+    };
+    let word = launcher + BEFORE_THE_PROGRAM;
+    let declared = trees?.program(key)?;
+    let named = within.get(word).map(Path::new);
+    (named == Some(declared)).then_some(TreeWord { word, key })
+}
+
+/// What the holder of a start is told of its launcher, `follows`,
+/// saying too which word of those it goes `within` names its tree's
+/// program, by what the machine has `declared` and whether the start
+/// cuts a tree or has its own folder `made` ([`program_word`]).
+pub(in crate::node) fn told(
+    follows: Follows,
+    declared: Option<&Declared>,
+    within: &[String],
+    made: (Option<&CutTree>, bool),
+) -> Follows {
+    let trees = declared.and_then(|said| said.trees.as_ref());
+    let word = program_word(trees, (within, follows.words), made);
+    follows.naming(word)
 }
 
 /// Whether `trees`, as a machine declares them or doesn't, cut a tree

@@ -32,17 +32,29 @@
 //! than the machines the node may stop that are outside its book,
 //! [`STARTED_MOST`] at the most, the first started let go past it.
 //! A look reads the file and writes it only where a line goes.
+//!
+//! A machine the node started by a mark is one root's file doesn't
+//! name ([`super::marked`]), and its line stays for as long as a
+//! line of root's file names a mark: only such a start lays a line
+//! for a machine the file doesn't name. The machines so kept are
+//! those the node fills beside the ones it names
+//! ([`Marking::to_fill`]). One its provider's last answer named
+//! among the places that bear the mark no longer goes too, unless
+//! it says itself still: a machine released is dialled by nothing.
 
 use std::fs;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use jiff::Timestamp;
 use rustix::fs::{Mode, OFlags};
 
 use super::super::Shared;
 use super::super::demand::names_a_machine;
+use super::acts::said_now;
 use super::armed::May;
+use super::marked::Marking;
 use super::starts::{lay_in, stopped};
 use crate::facts::{self, Readiness};
 use crate::store::Store;
@@ -163,18 +175,32 @@ pub(super) fn keep(folder: &Path, machine: &str, way: &str, at: i64) -> io::Resu
 }
 
 /// Whether `one` stays in the file: the node `may` act on its
-/// machine still, which is none of those it `stopped` nor of those
+/// machine still, or root's file names a mark, by which alone a
+/// machine it doesn't name was started, and the machine is none of
+/// those its provider's last answer named no longer (`absent`) or
+/// says itself still among `others`, so one released goes and one
+/// whose mark was taken off while it runs keeps its link; the
+/// machine is none of those it `stopped` nor of those
 /// its book holds, `booked`, and no record among `others` reads it
 /// stopped, by its provider, on a word said since the line was
 /// laid.
-fn stay(one: &Kept, may: &May, others: &[facts::Machine], (stopped, booked): Aside<'_>) -> bool {
+fn stay(
+    one: &Kept,
+    (may, absent): ByMark<'_>,
+    others: &[facts::Machine],
+    (stopped, booked): Aside<'_>,
+) -> bool {
     let since = |said: &facts::Stopped| !said.runs_still() && said.said > one.at;
     let read_stopped = |held: &facts::Machine| {
         held.name == one.machine
             && held.state == Readiness::Stopped
             && held.stopped.as_ref().is_some_and(since)
     };
-    may.contains_key(&one.machine)
+    let says_itself =
+        |held: &facts::Machine| held.name == one.machine && said_now(held, Timestamp::now());
+    let by_mark =
+        |absent: &[String]| !absent.contains(&one.machine) || others.iter().any(says_itself);
+    (may.contains_key(&one.machine) || absent.is_some_and(by_mark))
         && !stopped.contains(&one.machine)
         && !booked.contains(&one.machine)
         && !others.iter().any(read_stopped)
@@ -183,56 +209,79 @@ fn stay(one: &Kept, may: &May, others: &[facts::Machine], (stopped, booked): Asi
 /// The machines the node stopped, and those its book holds.
 type Aside<'a> = (&'a [String], &'a [String]);
 
+/// The machines the node may act on, and whether root's file names
+/// a mark.
+pub(super) type Armed<'a> = (&'a May, bool);
+
+/// The machines the node may act on and, where root's file names a
+/// mark, those the node started by it that its provider's last
+/// answer named no longer.
+type ByMark<'a> = (&'a May, Option<&'a [String]>);
+
 /// Takes out of the file in `folder` each line that stays no longer
-/// ([`stay`]), by what the node `may` act on, what it holds of the
+/// ([`stay`]), by what the node is `armed` for, what it holds of the
 /// `others` and the machines its book holds, `booked`, which are
 /// read only where the file keeps any: answers the machines whose
-/// lines went.
+/// lines went, and those whose lines stay that root's file doesn't
+/// name, which a mark started.
 fn forget(
     folder: &Path,
-    may: &May,
+    armed: ByMark<'_>,
     others: &[facts::Machine],
     booked: impl FnOnce() -> io::Result<Vec<String>>,
-) -> io::Result<Vec<String>> {
+) -> io::Result<(Vec<String>, Vec<String>)> {
     let _laid = LAID.lock().unwrap_or_else(PoisonError::into_inner);
     let all = kept(folder)?;
     if all.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
     let aside = (stopped(folder)?, booked()?);
-    let stays = |one: &Kept| stay(one, may, others, (&aside.0, &aside.1));
+    let stays = |one: &Kept| stay(one, armed, others, (&aside.0, &aside.1));
     let (staying, gone): (Vec<Kept>, Vec<Kept>) = all.into_iter().partition(stays);
     if !gone.is_empty() {
         lay(folder, &staying)?;
     }
-    Ok(gone.into_iter().map(|one| one.machine).collect())
+    let names = |all: Vec<Kept>| all.into_iter().map(|one| one.machine);
+    let unnamed = names(staying).filter(|one| !armed.0.contains_key(one));
+    Ok((names(gone).collect(), unnamed.collect()))
 }
 
 impl<S: Store> Shared<S> {
     /// Keeps as a way to dial, in the file in `folder`, no machine
     /// the node kept or read as stopped, may act on no longer or
     /// holds in its book ([`forget`]), by root's file as a look
-    /// took it, `may`. Its log is told which went, and once why
-    /// the file couldn't be read or laid.
-    pub(super) async fn dials_none_stopped(&self, may: &May, folder: &Path) {
+    /// took it, `armed`. Its log is told which went, and once why
+    /// the file couldn't be read or laid. The machines whose lines
+    /// stay that root's file doesn't name are laid in `marking`, as
+    /// those a mark started that the node dials still.
+    pub(super) async fn dials_none_stopped(
+        &self,
+        (may, marked): Armed<'_>,
+        marking: &Marking,
+        folder: &Path,
+    ) {
         let (within, may, book) = (folder.to_owned(), may.clone(), self.book.clone());
         let others = self.others();
         let booked = move || {
             let standing = book.standing()?;
             Ok((standing.made.into_iter().map(|made| made.machine)).collect())
         };
-        let gone = tokio::task::spawn_blocking(move || forget(&within, &may, &others, booked))
+        let absent = marked.then(|| marking.absent());
+        let forgets = move || forget(&within, (&may, absent.as_deref()), &others, booked);
+        let gone = tokio::task::spawn_blocking(forgets)
             .await
             .map_err(|error| error.to_string())
             .and_then(|gone| gone.map_err(|error| error.to_string()));
         let mut unread = UNREAD.lock().unwrap_or_else(PoisonError::into_inner);
         match gone {
-            Ok(gone) => {
+            Ok((gone, unnamed)) => {
+                marking.dials(unnamed);
                 *unread = None;
                 if !gone.is_empty() {
                     said!(
                         "names {} in its own links file no longer: each is kept or read as \
-                         stopped, named by root's file no longer or held in its book",
+                         stopped, named by root's file no longer, held in its book or \
+                         gone from the places that bear root's mark",
                         gone.join(", ")
                     );
                 }
