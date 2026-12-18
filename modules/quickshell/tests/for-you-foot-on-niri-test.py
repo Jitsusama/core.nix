@@ -1,0 +1,89 @@
+"""For You's foot names Return, dd and ss on an entry at the scales the person uses.
+
+modules/quickshell/checks/core.nix runs this through pytest in tests/lib/nested-niri.sh, with the
+shell launcher_on_niri.py starts once a run. The nested screen is 1280 by 800, so at 1.5 the
+launcher has its whole 680 across and at 2 only what a screen 640 wide leaves it, which are the
+two rooms the foot was read in when it named no way to save a look at 1.5 and no way to clear one
+at 2 (2026-12-18). A thing is read only by a key whose foot said it would be, so on an entry the
+foot keeps, short of room, Return with its whole word, then dd's, then ss's, and makes the room
+for the three where one line of its own has none. Which keys give way in what order is
+modules/quickshell/tests/answers/foot.js's, in Qt's own engine; here the real foot is read, in the
+theme's own face, since only it says how wide the words are.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import launcher_on_niri
+import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from launcher_on_niri import Json, Shell
+
+# Where the harness leaves a look, a file each (launcher/Looks.js).
+LOOKS = Path(os.environ["XDG_STATE_HOME"]) / "pi/agentic-harness.pi/looks"
+# What a look that only shows keeps on its foot whatever the room: what Return does and ends, the
+# key that clears it and the key that saves it for later (launcher/words/on.json).
+LOOK_KEEPS = ["\u21b5 open, and it's seen", "dd clear", "ss later"]
+
+
+@pytest.fixture(scope="module")
+def shell() -> Iterator[Shell]:
+    """Give the shell, started once for every scale, and left at 1 as it began."""
+    with launcher_on_niri.running() as started:
+        yield started
+        started.as_account("niri msg output winit scale 1")
+
+
+@pytest.fixture
+def look() -> Iterator[str]:
+    """Lay a look that only shows, come just now, give its title, and take it up after."""
+    LOOKS.mkdir(parents=True, exist_ok=True)
+    laid = LOOKS / "footed.json"
+    # It came just now, since one three days old goes quiet (launcher/Looks.js).
+    came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    said = {"v": 1, "id": "footed", "title": "Footed Look", "target": "/etc/hostname",
+            "kind": "file", "state": "waiting", "at": came}  # fmt: skip
+    launcher_on_niri.laid_whole(laid, json.dumps(said))
+    try:
+        yield "Footed Look"
+    finally:
+        laid.unlink()
+
+
+def hints(shown: Json) -> list[str]:
+    """Read the keys the foot names now, each phrase's no-break spaces as spaces."""
+    return [said.replace("\xa0", " ") for said in shown["hints"]]
+
+
+@pytest.mark.parametrize("scale", ["1.5", "2"])
+def test_a_looks_foot_keeps_return_clear_and_later(shell: Shell, look: str, scale: str) -> None:
+    """On a look's row at 1.5 and at 2 the foot names Return's whole word, dd clear and ss later.
+
+    At 1.5 Return said only "open"; at 2 it named Return, - up and Space ?, and neither dd nor
+    ss (2026-12-18, the person: "not all things react to a dd"). The link opens For You on the
+    look's row whichever menu holds it, so the case stands as For You's rows are laid out anew.
+    """
+    shell.as_account(f"niri msg output winit scale {scale}")
+    try:
+        shell.as_account(shell.ipc("look", "footed"))
+        shell.launcher_until(
+            lambda shown: (
+                shown["open"] and shown["keys"] and (shown["selected"] or {}).get("name") == look
+            )
+        )
+        # What a link opens drops every key for a moment (Prompt.qml's linkQuiet), Escape too.
+        time.sleep(launcher_on_niri.LINK_QUIET + 0.1)
+        shell.normal()
+        shell.launcher_until(lambda shown: set(LOOK_KEEPS) <= set(hints(shown)))
+    finally:
+        shell.close_launcher()
+        shell.as_account("niri msg output winit scale 1")
