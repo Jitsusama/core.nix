@@ -603,12 +603,16 @@ fn room_begun(room: u64, free: u64) -> String {
 fn room_said(room: u64, made: &Made, took: Duration) -> String {
     let took = took.as_secs_f64();
     let asks = format!(
-        "{} asks, which {} groups met{}, in {took:.1} s",
+        "{} asks, which {} groups met{}, in {took:.1} s{}",
         made.asks,
         made.gave,
         made.idle.map_or_else(String::new, |idle| format!(
             ", of the {} MiB of idle cache above the floors",
             mib(idle)
+        )),
+        made.waited.map_or_else(String::new, |waited| format!(
+            ", what the user touches having waited {waited} millionths of a second for \
+             memory across them"
         ))
     );
     let room = match &made.short {

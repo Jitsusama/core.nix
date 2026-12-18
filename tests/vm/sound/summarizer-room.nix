@@ -50,6 +50,11 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # those cases' too, and that both programs are told it that
     # check's.
     jitsusama.call-transcripts.summarizerLoadCovered = 0;
+    # And its asks are held to no wait of what a user touches: this
+    # machine fills its memory with cache to have a room to make, so
+    # whatever alice runs may wait for it, and an asking ended for
+    # that is those cases' as well.
+    jitsusama.call-transcripts.summarizerMostWaited = 0;
     virtualisation.memorySize = 4096;
     # Room for the files whose cache fills the machine's memory.
     virtualisation.diskSize = 8192;

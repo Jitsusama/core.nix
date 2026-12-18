@@ -44,7 +44,10 @@
 # machine names come to the model (summarizerIdleCounted, given both
 # the same way), and only where the memory free and the file cache
 # the whole machine ranks inactive cover what the load may draw
-# (summarizerLoadCovered, given both the same way too).
+# (summarizerLoadCovered, given both the same way too). And a room's
+# asks, root's or the account's own, end once they have cost what
+# the user touches a wait for memory past the most the machine names
+# (summarizerMostWaited, given both the same way as well).
 {
   config,
   lib,
@@ -176,6 +179,35 @@ in
     '';
   };
 
+  options.jitsusama.call-transcripts.summarizerMostWaited = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 2000;
+    description = ''
+      The most that what the user touches may wait for memory across
+      the asks of one making of the summarizer's room, in millionths
+      of a second: the asks, root's or the account's own, end once it
+      has waited longer since they began, and the room is left as they
+      left it, loaded into where the model's size has come free and
+      otherwise looked at again in half an hour, as any room its asks
+      left short. The wait is the kernel's own count of how long some
+      task waited for memory (the some line's total of memory.pressure)
+      in app.slice and session.slice, the programs opened and the
+      desktop, of the account for its own asks and of every user for
+      root's; it's read before each ask but the first, so it ends a
+      round after a wait is paid and prevents none. On a kernel that
+      keeps no such count the asks are held to none, and the journal
+      says so. The figure rests on no making yet: of the makings by
+      hand on the XPS 14 up to 18 December 2026, the one begun under
+      the least free whose asks alone were read, on the 17th with 700
+      MiB free, cost Joel's programs 1038 across them. It's wrong if it
+      ends makings for waits that weren't theirs, since what else
+      runs makes those groups wait too: each room's line in the
+      journal says the wait across its asks, which is its measure. 0
+      holds the asks to none. home.nix gives the account's service the
+      figure from here.
+    '';
+  };
+
   config = lib.mkIf (cfg.summarizerDevice != null) {
     systemd.sockets.summarizer-room = {
       description = "Asks the machine to make the call summarizer's room";
@@ -201,13 +233,14 @@ in
       serviceConfig = {
         ExecStart = "${dictation}/bin/call-transcripts room ${cfg.summarizerModel} /run/${state}/asked";
         # The least memory free a making begins with, the share of
-        # the idle cache it's counted on to free and what its load
-        # must be covered by, as the account's service is told them
-        # (home.nix).
+        # the idle cache it's counted on to free, what its load must
+        # be covered by and the most its asks may cost what the user
+        # touches, as the account's service is told them (home.nix).
         Environment = [
           "SUMMARIZER_LEAST_FREE=${toString cfg.summarizerLeastFree}"
           "SUMMARIZER_IDLE_COUNTED=${toString cfg.summarizerIdleCounted}"
           "SUMMARIZER_LOAD_COVERED=${toString cfg.summarizerLoadCovered}"
+          "SUMMARIZER_MOST_WAITED=${toString cfg.summarizerMostWaited}"
         ];
         # What it says to whoever connected is the whole of what they get,
         # and what they say is never read.

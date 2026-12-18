@@ -254,6 +254,16 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         short: None,
         out: Vec::new(),
     };
+    if before >= needed {
+        return made;
+    }
+    let mut spared = match Spared::begun(memory) {
+        Ok(spared) => spared,
+        Err(why) => {
+            made.short = Some(why);
+            return made;
+        }
+    };
     // The groups asked no more, and those that met an ask.
     let mut out = BTreeSet::new();
     let mut gave = BTreeSet::new();
@@ -263,6 +273,10 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
                 "the asks it's allowed spent, {} MiB given for them",
                 made.given >> 20
             ));
+            break;
+        }
+        if let Some(why) = spared.as_mut().and_then(|spared| spared.passed(memory)) {
+            made.short = Some(why);
             break;
         }
         // No more than is surely idle now, which other programs and the
@@ -332,6 +346,7 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         }
     }
     made.gave = gave.len();
+    made.waited = spared.map(|mut spared| spared.across(memory));
     made
 }
 
@@ -347,6 +362,88 @@ fn allowed(needed: u64, before: u64) -> u32 {
             .saturating_mul(2),
     )
     .unwrap_or(u32::MAX)
+}
+
+/// What a room's asks cost what the user touches: the most it may
+/// wait for memory across them, none where that is 0, how long it had
+/// waited as they began, and how much longer as last read, all in
+/// millionths of a second.
+struct Spared {
+    most: u64,
+    begun: u64,
+    rose: u64,
+}
+
+impl Spared {
+    /// The wait of what the user touches as a room's asks begin in
+    /// `memory`; none where no count of it is kept, which the journal
+    /// says where the machine names a most, since nothing then holds
+    /// the asks to it; or why no ask is made: the most the machine
+    /// names isn't read, or it names one and the count can't be read.
+    fn begun(memory: &mut dyn Memory) -> Result<Option<Self>, String> {
+        let most = memory.most_waited()?;
+        match memory.waited() {
+            Ok(Some(begun)) => Ok(Some(Self {
+                most,
+                begun,
+                rose: 0,
+            })),
+            Ok(None) if most > 0 => {
+                eprintln!(
+                    "call-transcripts: no group the user touches says how long it has \
+                     waited for memory, so the summarizer's asks are held to no wait of \
+                     theirs"
+                );
+                Ok(None)
+            }
+            Err(why) if most > 0 => Err(unread_wait(&why)),
+            Ok(None) | Err(_) => Ok(None),
+        }
+    }
+
+    /// Reads how much longer what the user touches has waited since
+    /// the asks began; or why that isn't read, the rise staying as it
+    /// last read.
+    fn read(&mut self, memory: &mut dyn Memory) -> Result<(), String> {
+        let now = memory
+            .waited()?
+            .ok_or("no group the user touches says it any more")?;
+        self.rose = now.saturating_sub(self.begun);
+        Ok(())
+    }
+
+    /// Why the asking ends before its next ask, where it does: what
+    /// the user touches has waited past the most the machine names
+    /// since the asks began, or that can't be read where it names one.
+    fn passed(&mut self, memory: &mut dyn Memory) -> Option<String> {
+        if self.most == 0 {
+            return None;
+        }
+        match self.read(memory) {
+            Ok(()) if self.rose > self.most => Some(format!(
+                "its asks ended for costing what the user touches more than the {} \
+                 millionths of a second they may",
+                self.most
+            )),
+            Ok(()) => None,
+            Err(why) => Some(unread_wait(&why)),
+        }
+    }
+
+    /// How much longer what the user touches had waited once the asks
+    /// were over, read then, or as last read where it can't be.
+    fn across(&mut self, memory: &mut dyn Memory) -> u64 {
+        // The last read stands where this one fails: the round is
+        // over, and a figure a little short says more than none.
+        let _ = self.read(memory);
+        self.rose
+    }
+}
+
+/// Why a room's asking ends, or makes no ask, where the wait of what
+/// the user touches isn't read for `why`.
+fn unread_wait(why: &str) -> String {
+    format!("what the user touches' wait for memory not to be read: {why}")
 }
 
 /// The idle cache above the floors that `memory`'s groups could be
