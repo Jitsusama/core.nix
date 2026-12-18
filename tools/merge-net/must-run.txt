@@ -95,6 +95,16 @@
 # no merge of that day moved without the source; the theme's marks,
 # which 15 did; and the launcher's words, which 21 moved, 13 with none
 # of the source, and no red on record came of one.
+#
+# What the daemon keeps of an ask is here again with the test whose
+# letters open what a session asks, owed by subtests as the rows' two
+# are. #15398 moved the receipts and sources of an ask and what is kept
+# of one answered and held, was owed the rows' two tests and not this
+# one, and its stand-in, which wrote no presence after its receipt,
+# failed on main for an hour and fifty-eight minutes, until #15622. Of
+# the 57 merges that moved the daemon's source in the day before, 37
+# moved these files: the rest are left to the net, since no case of the
+# meetings test reads a row they make.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
 initrd: modules/bluetooth-disk-prompt/* tests/vm/boot/bluetooth-disk-prompt* => vm-boot-* vm-bluetooth-types-at-the-disk-prompt
@@ -108,4 +118,5 @@ desktop pace: modules/quickshell/* modules/chrome/*.qml modules/chrome/*.js modu
 flake.lock: flake.lock => vm-*
 mycelium: mycelium/* => vm-desktop-moves-keep-their-window
 agents' rows: modules/agents/src/* modules/agents/Cargo.* modules/daemon-serve/src/* modules/daemon-serve/Cargo.toml modules/ready-rows/src/* modules/ready-rows/Cargo.toml modules/system/src/* modules/system/Cargo.toml modules/terminal-kit/src/* modules/terminal-kit/Cargo.toml => vm-desktop-launcher-finds-sessions vm-desktop-looks subtests
+agents' asks: modules/agents/src/wants/* modules/agents/src/wants.rs modules/agents/src/receipts.rs modules/agents/src/sources.rs => vm-desktop-launcher-holds-meetings subtests
 nix-offload: modules/nix-offload/* => vm-* there

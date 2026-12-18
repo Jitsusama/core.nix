@@ -662,6 +662,31 @@ mod tests {
     }
 
     #[test]
+    fn a_change_to_what_the_daemon_keeps_of_an_ask_names_the_meetings_test_too() {
+        // #15398 moved these, was owed the two tests that walk the
+        // daemon's rows and not the one whose letters open what a session
+        // asks, which failed on main for an hour and fifty-eight minutes.
+        let rows = "vm-desktop-launcher-finds-sessions vm-desktop-looks";
+        let all = words(
+            "vm-desktop-launcher-finds-sessions vm-desktop-launcher-holds-meetings \
+             vm-desktop-looks",
+        );
+        for asked in [
+            "modules/agents/src/receipts.rs",
+            "modules/agents/src/sources.rs",
+            "modules/agents/src/wants.rs",
+            "modules/agents/src/wants/kept/answer_held.rs",
+        ] {
+            let found = needs(&areas(), &words(asked), Some(&all));
+            assert_eq!(found.subtests, all, "{asked} doesn't name the three");
+            assert!(!found.whole, "{asked} runs one whole");
+        }
+        // The rest of the daemon's source owes the rows' two alone.
+        let found = needs(&areas(), &words("modules/agents/src/rested.rs"), Some(&all));
+        assert_eq!(found.subtests, words(rows), "a row's source names the third");
+    }
+
+    #[test]
     fn an_area_marked_subtests_owes_its_tests_by_them_and_none_whole() {
         let areas = parse(
             "rows: rows/src/* => vm-rows vm-looks subtests\n\
