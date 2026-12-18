@@ -38,6 +38,9 @@ enum Watch {
     /// down it that this session changed as it is first asked for
     /// its sessions, ahead of its answer.
     Says(Session),
+    /// Serves it, its whole state listing this session, and says
+    /// nothing down it after.
+    Lists(Session),
     /// Says that it watches, and hangs up.
     Ends,
     /// Refuses it, as a socket that serves no watch does.
@@ -88,6 +91,12 @@ fn node(socket: &Path, landed: Session, watch: Watch) -> mpsc::Receiver<&'static
                             say(&stream, &none);
                             watches.push(stream);
                         }
+                        Watch::Lists(listed) => {
+                            say(&stream, &Reply::Ok(Response::Watching));
+                            say(&stream, &whole(vec![listed.clone()]));
+                            say(&stream, &none);
+                            watches.push(stream);
+                        }
                     }
                 }
                 Ok(Request::Sessions) => {
@@ -124,6 +133,19 @@ fn on_tern(state: &str) -> Session {
     session("HARBOR", "tern", QUEST, state, &json!({}))
 }
 
+/// HARBOR on tern, parked there under the hold `held`.
+fn parked_under(held: &str) -> Session {
+    let mut parked = session(
+        "HARBOR",
+        "tern",
+        QUEST,
+        "ended",
+        &json!({"state": "parked"}),
+    );
+    parked.held = Some(held.to_owned());
+    parked
+}
+
 /// Has `hands` start `s-harbor` on tern and wait for it to run
 /// there, as a carry's answer step does, under a node that lists
 /// it as `landed` from its second look on and does with a watch
@@ -152,6 +174,64 @@ fn waited(
     let names = (QUEST, "skiff", "tern");
     let parks = answered(hands, names, (&arrived, None), &mut |_| {}).ok();
     (parks, woke(), asked.try_iter().collect())
+}
+
+// A look comes up to two seconds after the one before it, however
+// long before it the session came up: what the node says of the
+// session as it comes up ends the sleep that look waits out.
+#[test]
+fn a_wait_for_a_start_to_run_ends_as_the_node_says_it_runs_there() {
+    let (_dir, _at, mut hands) = hands_at(QUEST);
+    let (parks, ended, _) = waited(&mut hands, on_tern("idle"), Watch::Says(on_tern("idle")));
+    assert_eq!(parks, Some(0), "the start is seen to run on tern");
+    assert_eq!(
+        ended.len(),
+        1,
+        "one look's sleep is all the wait took: {ended:?}"
+    );
+    assert!(
+        !ended.contains(&Woke::Slept),
+        "and the node's word that the session runs ended it, not its own time: {ended:?}"
+    );
+}
+
+// A session that was idle as it left is parked where it lands, and
+// a park under the hold its start made is as good as running to
+// the carry.
+#[test]
+fn a_wait_for_a_start_to_run_ends_as_the_node_says_it_is_parked_there() {
+    let (_dir, _at, mut hands) = hands_at(QUEST);
+    let parked = || parked_under(HELD);
+    let (parks, ended, _) = waited(&mut hands, parked(), Watch::Says(parked()));
+    assert_eq!(parks, Some(1), "the start is seen parked on tern");
+    assert_eq!(
+        ended.len(),
+        1,
+        "one look's sleep is all the wait took: {ended:?}"
+    );
+    assert!(
+        !ended.contains(&Woke::Slept),
+        "and the node's word that the session is parked ended it, not its own time: {ended:?}"
+    );
+}
+
+// A watch is served a moment after it is asked for, and says no
+// change that came before it: what came between the look before
+// and the watch is in the whole state the watch begins with.
+#[test]
+fn a_start_the_watch_lists_running_as_it_begins_ends_the_look_too() {
+    let (_dir, _at, mut hands) = hands_at(QUEST);
+    let (parks, ended, _) = waited(&mut hands, on_tern("busy"), Watch::Lists(on_tern("busy")));
+    assert_eq!(parks, Some(0), "the start is seen to run on tern");
+    assert_eq!(
+        ended.len(),
+        1,
+        "one look's sleep is all the wait took: {ended:?}"
+    );
+    assert!(
+        !ended.contains(&Woke::Slept),
+        "and the session listed running as the watch began ended it: {ended:?}"
+    );
 }
 
 // A node says every session's every change down a watch, and each
