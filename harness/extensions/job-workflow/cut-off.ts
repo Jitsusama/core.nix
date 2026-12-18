@@ -81,7 +81,7 @@ import {
 	isRefusedRun,
 } from "../../lib/internal/session/cut-off-record.ts";
 import { standBefore } from "../../lib/internal/session/stood-before.ts";
-import { isWaited, waitedSaid } from "./waited.ts";
+import { waitedIn, waitedSaid } from "./waited.ts";
 
 // The record's shape is shared with a move that ends a run, which reads
 // no sibling extension (lib/internal/session/cut-off-record.ts).
@@ -124,7 +124,8 @@ function field(value: unknown, key: string): unknown {
 		: undefined;
 }
 
-function isCutOff(value: unknown): value is CutOff {
+/** Whether `value` reads as a record, whatever it says was waited on. */
+function isCutOff(value: unknown): value is Omit<CutOff, "waited"> {
 	const jobs = field(value, "jobs");
 	const runCarried = field(value, "runCarried");
 	const by = field(value, "by");
@@ -133,7 +134,6 @@ function isCutOff(value: unknown): value is CutOff {
 		typeof field(value, "running") === "boolean" &&
 		(runCarried === undefined || typeof runCarried === "boolean") &&
 		(by === undefined || typeof by === "string") &&
-		isWaited(field(value, "waited")) &&
 		Array.isArray(jobs) &&
 		jobs.every(
 			(job) =>
@@ -141,6 +141,27 @@ function isCutOff(value: unknown): value is CutOff {
 				typeof field(job, "label") === "string",
 		)
 	);
+}
+
+/**
+ * The record `value` reads as, or nothing. What it says its calls
+ * waited on is read apart, each approval that reads (waited.ts): one
+ * another version wrote otherwise is left out and the record stands,
+ * since a session told nothing of its cut sits.
+ */
+function recordIn(value: unknown): CutOff | undefined {
+	if (!isCutOff(value)) return undefined;
+	if (field(value, "waited") === undefined) return value;
+	const { at, running, runCarried, by, jobs } = value;
+	const waited = waitedIn(field(value, "waited"), at);
+	return {
+		at,
+		running,
+		...(runCarried === undefined ? {} : { runCarried }),
+		...(by === undefined ? {} : { by }),
+		jobs,
+		...(waited.length === 0 ? {} : { waited }),
+	};
 }
 
 /** The role of a message entry, or nothing for any other entry. */
@@ -186,8 +207,8 @@ export function cutOffIn(
 			field(entry, "type") === "custom" &&
 			field(entry, "customType") === CUT_OFF_ENTRY
 		) {
-			const data = field(entry, "data");
-			if (!isCutOff(data)) return undefined;
+			const data = recordIn(field(entry, "data"));
+			if (data === undefined) return undefined;
 			if (!data.runCarried) return data;
 			if (!returnsInHost) return uncarried(data);
 			return data.jobs.length === 0 ? undefined : data;
@@ -211,7 +232,9 @@ export function uncarried(cut: CutOff): CutOff {
  * the cut it returns from left unanswered (stood-before.ts): read
  * from the record nothing has taken up since, whether or not its
  * host carries the run on, so the gate that asks an act again says
- * its first start. A return from no such cut keeps nothing.
+ * its first start. A return from no such cut keeps nothing, and a
+ * start that is no return is given no branch, so it keeps nothing
+ * of the session before it: on plain pi one process holds each.
  */
 export function takeUpWaited(branch: readonly unknown[] | undefined): void {
 	for (let i = (branch?.length ?? 0) - 1; i >= 0; i--) {
@@ -221,8 +244,7 @@ export function takeUpWaited(branch: readonly unknown[] | undefined): void {
 			field(entry, "type") === "custom" &&
 			field(entry, "customType") === CUT_OFF_ENTRY
 		) {
-			const data = field(entry, "data");
-			standBefore((isCutOff(data) && data.waited) || []);
+			standBefore(recordIn(field(entry, "data"))?.waited ?? []);
 			return;
 		}
 	}
@@ -262,10 +284,8 @@ export function carriedRunIn(branch: readonly unknown[]): CutOff | undefined {
 			field(entry, "type") === "custom" &&
 			field(entry, "customType") === CUT_OFF_ENTRY
 		) {
-			const data = field(entry, "data");
-			return isCutOff(data) && data.runCarried && data.jobs.length === 0
-				? data
-				: undefined;
+			const data = recordIn(field(entry, "data"));
+			return data?.runCarried && data.jobs.length === 0 ? data : undefined;
 		}
 	}
 	return killedIn(branch);

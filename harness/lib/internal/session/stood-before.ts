@@ -11,6 +11,11 @@
  * again takes its first start from here, to say beside the new one
  * (`firstSince`, first-since.ts). An act is taken once: an asking
  * after that one stands from its own start.
+ *
+ * What is kept lasts until its act is asked or the session starts
+ * anew, and no longer than its session. Nothing ages it within the
+ * session: the same act, to the byte, asked hours after the return
+ * is the ask the person never answered, and is said as old as that.
  */
 
 import { sessionSlot } from "../../core/session/index.ts";

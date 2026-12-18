@@ -17,6 +17,7 @@
  * calls waited on nothing reads as it always did.
  */
 
+import { oneLine } from "../../lib/core/exec/call-asks.ts";
 import { isAway } from "../../lib/internal/away/state.ts";
 import type {
 	CutOff,
@@ -24,10 +25,18 @@ import type {
 } from "../../lib/internal/session/cut-off-record.ts";
 import { stoodAtEnd } from "../../lib/ui/panel/stood-at-end.ts";
 
-/** `record` with the approvals this session's calls stand waiting on. */
+/**
+ * `record` with the approvals this session's calls stand waiting on.
+ * What stood is an addition to the record: where it can't be read,
+ * the record is left as it was, never lost with it.
+ */
 export function withWaited(record: CutOff): CutOff {
-	const waited = stoodAtEnd();
-	return waited.length === 0 ? record : { ...record, waited };
+	try {
+		const waited = stoodAtEnd();
+		return waited.length === 0 ? record : { ...record, waited };
+	} catch {
+		return record;
+	}
 }
 
 /** A field of an untyped entry. */
@@ -37,31 +46,46 @@ function field(value: unknown, key: string): unknown {
 		: undefined;
 }
 
-/** Whether `value` is one approval a record says a call waited on. */
-function isCutWait(value: unknown): value is CutWait {
+/**
+ * One approval a record says a call waited on, or nothing where
+ * `value` does not read as one: a title, and a start that is a time
+ * no later than `at`, the record's own. Its guard and title are
+ * said in the harness's words on the return, so each is put on one
+ * line and cut here too, whoever wrote the record.
+ */
+function waitIn(value: unknown, at: number): CutWait | undefined {
+	const title = field(value, "title");
+	const since = field(value, "since");
 	const guard = field(value, "guard");
 	const act = field(value, "act");
-	return (
-		typeof field(value, "title") === "string" &&
-		typeof field(value, "since") === "number" &&
-		(guard === undefined || typeof guard === "string") &&
-		(act === undefined || typeof act === "string")
-	);
+	if (typeof title !== "string" || typeof since !== "number") return undefined;
+	if (!Number.isFinite(since) || since <= 0 || since > at) return undefined;
+	return {
+		...(typeof guard === "string" ? { guard: oneLine(guard) } : {}),
+		title: oneLine(title),
+		...(typeof act === "string" ? { act } : {}),
+		since,
+	};
 }
 
-/** Whether `value` is what a record may say its calls waited on. */
-export function isWaited(value: unknown): value is CutOff["waited"] {
-	return (
-		value === undefined || (Array.isArray(value) && value.every(isCutWait))
-	);
+/**
+ * The approvals a record ended at `at` says its calls waited on,
+ * each that reads: one that does not is left out, and the record
+ * stands without it, since a session told nothing of its cut sits.
+ */
+export function waitedIn(value: unknown, at: number): readonly CutWait[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((one) => waitIn(one, at) ?? []);
 }
 
-/** One approval as the return names it: its guard and act, and since when. */
+/**
+ * One approval as the return names it: its guard, its title and
+ * since when. The title is quoted, and holds no quote of its own,
+ * since it can carry words a stranger wrote.
+ */
 function named(wait: CutWait, time: (at: number) => string): string {
-	const what =
-		wait.guard === undefined
-			? `"${wait.title}"`
-			: `${wait.guard} (${wait.title})`;
+	const title = `"${wait.title.replaceAll('"', "'")}"`;
+	const what = wait.guard === undefined ? title : `${wait.guard} (${title})`;
 	return `${what}, unanswered since ${time(wait.since)}`;
 }
 
@@ -69,9 +93,11 @@ function named(wait: CutWait, time: (at: number) => string): string {
  * What a returning session is told of the approvals its calls stood
  * waiting on, or nothing where they waited on none. The call did not
  * fail, so the session is told not to take the cut for a failure:
- * while the person is here the call may be made again, once, and
- * asks as the ask it was; while they are `away` it is not to be made
- * again, since each making asks them anew.
+ * while the person is here the call may be made again, once, where
+ * no run has made it since, as one its host carried on may have;
+ * while they are `away` it is not to be made again. A panel no guard
+ * asks would ask them anew then; a guard's gate asks nobody while
+ * they are away, and the words are kept the same for both.
  */
 export function waitedSaid(
 	cut: CutOff,
@@ -88,7 +114,7 @@ export function waitedSaid(
 	const next = away
 		? `The person is away, so do not make ${one ? "that call" : "those calls"} again until they are back: take another road where there is one, or go on with other work.`
 		: one
-			? "Where the act is still wanted, make that call again, once: it asks the person as the ask it was."
-			: "Where an act is still wanted, make its call again, once: it asks the person as the ask it was.";
+			? "Where the act is still wanted and your log shows no such call made since, make that call again, once: its panel asks the person again."
+			: "Where an act is still wanted and your log shows no such call made since, make its call again, once: its panel asks the person again.";
 	return ` When it ended, its ${one ? "call" : "calls"} stood waiting on the person's approval of ${names}: ${went}. ${next}`;
 }

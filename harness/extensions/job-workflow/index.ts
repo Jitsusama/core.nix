@@ -599,8 +599,9 @@ export default function jobWorkflow(
 		// A reload is no return, but goes on with the wait it ended.
 		const kept =
 			event.reason === "reload" ? takeKeptWait(sessionIdOf(ctx)) : undefined;
+		if (event.reason !== "reload")
+			takeUpWaited(RETURNS.has(event.reason) ? branchOf(ctx) : undefined);
 		if (RETURNS.has(event.reason)) {
-			takeUpWaited(branchOf(ctx));
 			takeUpIfCarried(pi, session, ctx);
 			heldNotice = resumeIfCutOff(pi, session, ctx, ended);
 		}

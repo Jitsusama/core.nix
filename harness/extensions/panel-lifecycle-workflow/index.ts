@@ -40,13 +40,14 @@ import {
 export default function panelLifecycle(pi: ExtensionAPI): void {
 	let unwatch: (() => void) | undefined;
 	pi.on("session_start", (_event, ctx) => {
+		// First, so nothing below can leave an old end's panels kept.
+		forgetStoodAtEnd();
 		noteReplacing(false);
 		unwatch?.();
 		// Somebody seen at the window ends what a panel left unanswered
 		// began; the window's input comes with no conversation around it.
 		const session = sessionKeyOf(ctx);
 		unwatch = watchKeys(ctx, () => withSession(session, settleUnanswered));
-		forgetStoodAtEnd();
 	});
 	pi.on("session_shutdown", () => {
 		unwatch?.();

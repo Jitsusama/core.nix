@@ -19,7 +19,12 @@ import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import { resetUnanswered } from "../../../lib/guardian/unanswered.ts";
-import { goAway, resetAway } from "../../../lib/internal/away/state.ts";
+import {
+	fingerprintOf,
+	goAway,
+	resetAway,
+} from "../../../lib/internal/away/state.ts";
+import { standBefore } from "../../../lib/internal/session/stood-before.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { until } from "../../support/until.ts";
 import { declareApproval } from "./declared-approval.ts";
@@ -163,6 +168,26 @@ describe("the approval door, called from a second evaluation of its module", () 
 			"held",
 			"ask",
 		]);
+	});
+
+	it("says when its act first stood, as the session's copy kept it from a cut", async () => {
+		const since = Date.now() - 83 * 60_000;
+		const act = fingerprintOf(GUARD, TITLE, BODY);
+		standBefore([{ guard: GUARD, title: TITLE, act, since }]);
+		const door = await packsDoor();
+
+		let first: string | undefined;
+		const approval = door.approvalUnder(GUARD, TITLE, () => BODY);
+		if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
+		void approval.asked((closer) => {
+			first = closer.firstSince;
+			return new Promise<null>((resolve) => {
+				panels.push(() => resolve(null));
+			});
+		});
+		await until("the panel to be shown", () => first !== undefined);
+
+		expect(first).toBe(new Date(since).toISOString());
 	});
 
 	it("declares a guard the session's copy then asks under", async () => {
