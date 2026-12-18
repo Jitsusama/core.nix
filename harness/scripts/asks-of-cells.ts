@@ -24,8 +24,9 @@
  *
  * A row holds a day, numbers and the six-character address of a cell
  * that was asked, and never a word of his. Only lines said to
- * sessions this realm's record of sessions names are counted, on a
- * machine whose mesh is the work realm's. The kinds are judged by
+ * sessions this realm's record of sessions names are counted, by a
+ * run whose own realm is the work realm, whichever realm its machine
+ * is at home in. The kinds are judged by
  * fixed shapes nobody checks against every line, so a count of none
  * says no line of those shapes, and never that he asked nothing.
  *
@@ -36,9 +37,13 @@
  * Without a day it reads the UTC day before today.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sessionRealm } from "../lib/internal/machine/realm.ts";
+import { countsDir } from "../lib/internal/counts-folder.ts";
+import {
+	sessionRealm,
+	sessionRealmName,
+} from "../lib/internal/machine/realm.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { sessionRegistryDir } from "../lib/internal/quest/sessions/loaded.ts";
 import {
@@ -198,6 +203,20 @@ export interface AskedPlaces {
 	ours(session: string): boolean;
 	/** Why the count is not the work realm's, or undefined where it is. */
 	notWork(): string | undefined;
+	/** The text of the day's count as the folder of counts holds it, if it does. */
+	kept(day: string): string | undefined;
+}
+
+/**
+ * The realm this run is of: the one its start names, and else the one
+ * its machine's node settled. A work session is of the work realm on
+ * a machine whose home realm is another, where it keeps its lines and
+ * its sessions' record in that realm's own folders, so the run's own
+ * realm is asked and never whether it is the machine's home one.
+ */
+function realmOfRun(): string | undefined {
+	if (sessionRealm().kind === "unnamed") return undefined;
+	return sessionRealmName() ?? nodesRealm();
 }
 
 /** This machine's places, its sessions told by the quest workflow's record of each. */
@@ -208,16 +227,49 @@ function placesHere(): AskedPlaces {
 		ours: (session) =>
 			A_SESSION.test(session) && existsSync(join(sessions, `${session}.json`)),
 		notWork: () =>
-			nodesRealm() === "work" && sessionRealm().kind === "home"
+			realmOfRun() === "work"
 				? undefined
-				: "this machine's sessions are not the work realm's",
+				: "this run's sessions are not the work realm's",
+		kept: (day) => {
+			try {
+				return readFileSync(join(countsDir(), day, `${SECTION}.json`), "utf8");
+			} catch {
+				// No count of the day is kept, or it can't be read.
+				return undefined;
+			}
+		},
 	};
 }
 
 /**
+ * The day's count as the folder of counts already holds it, to be
+ * offered again as it stands, or undefined where it holds none that
+ * reads as one. A machine keeps one folder of counts for every realm,
+ * and a section left out has its file taken away, so a run of another
+ * realm would take away what the work realm's run wrote: it offers
+ * that again in its place, held to the section's words as any is.
+ */
+function keptOf(day: string, text: string | undefined): Counted | undefined {
+	if (text === undefined) return undefined;
+	const read = rowsIn(text, day, SECTION);
+	if (typeof read === "string") return undefined;
+	const told = (value: unknown): value is string | number =>
+		typeof value === "string" || typeof value === "number";
+	const rows = read.rows.map((row) =>
+		Object.fromEntries(
+			Object.entries(row).filter((entry): entry is [string, string | number] =>
+				told(entry[1]),
+			),
+		),
+	);
+	return { name: SECTION, day, rows };
+}
+
+/**
  * The section for `day` and what it offers the folder of counts, read
- * from `places`. A machine whose sessions are not the work realm's
- * counts nothing and says so. A failure is said in the section's
+ * from `places`. A run whose sessions are not the work realm's
+ * counts nothing and says so, offering again what the folder of
+ * counts holds of the day. A failure is said in the section's
  * place rather than costing the morning its report, and its rows are
  * left out in fixed words, since a failure's own may name a path.
  */
@@ -230,7 +282,7 @@ export function askedOfDay(
 		if (leftOut !== undefined) {
 			return {
 				section: `## ${HEADING}\n\nNot counted: ${leftOut}.\n`,
-				counted: { name: SECTION, leftOut },
+				counted: keptOf(day, places.kept(day)) ?? { name: SECTION, leftOut },
 			};
 		}
 		const from = Date.parse(`${day}T00:00:00.000Z`);

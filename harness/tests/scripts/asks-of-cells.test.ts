@@ -38,6 +38,7 @@ describe("a machine's day of lines that ask a cell where it stands", () => {
 			lines: join(root, "own-lines"),
 			ours: () => true,
 			notWork: () => undefined,
+			kept: () => undefined,
 		};
 	});
 	afterEach(() => {
@@ -151,21 +152,48 @@ describe("a machine's day of lines that ask a cell where it stands", () => {
 		]);
 	});
 
-	it("counts nothing where the machine's sessions are not the work realm's", () => {
+	it("counts nothing where the run's sessions are not the work realm's", () => {
 		aDay();
 
 		const { section, counted } = askedOfDay(DAY, {
 			...places,
-			notWork: () => "this machine's sessions are not the work realm's",
+			notWork: () => "this run's sessions are not the work realm's",
 		});
 
 		expect(section).toContain(
-			"Not counted: this machine's sessions are not the work realm's.",
+			"Not counted: this run's sessions are not the work realm's.",
 		);
 		expect(counted).toEqual({
 			name: "asks-of-cells",
-			leftOut: "this machine's sessions are not the work realm's",
+			leftOut: "this run's sessions are not the work realm's",
 		});
+	});
+
+	it("offers again what the work realm's run wrote, where another realm's run finds it kept", () => {
+		aDay();
+		const written = askedOfDay(DAY, places).counted;
+		const kept = JSON.stringify({
+			schema: "pi.counts/1",
+			section: "asks-of-cells",
+			day: DAY,
+			rows: "rows" in written ? written.rows : [],
+		});
+		const other = {
+			...places,
+			notWork: () => "this run's sessions are not the work realm's",
+		};
+
+		const again = askedOfDay(DAY, { ...other, kept: () => kept });
+		const another = askedOfDay(DAY, {
+			...other,
+			kept: () => kept.replace(DAY, "2026-12-10"),
+		});
+		const none = askedOfDay(DAY, { ...other, kept: () => "not a count" });
+
+		expect(again.section).toContain("Not counted:");
+		expect(again.counted, "so its file is not taken away").toEqual(written);
+		expect(another.counted, "a count of another day").toHaveProperty("leftOut");
+		expect(none.counted, "a file that is no count").toHaveProperty("leftOut");
 	});
 
 	it("says a file it could not read, never a day of none", () => {
