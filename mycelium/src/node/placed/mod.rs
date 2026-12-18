@@ -21,6 +21,9 @@
 //!   beyond what the start asks itself.
 //! - `word_alone.rs`: what a start that says nobody attends its
 //!   session is told where only that word kept it from a machine.
+//! - `screened.rs`: the screen a held start is placed through, by
+//!   who asks it and the program it starts, and the Macs it keeps
+//!   that start off.
 //! - `begun.rs`: the start itself, by this machine's own starter or
 //!   asked of another through the link reaching it.
 
@@ -30,6 +33,7 @@ mod chosen;
 mod fed;
 mod lanes;
 mod made;
+mod screened;
 mod stopped;
 mod there;
 mod word_alone;

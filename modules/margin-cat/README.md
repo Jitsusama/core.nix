@@ -305,7 +305,11 @@ after the kitty when I move windows"; `MarginCatFollows.js`). It packs
 the moment she sets off: up off its seat and to the bag at its trot, a
 pixel a frame, where beside the pile it steps at half that; one rake of
 its forepaw takes the pile in; and the bag goes on, in about 1.7
-seconds.
+seconds. Where her way is so short that she has sat at her new seat
+before its bag is on, the row waits where it lay, never drawn by her
+with no run of its seen (Joel, 2026-12-15: "i hate how he just appears
+when the kitty picks a spot"), and it sets off from there
+(`Letters.lays`).
 
 Where her way there is all along level tops and over the gaps between,
 it runs after her in sight (Joel, 2026-12-16: "the puppy, when moving

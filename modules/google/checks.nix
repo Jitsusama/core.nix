@@ -85,7 +85,8 @@ onLinux {
   # mail that wants Joel is told newest first, each asked for once and kept
   # while Gmail fails, mail marked read or archived takes one label off and
   # wants Joel no more, mail read here and marked unread again wants him
-  # again at once, the documents of each kind are told, Drive asked again
+  # again at once, the rest of the unread inbox is asked for only while
+  # it is wanted, the documents of each kind are told, Drive asked again
   # only after a while and kept while it fails, Drive's own places each
   # asked by its own search with every figure a row shows, told in Drive's
   # order with whether there's more, asked again with the documents, a

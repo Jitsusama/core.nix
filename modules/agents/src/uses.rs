@@ -65,6 +65,36 @@ pub struct Used {
     pub written: Option<u64>,
     /// Processes running in it.
     pub processes: Option<u64>,
+    /// Bytes its own log holds now.
+    pub log: Option<u64>,
+    /// What its work trees hold, as its machine last measured them.
+    pub trees: Option<Measured>,
+}
+
+/// What a machine's measure of a session's work trees counted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Measured {
+    /// The bytes it counted.
+    pub bytes: u64,
+    /// Whether it measured them whole: a measure cut short counted a
+    /// floor of what they hold.
+    pub whole: bool,
+    /// When it ended, by the node's clock, in milliseconds, where that
+    /// reads as a time.
+    pub at: Option<i64>,
+}
+
+impl Measured {
+    /// The measure `trees` is, as a node says one; none where it says
+    /// none, or one in a shape this doesn't know, which costs the
+    /// reading that one figure and not the rest.
+    fn of(trees: &Value) -> Option<Self> {
+        Some(Self {
+            bytes: trees.get("bytes")?.as_u64()?,
+            whole: trees.get("whole")?.as_bool()?,
+            at: clock::ms_of(&trees["at"]),
+        })
+    }
 }
 
 impl Used {
@@ -96,6 +126,10 @@ impl Used {
             read: count("read_bytes")?,
             written: count("written_bytes")?,
             processes: count("processes")?,
+            // A log's size in a shape this doesn't know costs that one
+            // figure, as its trees' does, and not the reading.
+            log: uses.get("log_bytes").and_then(Value::as_u64),
+            trees: uses.get("trees").and_then(Measured::of),
         })
     }
 }
@@ -242,6 +276,10 @@ pub struct Use {
     /// Bytes read and written a minute.
     pub read: Figure<u64>,
     pub written: Figure<u64>,
+    /// Bytes its own log holds, and what its work trees hold as last
+    /// measured: none where its node says none of it.
+    pub log: Option<u64>,
+    pub trees: Option<Measured>,
     /// How long the two readings its rates are made of are apart.
     pub span: Option<Duration>,
     /// When its hold began, in milliseconds, where that reads as a time.
@@ -301,6 +339,8 @@ impl Pair {
             cores: risen(|used| used.cpu_usec).made(share),
             read: risen(|used| used.read).made(a_minute),
             written: risen(|used| used.written).made(a_minute),
+            log: now.log,
+            trees: now.trees,
             span,
             since: clock::ms_of(&json!(now.since)),
         }

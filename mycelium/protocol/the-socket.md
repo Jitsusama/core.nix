@@ -1114,8 +1114,11 @@ longer, and a session let go so whose presence is read again,
 failing still, is said anew. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
-no node's judging of them (A Link), and a stub of a session, which
-says only who it is, says no mission.
+no node's judging of them (A Link). A stub of a session says its
+mission only where that is one of this shape, as its session said
+it, and the node it lands on judges it as any other; a stub from a
+node from before this, one of a session on a quest kept home and
+one passed on of another machine's session say none.
 
 A reader takes a record's `mission` and never `presence.mission`,
 which is the unjudged word: a record's `presence` is its session's
@@ -3004,7 +3007,11 @@ so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
 too, as the `pi` it runs: within that machine's launcher the command's
 login shell reads no profile of the home and finds no `pi`. On every
-other machine a sprout's own command starts within the launcher. Where
+other machine a sprout's own command starts within the launcher. On a
+Mac pi lifts the agent fence it is told, so a Mac whose `declared`
+says `pi_fences_itself` is placed no start that would begin there
+in the agent fence (`lifts-fence`, below); a start held strictly
+fenced is placed there and begins strictly fenced. Where
 the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
@@ -4869,7 +4876,11 @@ for each day of the machine's calendar, so a monitor can judge how well
 work was placed and a replay can place it again under other weights:
 `at`, `start` (whether it was a start, or an ask to start answered
 here), the `work`, every machine's facts as placing read them
-(`machines`), each machine's `loads` (`sessions`, `placed` starts
+(`machines`; of work that needs a machine by name the line says the
+machines named alone, here, in `loads` and among those refused, and
+of such work that started nothing in how each was `judged` and which
+were passed too, since it could go to no other),
+each machine's `loads` (`sessions`, `placed` starts
 beyond what its room says and, where runs it placed there still count
 any, their `cores` and the GiB of their `memory`), and the `decision`:
 the `placement`
@@ -4892,9 +4903,10 @@ is judged in hindsight by `preferred`, how many each machine met.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
-`"Takes"`, is kept at most once a minute, by its `at`, since each
-line holds every machine's facts and a busy node is asked thousands
-of times an hour; work placed to start or to run is kept each time.
+`"Takes"`, is kept at most once a minute, by its `at`, since a
+line of work that names no machine holds every machine's facts and
+a busy node is asked thousands of times an hour; work placed to
+start or to run is kept each time.
 An ask to start or to run that is placed nowhere is kept at most
 once a minute too, since one held for a machine that is gone is
 asked again each minute; any ask placed nowhere is counted apart
@@ -12275,8 +12287,22 @@ declares `runs`, unless its node says `fences_held`, so an agent's
 start is refused every machine whose facts say `system` `macos` and
 no `fences_held`, missed as `lifts-fence`, `never`, and its refusal
 says so, nor is a Mac made of an offer for one; an agent's run there
-still goes through its launcher. A Mac whose node says `fences_held`
-is judged as any machine is, and starts an agent's held session, its
+still goes through its launcher. A Mac whose `declared` says
+`pi_fences_itself` starts the agent's own program outside that
+launcher whatever its node says, told its fence (`fences_held`,
+above), and pi lifts the agent fence on a Mac. So a start an agent
+asks in the agent fence is refused that Mac in the same words, and
+missed the same way, where pi itself would begin it: a start of
+the agent's program named bare, of a sprout's own command or of a
+carried session's arrival, and a placed one that names no program
+(`"PlaceToStart"`), which is judged as a start of the agent's
+program. Such a Mac is refused such a start whether or not its
+sessions run as an account of their own. Any other program an
+agent holds in the agent fence, and every start held strictly
+fenced, is placed there as on any Mac whose node says
+`fences_held`. A Mac whose node says `fences_held` is
+otherwise judged as any machine is, and starts an agent's held
+session, its
 first start and each after a park, within the launcher of the fence it
 was placed in, outside the login shell, so the profile runs fenced too,
 as a run does; it refuses the start where that launcher is refused. A
@@ -12309,7 +12335,13 @@ folder and its program. A carry to a Mac whose node doesn't say
 unless the session claims and has shown no fence and was never seen
 stricter, and the Mac's `none` fence is still judged as firm as
 here; one a node makes to ease itself, always, since the node asks
-its start in the agent fence at the least. The person's start is
+its start in the agent fence at the least. A carry to a Mac whose
+`declared` says `pi_fences_itself` is refused too, before any
+session ends, where the start that brings the session back is
+judged in the agent fence: a carry ordered of a session in that
+fence, and one a node makes to ease itself of a session in that
+fence or in none.
+The person's start is
 relayed as theirs, but a machine no person works at, or one where the
 link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
@@ -12808,6 +12840,19 @@ words: ``<machine> takes no act as a stranger's run, since an act
 runs only words <machine> declares: ask the act alone, as
 `mycelium act NAME --on <machine>` ``. `--stranger` goes beside
 `--commit` and `--input` as it goes beside a command alone.
+
+A stranger's run that names no commit begins in a scratch its
+machine makes for it alone, `stranger.<the nanosecond it began>`
+in the hyphae's scratch, whose `tmp` it is told as its temporary
+folder and begins in whatever folder it named: never the scratch
+of the hypha it names, nor the one kept for the machine that asked,
+where a later run of the person's own code begins. That scratch is removed whole as the run ends, before
+its asker reads how, and one a node that stopped mid-run left goes
+as the next stranger's run begins there. A machine that keeps no
+scratch refuses it: ``<machine> keeps no scratch to begin a
+stranger's run in, so nothing ran; ask it on a machine that keeps
+one, and say the lack here as a finding``. One at a commit begins
+in the folder its commit was laid in, as any run at a commit does.
 
 The machine that runs it reads its repositories from the declaration
 only root writes, as it reads its acts: `"repositories": {"<name>":

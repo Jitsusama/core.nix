@@ -79,6 +79,7 @@ pub fn rows(network: &Network, words: &Words) -> Vec<Value> {
             rows
         })
         .chain(away_rows)
+        .chain(locks::rows(network, words))
         .collect()
 }
 
@@ -115,6 +116,7 @@ const fn thing(kind: Kind) -> &'static str {
         Kind::Television => "home:television",
         Kind::GameConsole => "home:game-console",
         Kind::Printer => "home:printer",
+        Kind::Lock => "home:lock",
     }
 }
 
@@ -136,6 +138,8 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
         Kind::Television => television_side(device, words),
         Kind::GameConsole => vec![json!({"said": words.said(thing, "on", &[])})],
         Kind::Printer => printer_side(device, words),
+        // A lock is no device on the network: its own row is its own.
+        Kind::Lock => Vec::new(),
     };
     if !place.answering {
         side.insert(
@@ -661,6 +665,9 @@ fn value_row(
         }],
     })
 }
+
+#[path = "rows_locks.rs"]
+mod locks;
 
 #[cfg(test)]
 #[path = "rows_tests.rs"]

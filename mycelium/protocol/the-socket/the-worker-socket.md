@@ -2442,7 +2442,10 @@ the `quest` it works, its asker's realm chosen by no starter, runs
 as a pi fencing itself where every other lane runs within the
 strict fence's launcher. On a machine whose `declared` says
 `pi_fences_itself`, a bare `pi` and a sprout's own command each
-begin as a pi fencing itself.
+begin as a pi fencing itself. A Mac that says so is placed neither
+where the start is held in the agent fence, which pi lifts there
+(The Socket); a start held strictly fenced is placed there and
+begins strictly fenced.
 No refusal comes of it: a machine that can run no such launcher is
 placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does
