@@ -10,7 +10,13 @@
 # program as worker, its words as they came; a start behind a cut is
 # one only where the cut's program is the launcher's own, which then
 # runs as worker and says where the session begins, and behind any
-# other program is a plain run; a launcher that isn't the beside one
+# other program is a plain run; the node's pass that lays a scratch
+# ahead has the level's program that cuts trees ahead run first, as
+# worker by the unfenced level's, with the pass's three names and
+# `dropped` for a drop, and then runs as it came, whatever that
+# program came to, while a level that names none, the beside launcher
+# and a run whose words are any other run it no such program; a
+# launcher that isn't the beside one
 # refuses a room beside's run, and the beside one refuses pi and any
 # run not a room beside's; and a launcher never told
 # the trees' folder starts no session, so the word nixos.nix, beside
@@ -41,15 +47,21 @@ done
 # The unfenced level's program, which keeps its words and, as the one
 # program a cut may run would, says the folder the tree was cut in.
 printf 'printf "%%s\\n" "$@" >%q\necho %q\n' "${here}/cut-given" "${here}/cut-tree" >bin/cut
-chmod +x bin/sudo bin/session bin/level bin/cut
+# An unfenced level's program that fails, as one whose cut threw would.
+printf 'printf "%%s\\n" "$@" >%q\nexit 70\n' "${here}/cut-given" >bin/failing
+chmod +x bin/sudo bin/session bin/level bin/cut bin/failing
 # The launcher as nixos.nix lays it at a level that starts sessions,
 # naming the stand-ins and, unless $1 is `no-trees`, the trees' folder;
-# given `beside`, it is the beside launcher.
+# given `beside` or `beside-ahead`, it is the beside launcher; given a
+# word ending `ahead`, it names a program that cuts trees ahead, and
+# given `failing-ahead`, an unfenced level's program that fails.
 laid() {
-  local told=("trees=${here}/trees") only=0
+  local told=("trees=${here}/trees") only=0 unfenced=cut
   [[ "${1-}" != no-trees ]] || told=()
-  [[ "${1-}" != beside ]] || only=1
-  printf '%s\n' "sudo=${here}/bin/sudo" "level=${here}/bin/level" "cut=${here}/bin/cut" \
+  [[ "${1-}" != beside* ]] || only=1
+  [[ "${1-}" != *ahead ]] || told+=("treeAhead=${here}/tree-ahead")
+  [[ "${1-}" != failing-ahead ]] || unfenced=failing
+  printf '%s\n' "sudo=${here}/bin/sudo" "level=${here}/bin/level" "cut=${here}/bin/${unfenced}" \
     "treeCut=${here}/no-cut" "treeOwn=${here}/no-own" "session=${here}/bin/session" \
     "sessionLevel=strict" "besideOnly=${only}" "stops=${here}/no-stops" "${told[@]}" \
     "jq=false" "mv=false" "rm=false" "stopRuns=false" "systemdRun=false" \
@@ -60,6 +72,9 @@ laid() {
 laid >run
 laid no-trees >untold
 laid beside >only-beside
+laid ahead >cuts-ahead
+laid failing-ahead >fails-ahead
+laid beside-ahead >only-beside-cuts-ahead
 # Runs launcher $1 from folder $2 with the words after, keeping what
 # it said on stderr in `said` and its exit in `ended`.
 ended=0
@@ -119,6 +134,64 @@ from run elsewhere -- sh -c x cut "${here}/other" name zone sh -lc x mycelium r 
 gave level-given sh -c x cut "${here}/other" name zone sh -lc x mycelium r k pi first
 gave as worker
 [[ ! -e session-given && ! -e cut-given ]] || fail "took another program for the one a cut may run"
+
+# The node's pass that lays a scratch ahead has the level's program
+# that cuts trees ahead run first, as worker by the unfenced level's
+# program, with the pass's three names; then the pass itself runs as
+# it came, by the level's program.
+pass=(sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --from kestrel)
+from cuts-ahead elsewhere -- "${pass[@]}"
+((ended == 0)) || fail "ended ${ended} at a pass ahead: $(<said)"
+gave cut-given "${here}/tree-ahead" QEST-1 s-1 kestrel
+gave level-given "${pass[@]}"
+gave as worker worker
+[[ "$(<said)" == "${here}/cut-tree" ]] || fail "said $(<said), not what the program that cuts ahead said"
+[[ ! -e session-given ]] || fail "started a session for a pass ahead"
+# A dropped landing's pass says so, as the word `dropped`, and the
+# program may be named by a path.
+dropped=(sh -lc x mycelium r k /store/bin/pi-carry ahead QEST-1 --session s-1 --from kestrel --dropped)
+from cuts-ahead elsewhere -- "${dropped[@]}"
+((ended == 0)) || fail "ended ${ended} at a dropped pass ahead: $(<said)"
+gave cut-given "${here}/tree-ahead" QEST-1 s-1 kestrel dropped
+gave level-given "${dropped[@]}"
+# Whatever that program comes to, the pass runs.
+from fails-ahead elsewhere -- "${pass[@]}"
+((ended == 0)) || fail "ended ${ended} at a pass ahead whose trees couldn't be cut: $(<said)"
+gave cut-given "${here}/tree-ahead" QEST-1 s-1 kestrel
+gave level-given "${pass[@]}"
+# A level that names no such program runs the pass as any command,
+# and so does the beside launcher, whatever it names.
+from run elsewhere -- "${pass[@]}"
+((ended == 0)) || fail "ended ${ended} at a pass ahead with no program to cut by: $(<said)"
+gave level-given "${pass[@]}"
+gave as worker
+[[ ! -e cut-given ]] || fail "cut trees ahead by a program it was never given"
+from only-beside-cuts-ahead elsewhere --beside -- "${pass[@]}"
+((ended == 0)) || fail "ended ${ended} at a room beside's pass ahead: $(<said)"
+gave level-given "${pass[@]}"
+[[ ! -e cut-given ]] || fail "cut trees ahead for a room beside's run"
+# Only the pass's own words reach it: a word more, a name that is no
+# plain word, another program, another shell or other flags don't.
+for other in \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --from kestrel --dropped more" \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --from kestrel --whole" \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --to kestrel" \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --from" \
+  "sh -lc x mycelium r k pi-carry ahead ../QEST-1 --session s-1 --from kestrel" \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session --from --from kestrel" \
+  "sh -lc x mycelium r k pi-carry ahead QEST-1 --session s-1 --from kes/trel" \
+  "sh -lc x mycelium r k pi-carry arrive QEST-1 --session s-1 --from kestrel" \
+  "sh -lc x mycelium r k carry ahead QEST-1 --session s-1 --from kestrel" \
+  "sh -lic x mycelium r k pi-carry ahead QEST-1 --session s-1 --from kestrel" \
+  "/bin/sh -c x mycelium j h r k pi-carry ahead QEST-1 --session s-1 --from kestrel" \
+  "pi-carry ahead QEST-1 --session s-1 --from kestrel"; do
+  read -r -a words <<<"${other}"
+  from cuts-ahead elsewhere -- "${words[@]}"
+  ((ended == 0)) || fail "ended ${ended} at ${other}: $(<said)"
+  gave level-given "${words[@]}"
+  gave as worker
+  [[ ! -e cut-given ]] || fail "cut trees ahead for ${other}"
+done
 
 # A room beside's run goes to the beside launcher alone, which starts
 # no session and runs nothing else.

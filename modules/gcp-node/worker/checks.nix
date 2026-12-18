@@ -69,7 +69,9 @@ onLinux {
   # by the level's own program, and hands any other run to worker; a
   # sprout asked for no tree that stands in the folder every tree is
   # cut in starts nothing and says why, and one standing elsewhere
-  # starts; and a launcher never told that folder starts no session
+  # starts; the node's pass that lays a scratch ahead has the level's
+  # program that cuts trees ahead run first, as worker, and no other
+  # run has; and a launcher never told that folder starts no session
   # (a-launcher-starts-a-session-at-its-level.sh).
   a-launcher-starts-a-session-at-its-level =
     pkgs.runCommandLocal "a-launcher-starts-a-session-at-its-level" { }
@@ -83,8 +85,8 @@ onLinux {
   # mycelium, the stopper and each program a stop is kept by, and no
   # more, then run-as-worker.sh whole, which reads no word it wasn't
   # given: a level that starts no session names none, one that does
-  # names its program and level, and the beside launcher alone says it
-  # is one. A word given with a space or a quote in it is laid as one
+  # names its program and level, one that cuts trees ahead names the
+  # program it cuts by, and the beside launcher alone says it is one. A word given with a space or a quote in it is laid as one
   # word, and a trees' folder not spelt as the kernel would name it is
   # refused as the machine is built. And each level's opening asks
   # where it is by coreutils' own pwd.
@@ -101,6 +103,7 @@ onLinux {
         cut = "/made/it's cut";
         treeCut = "/made/tree cut";
         treeOwn = "/made/tree own";
+        treeAhead = "/made/tree ahead";
         session = "/made/a session";
         sessionLevel = "strict level";
       };
@@ -120,6 +123,7 @@ onLinux {
             "cut=/made/cut"
             "treeCut=/made/tree-cut"
             "treeOwn=/made/tree-own"
+            "treeAhead=''"
             "session=''"
             "sessionLevel=''"
             "besideOnly=0"
@@ -142,6 +146,7 @@ onLinux {
           "cut='/made/it'\\''s cut'"
           "treeCut='/made/tree cut'"
           "treeOwn='/made/tree own'"
+          "treeAhead='/made/tree ahead'"
           "session='/made/a session'"
           "sessionLevel='strict level'"
         ]

@@ -46,6 +46,10 @@ let
       # it may name to make a folder of its own.
       treeCut,
       treeOwn,
+      # The program that cuts a session's trees where it would land,
+      # run beside the node's pass that lays its scratch ahead, or
+      # none where this level cuts none ahead.
+      treeAhead ? "",
       # What starts a session as worker and the level it is asked, or
       # neither where this level's pi runs as any command.
       session ? "",
@@ -63,6 +67,7 @@ let
       cut=${lib.escapeShellArg cut}
       treeCut=${lib.escapeShellArg treeCut}
       treeOwn=${lib.escapeShellArg treeOwn}
+      treeAhead=${lib.escapeShellArg treeAhead}
       session=${lib.escapeShellArg session}
       sessionLevel=${lib.escapeShellArg sessionLevel}
       besideOnly=${if besideOnly then "1" else "0"}
@@ -128,7 +133,11 @@ in
         a level that starts sessions its `session` program and
         `sessionLevel`, or `besideOnly` for the launcher of runs sent
         from another machine: that level's launcher, which the node's
-        declaration names.
+        declaration names. A level that starts sessions may name a
+        `treeAhead` program too, which its launcher runs as worker
+        through `cut`, before the node's pass that lays a session's
+        scratch ahead, with that pass's hypha, session and machine
+        and, where the landing was dropped, the word `dropped`.
 
         The machine's repository lays the sudo rules a launcher runs
         by, each for the node's account and with no password: as
@@ -138,7 +147,9 @@ in
 
         The `session` program is run as root with its level and then
         the words of the start as its asker gave them, so it reads
-        each as an asker's and trusts none as the launcher's own.
+        each as an asker's and trusts none as the launcher's own. The
+        `treeAhead` program's three names are an asker's too, since
+        any run with the pass's words reaches it.
       '';
     };
     entered = lib.mkOption {
