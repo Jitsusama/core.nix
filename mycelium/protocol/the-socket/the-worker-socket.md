@@ -2705,10 +2705,11 @@ reach that its own hold can; a node from before this leaves the word
 out. The answer for a lane begun with no repository, whether its
 asker asked for none, named nothing or named the machine that made
 this one, as below, says `no_repository` too, as `true`, and
-`folder`, the folder its start answered it began in, so its asker knows from the answer that the
-lane holds no tree of its asker's hold; every other lane leaves
-both words out, as a node from before them does. Where no
-session of it is present by then the lane is
+`folder`, the folder its start answered it began in, so its asker
+knows from the answer that the lane holds no tree of its asker's
+hold; every other lane leaves both words out, as a node from
+before them does. Where no session of it is present by then the
+lane is
 answered with no address said: it is never refused
 for it and nothing is ended, since one slow to say itself may live,
 and the node's log says `<address> sprouted <hold> here, and no
@@ -2718,15 +2719,16 @@ node's folder of holds, or whose program has ended, is answered at
 once, since no session of it will be present. Where its holder kept
 how its program ended, and that record can be read, the lane is
 refused in the words a sprout at the node's socket is refused in
-for such an end (The Socket): `it started on <machine> as <hold>, which exited <code>
-at <time> before a session of it was present`, or `was killed by
-signal <signal>`; then what its asker can do, that a sprout asked
-again naming another machine begins it elsewhere or, where it gave
-a name, that the name stays held to that start for the hour it
-counts; then the one last line its program drew, `; its last line:
-"<line>"`, under the conditions that sprout is told one, counted
-against these 100 seconds. The node's log says `<address> sprouted
-a lane, and` why, never the line, and nothing is ended for it.
+for such an end (The Socket): `it started on <machine> as <hold>,
+which exited <code> at <time> before a session of it was present`,
+or `was killed by signal <signal>`; then what its asker can do,
+that a sprout asked again naming another machine begins it
+elsewhere or, where it gave a name, that the name stays held to
+that start for the hour it counts; then the one last line its
+program drew, `; its last line: "<line>"`, under the conditions
+that sprout is told one, counted against these 100 seconds. The
+node's log says `<address> sprouted a lane, and` why, never the
+line, and nothing is ended for it.
 Where no such record can be read the lane is answered as it began,
 no address said, and the log says nothing. A lane that ends once a
 session of it was present is answered as begun. So an asker waits
@@ -2831,13 +2833,13 @@ which no machine begins in a tree it cuts, such a lane begins with
 no repository, as one whose `folder` is the word `none` does, since
 that launcher begins a lane's command in no folder but a tree or
 one of the lane's own, and a lane that names nothing is held to no
-folder. So does one from a hold cut no tree that stands in its
-sessions' home, where it is not strict; a strict one is refused that
+folder. So does one from a hold that was cut no tree and stands in
+its sessions' home, where it is not strict; a strict one is refused that
 home by its start, which says so. Each is answered `no_repository`,
 as above. On a machine whose node runs its sessions itself, as its
 own account, each begins in its asker's hold's folder. A lane that
-names a folder begins in that folder or not at all: one that can't
-begin there is refused, or ends, and is answered so.
+names a folder begins in that folder or doesn't begin: one that
+can't begin there is refused, or ends, and is answered so.
 
 Where its `folder` spells a repository as a tree's record does,
 `<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or
@@ -3056,8 +3058,8 @@ lane whose program ended by itself is its holder's to let go, and a
 node started again watches none it began before. Where the hold
 ended on that machine before a session of it was present, and this
 node's book of starts comes to keep how, as an `"EndedFrom"` told
-it (The Socket), the asker is refused as the book comes to keep it,
-which the node looks for each 250 ms, and not once the wait is
+it (The Socket), the asker is refused as soon as the book keeps it,
+which the node looks for each 250 ms, rather than once the wait is
 spent: `it started on <machine> as <hold>, which exited <code>
 there <n> ms after it was held, before a session of it was
 present`, or `was killed by signal <signal>`, or `ended` where the
