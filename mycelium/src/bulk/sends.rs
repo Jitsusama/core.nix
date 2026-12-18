@@ -172,6 +172,34 @@ impl Sends {
         Ok(self.begun(of, sending, counted, dials))
     }
 
+    /// Takes `sending`, the one file an act handed, as a send from
+    /// this machine, whose holds lie in `held`, over the streams
+    /// `dials` dials, and answers it as it stands. `left` is kept
+    /// until the send is over and dropped then, or at once where it
+    /// isn't taken.
+    ///
+    /// # Errors
+    ///
+    /// The words nothing is sent in.
+    pub async fn hand<D, L>(
+        self: &Arc<Self>,
+        sending: Sending,
+        held: PathBuf,
+        left: L,
+        dials: D,
+    ) -> Result<Vec<Fared>, String>
+    where
+        D: Dials + Send + Sync + 'static,
+        L: Send + 'static,
+    {
+        let _ = (left, dials);
+        todo!(
+            "a file handed to {} taken, counted under {}",
+            sending.to(),
+            held.display()
+        )
+    }
+
     /// Begins `sending`, the send of `of`, counted as in hand by
     /// `counted`, unless one of it came to be in hand meanwhile, and
     /// answers its parts as they stand.

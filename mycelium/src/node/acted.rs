@@ -29,6 +29,8 @@
 //! can name the machine no other way, and no more: an act from any
 //! other machine runs here or nowhere.
 
+mod handed;
+
 use tokio::sync::mpsc;
 
 use super::{Shared, refused};

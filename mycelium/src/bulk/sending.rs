@@ -179,6 +179,25 @@ impl Sending {
         })
     }
 
+    /// The one file an act on `here` handed, to send to `to` for the
+    /// scratch of `quest`: the file `name` of `bytes` bytes that
+    /// hashes to `sha256`, lying in `folder`, which is no scratch and
+    /// named by no done file. It crosses as `<name>.handed`, all the
+    /// parts there are; none where a word of it is shaped as none.
+    #[must_use]
+    pub fn handed(
+        (here, to): (&str, &str),
+        quest: &str,
+        (name, bytes, sha256): (&str, u64, &str),
+        folder: PathBuf,
+    ) -> Option<Self> {
+        let _ = (here, bytes, sha256);
+        todo!(
+            "{name} in {} sent to {to} for {quest}",
+            folder.display()
+        )
+    }
+
     /// The machine sent to.
     #[must_use]
     pub fn to(&self) -> &str {

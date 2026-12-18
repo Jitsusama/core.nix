@@ -94,6 +94,21 @@ pub fn no_done_file(here: &str, from: &str, file: &str) -> String {
     )
 }
 
+/// What `here` says of a file an act handed, sent by `from`, that no
+/// session of its hypha wrote it awaits from there: the same
+/// whatever is unlike.
+#[must_use]
+pub fn not_awaited(here: &str, from: &str, file: &str) -> String {
+    todo!("what {here} says of {file} from {from}, which nobody awaits")
+}
+
+/// What `here` says of a file an act handed that holds `bytes`,
+/// more than the `most` the session that awaits it takes.
+#[must_use]
+pub fn past_awaited(here: &str, file: &str, bytes: u64, most: u64) -> String {
+    todo!("what {here} says of {file}, of {bytes} bytes where {most} are awaited")
+}
+
 /// What `here` says before a session's first part where its disk,
 /// `used` of `size` bytes used, would pass [`WHOLE_PAST`] hundredths
 /// with `sum` bytes of parts and `part` bytes more.

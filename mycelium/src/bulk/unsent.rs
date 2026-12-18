@@ -154,6 +154,13 @@ pub fn in_hand_most(here: &str) -> String {
     )
 }
 
+/// What `here`'s node says of `file`, which an act handed, where it
+/// sends a file of that name to `to` for the same hypha already.
+#[must_use]
+pub fn handed_in_hand(here: &str, file: &str, to: &str) -> String {
+    todo!("what {here} says of {file}, which it sends to {to} already")
+}
+
 /// What `here` says where it couldn't count a send among what it
 /// holds, with `why` as its system says it.
 #[must_use]

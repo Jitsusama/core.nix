@@ -282,4 +282,12 @@ impl Part {
             && is_sum(&self.sha256)
             && self.bytes <= self.sum
     }
+
+    /// Whether the part is a file an act handed its asker and no
+    /// session's: its file is the name it was handed by, which its
+    /// `session` holds, with `.handed` after it.
+    #[must_use]
+    pub fn handed(&self) -> bool {
+        todo!("whether {} is a file an act handed", self.file)
+    }
 }
