@@ -18,6 +18,7 @@
 use super::*;
 
 mod by_its_name;
+mod joins_back;
 mod proved_runs;
 
 /// What skiff says ahead of why it starts nothing for tern.
