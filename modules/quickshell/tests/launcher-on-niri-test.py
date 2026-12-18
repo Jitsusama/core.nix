@@ -1487,7 +1487,7 @@ def test_return_typed_with_the_text_acts_on_what_it_found(shell: Shell) -> None:
     shell.close_launcher()
 
 
-# The one of For You's five menus that holds To Look At, by the name its row says
+# The one of For You's five menus that holds what was left to look at, by the name its row says
 # (launcher/words/on.json), and what its row reads as once it holds any.
 INTEREST = "Might Interest You"
 INTEREST_HOLDS = re.compile(rf"{INTEREST} \u00b7 \d+")
@@ -1508,15 +1508,10 @@ def in_for_you_with_looks(shell: Shell) -> None:
     )
 
 
-def into_to_look_at(shell: Shell) -> None:
-    """Step from For You into Might Interest You and on into its To Look At."""
+def into_might_interest_you(shell: Shell) -> None:
+    """Step from For You into Might Interest You, where its looks stand one step in."""
     in_for_you_with_looks(shell)
     shell.down_to(INTEREST)
-    shell.step_in()
-    shell.launcher_until(
-        lambda shown: shown["path"][-1:] == [INTEREST] and "To Look At" in shown["rows"]
-    )
-    shell.down_to("To Look At")
     shell.step_in()
 
 
@@ -1644,7 +1639,7 @@ def test_for_yous_filter_steps_into_a_kind_and_minus_comes_back_out(shell: Shell
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        # The look blocks nothing and isn't due, so For You holds it in To Look At.
+        # The look blocks nothing and isn't due, so For You holds it in Might Interest You.
         in_for_you_with_looks(shell)
         shell.normal()
         shell.send_chars(":filter look")
@@ -1652,8 +1647,7 @@ def test_for_yous_filter_steps_into_a_kind_and_minus_comes_back_out(shell: Shell
         shell.send_key("ret")
         shell.launcher_until(
             lambda shown: (
-                shown["path"][-2:] == ["For You", "To Look At"]
-                and shown["rows"] == ["Filtered Look"]
+                shown["path"][-2:] == ["For You", "Looks"] and shown["rows"] == ["Filtered Look"]
             )
         )
         shell.send_chars("-")
@@ -1664,10 +1658,10 @@ def test_for_yous_filter_steps_into_a_kind_and_minus_comes_back_out(shell: Shell
 
 
 def test_a_look_written_while_shut_is_shown_to_a_terminal(shell: Shell) -> None:
-    """A look written while the launcher is shut is in For You's To Look At for `launcher show`.
+    """A look written while the launcher is shut is in Might Interest You for `launcher show`.
 
     The looks were listed only while it was open, so `launcher show now "for you"` said no
-    To Look At with 27 looks waiting (2RCBOJ, 2026-11-12), and each opening read every one.
+    look with 27 looks waiting (2RCBOJ, 2026-11-12), and each opening read every one.
     """
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     looks = state / "pi/agentic-harness.pi/looks"
@@ -1681,19 +1675,19 @@ def test_a_look_written_while_shut_is_shown_to_a_terminal(shell: Shell) -> None:
     try:
         names = looks_listed(shell, "Written Shut")
         assert "Written Shut" in names, f"a look written while shut was never listed: {names}"
-        assert not shell.showing()["open"], "showing To Look At opened the launcher"
+        assert not shell.showing()["open"], "showing Might Interest You opened the launcher"
     finally:
         look.unlink()
 
 
 def looks_listed(shell: Shell, *titles: str) -> list[str]:
-    """Give the names in To Look At once they hold these titles, or after 10 s, as they stand."""
+    """Give Might Interest You's names once they hold these titles, or after 10 s, as they stand."""
     deadline = time.monotonic() + 10
     names: list[str] = []
     while not set(titles) <= set(names) and time.monotonic() < deadline:
         time.sleep(launcher_on_niri.POLL)
         # A place missed is answered with what it was missing among, rows left out.
-        shown = shown_to_terminal(shell, "now", "for you", INTEREST.lower(), "to look at")
+        shown = shown_to_terminal(shell, "now", "for you", INTEREST.lower())
         names = [row["name"] for row in shown.get("rows", [])]
     return names
 
@@ -1748,7 +1742,7 @@ def test_the_shell_holds_no_file_for_each_look(shell: Shell) -> None:
 
 
 def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
-    """Clearing a look in For You's To Look At writes its file cleared as the launcher closes.
+    """Clearing a look in Might Interest You writes its file cleared as the launcher closes.
 
     The to-do daemon writes it, asked to settle it (2026-11-13), so this is the one path
     showing the ask lands and the file is written whole. Until the launcher closes u takes
@@ -1765,8 +1759,8 @@ def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        into_to_look_at(shell)
-        shell.launcher_until(lambda shown: shown["path"][-1:] == ["To Look At"])
+        into_might_interest_you(shell)
+        shell.launcher_until(lambda shown: shown["path"][-1:] == [INTEREST])
         shell.normal()
         shell.down_to("Cleared Look")
         # Clearing a look costs little, so dd does it at once, asking nothing (Joel,
@@ -1789,14 +1783,14 @@ def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
         look.unlink()
 
 
-# How many looks wait in To Look At, enough that weighing them all again shows.
+# How many looks wait in Might Interest You, enough that weighing them all again shows.
 LOOKS_WAITING = 12
 # How many rows an act may weigh again: the one it changed, and one more for the foot's.
 WEIGHED_BY_AN_ACT = 2
 
 
 def test_an_act_on_one_look_weighs_the_keys_of_no_other(shell: Shell) -> None:
-    """Clearing one look in To Look At weighs its own row's keys again, and no other's.
+    """Clearing one look in Might Interest You weighs its own row's keys again, and no other's.
 
     One act in For You's 115 rows weighed every row's keys for the foot again, 7 to 46 ms of
     the 11 to 52 its rows took to be shown, where one row had changed (2026-11-10).
@@ -1819,11 +1813,9 @@ def test_an_act_on_one_look_weighs_the_keys_of_no_other(shell: Shell) -> None:
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        into_to_look_at(shell)
+        into_might_interest_you(shell)
         shell.launcher_until(
-            lambda shown: (
-                shown["path"][-1:] == ["To Look At"] and len(shown["rows"]) >= LOOKS_WAITING
-            )
+            lambda shown: shown["path"][-1:] == [INTEREST] and len(shown["rows"]) >= LOOKS_WAITING
         )
         shell.normal()
         # Counted only once the weighing holds still, since on a loaded builder what came

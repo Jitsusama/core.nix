@@ -471,7 +471,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
     desktop.reported("sits cat ", ledge_holds(1, offers=False), since)
     reads_them_all(desktop)
-    # A critical notice put away unread waits in For You's Desktop, which then lies as a
+    # A critical notice put away unread waits in For You's Needs You, which then lies as a
     # letter, strong, since it wants Joel; read, it goes.
     since = desktop.mark()
     for_you_lit(desktop, "Paula")

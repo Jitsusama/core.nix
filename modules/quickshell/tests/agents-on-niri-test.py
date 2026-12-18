@@ -135,7 +135,7 @@ def orchestrators_listed() -> None:
 # Landed leaves out, and a change saying what to try.
 STOPPED = "An Agent's Stop Waits for a Second Return"
 CLOSING = "A Session Closes From the Launcher"
-# Its line for Joel, which names it by what to try, its first sentence, in Landed and To Try
+# Its line for Joel, which names it by what to try, its first sentence, in Landed and For You
 # alike, and says the rest in its drawer (VKCF3Z, c2d01d53).
 TRY_FIRST = "Press d on a session."
 TRY_REST = "It asks what stays before it closes."
@@ -167,7 +167,7 @@ WORKS_ON = (
     " spent and what it needs from Joel, from the node, with nothing guessed and nothing"
     " said twice, held to the launcher's family and its keys."
 )
-# They landed minutes before the walk, inside the day a landing waits in To Try for.
+# They landed minutes before the walk, inside the day a landing waits to be tried for.
 LANDED = datetime.now(UTC)
 LANDINGS = [
     {"at": (LANDED - timedelta(minutes=1)).isoformat(), "ref": "core.nix#2140", "what": STOPPED},
@@ -196,10 +196,11 @@ STRIP = {
         ("landed", "Rows are served: merged"),
     )
 }
-# Landed holds hundreds on Joel's shell, so a run of older ones, past To Try's day and today's
-# count, each going nowhere but read, as the first two do: rows saying the same keys. They
-# run back from noon two days before, so they land on one day whatever the hour: run back
-# from the minute the walk began, a walk soon after midnight split them over two days.
+# Landed holds hundreds on Joel's shell, so a run of older ones, past the day one waits to be
+# tried and today's count, each going nowhere but read, as the first two do: rows saying the
+# same keys. They run back from noon two days before, so they land on one day whatever the
+# hour: run back from the minute the walk began, a walk soon after midnight split them over
+# two days.
 EARLIER = 40
 EARLIER_FROM = (
     (LANDED - timedelta(days=2)).astimezone().replace(hour=12, minute=0, second=0, microsecond=0)
@@ -534,7 +535,7 @@ def test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew(
     after a switch, which steps through Landed, made all of Joel's 2,600 landings' rows: 350
     to 376 ms of its work, against 34 to 50 ms for each later one (his journal, 2026-11-15).
     It's the module's first case, so no case before it has stepped into Landed, and it reads
-    no landing, which To Try's Return would, for the cases after it.
+    no landing, which a Return on one to try would, for the cases after it.
     """
     launcher_on_niri.warmed(shell)
     shell.reported("landings kept as the shell started", lambda _: True, shell.launched)
@@ -2293,9 +2294,9 @@ def in_history(shell: Shell) -> None:
 
 
 def in_history_once_tried(shell: Shell) -> None:
-    """Wait for To Try to leave Might Interest You, then step into For You's History."""
+    """Wait for the landing to try to leave Might Interest You, then step into History."""
     in_interest(shell)
-    shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    shell.launcher_until(lambda shown: TRY_FIRST not in shown["rows"])
     shell.close_launcher()
     in_history(shell)
 
@@ -2305,8 +2306,9 @@ def test_landed_keeps_each_landing_and_what_to_try_waits_in_for_you_until_read(
 ) -> None:
     """Landed lists what landed, but a plan item ticked alone, saying how many landed today.
 
-    What says what to try waits in For You's To Try, never counted in Landed too; its Return
-    steps into it where it lives, in Landed, and reads it, so it goes to For You's History.
+    What says what to try waits in For You's Might Interest You, never counted in Landed too;
+    its Return steps into it where it lives, in Landed, and reads it, so it goes to For
+    You's History.
     A session changing while Joel is in Landed makes none of its rows again: they were made
     anew at each change, 1,683 a change on Joel's shell (LR3WMN, 2026-11-12).
     """
@@ -2326,10 +2328,9 @@ def test_landed_keeps_each_landing_and_what_to_try_waits_in_for_you_until_read(
     shell.close_launcher()
     # Only the one saying what to try waits in For You, the one read or not.
     in_interest(shell)
-    shell.launcher_until(lambda shown: "To Try" in shown["rows"])
-    shell.down_to("To Try")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"] == [TRY_FIRST])
+    shell.launcher_until(lambda shown: TRY_FIRST in shown["rows"])
+    assert STOPPED not in shell.showing()["rows"], shell.showing()
+    shell.down_to(TRY_FIRST)
     assert shell.showing()["selected"]["side"] not in {"", "core.nix#2138"}, shell.showing()
     # Its side says when it landed; its drawer is titled by what to try and says the rest
     # after its facts, one of which is what changed. Its change is among the nerdy bits, never
@@ -2367,7 +2368,8 @@ def test_landed_keeps_each_landing_and_what_to_try_waits_in_for_you_until_read(
     assert isinstance(kept["at"], int), kept
     climbed_out_of_landed(shell, picks)
     shell.close_launcher()
-    # Read, it's gone from To Try and in For You's History, saying when; Landed keeps both.
+    # Read, it's gone from Might Interest You and in For You's History, saying when; Landed
+    # keeps both.
     in_history_once_tried(shell)
     shell.launcher_until(lambda shown: TRY_FIRST in shown["rows"])
     shell.down_to(TRY_FIRST)
@@ -2499,7 +2501,7 @@ def test_landed_lists_a_row_a_day_before_today_whose_landings_come_only_inside(
 
 
 def walked_into_landed(shell: Shell) -> dict[str, Json]:
-    """Return on To Try's row, which walks into it in Landed, and give the picks kept before.
+    """Return on a landing to try, which walks into it in Landed, and give the picks kept before.
 
     The walk passes through Agents and Landed unlisted: listing Joel's 2,600 landings on the
     way took about 40 of its 84 ms (2026-11-14), so it searches once, for its last step.
@@ -2508,7 +2510,7 @@ def walked_into_landed(shell: Shell) -> dict[str, Json]:
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", TRY_FIRST])
     searched = launcher_on_niri.searched(shell) - searches
-    assert searched == 1, f"To Try's Return searched {searched} times"
+    assert searched == 1, f"a landing to try's Return searched {searched} times"
     return picks
 
 
@@ -2603,7 +2605,7 @@ def in_needs(shell: Shell) -> None:
 
 
 def in_interest(shell: Shell) -> None:
-    """Open Now and step into For You's Might Interest You: To Look At, To Try and To Read."""
+    """Open Now and step into For You's Might Interest You: what to look at, try and read."""
     in_for_you(shell)
     in_menu(shell, INTEREST)
 
@@ -3829,7 +3831,7 @@ def test_what_a_carry_step_opens_takes_no_return_before_a_key(shell: Shell) -> N
 def test_look_opens_on_its_row_in_for_you_selected_and_on_nothing_it_lacks(
     shell: Shell,
 ) -> None:
-    """Look and a look's id opens For You on that look's row, selected, through To Look At.
+    """Look and a look's id opens For You on that look's row, selected, through its menu.
 
     A live site draws a look and hands Joel to it here, since only his press may steer it
     (1HE06W, 2026-11-24 [b410e73c]). An id For You doesn't hold opens For You, its foot saying
@@ -3860,15 +3862,15 @@ def test_look_opens_on_its_row_in_for_you_selected_and_on_nothing_it_lacks(
     try:
         # For You has heard the look before the link asks, so this is the walk, not the wait.
         in_interest(shell)
-        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
+        shell.launcher_until(lambda shown: "Linked Look" in shown["rows"])
         shell.close_launcher()
         did = followed(shell, "look", "linked")
         assert did["done"], did
-        assert did["said"].endswith("To Look At \u203a look linked"), did
+        assert did["said"].endswith(f"{INTEREST} \u203a look linked"), did
         shell.launcher_until(
             lambda shown: (
                 shown["open"]
-                and shown["held"] == ["now", "For You", INTEREST, "To Look At"]
+                and shown["held"] == ["now", "For You", INTEREST]
                 and (shown["selected"] or {}).get("name") == "Linked Look"
             )
         )
@@ -4120,7 +4122,7 @@ def test_a_look_link_drawn_kept_walks_once_heard_and_keeps_what_was_told_shut(
             shell.launcher_until(
                 lambda shown: (
                     shown["open"]
-                    and shown["held"] == ["now", "For You", INTEREST, "To Look At"]
+                    and shown["held"] == ["now", "For You", INTEREST]
                     and (shown["selected"] or {}).get("name") == "Waited Look"
                     and shown["lookLink"] == ""
                 )
@@ -4909,9 +4911,6 @@ def test_a_looks_choice_steers_its_answer_to_the_session_that_left_it(shell: She
     inbox = STEER / "LISTEN"
     try:
         in_interest(shell)
-        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
-        shell.down_to("To Look At")
-        shell.step_in()
         shell.launcher_until(lambda shown: "Asking Look" in shown["rows"])
         shell.down_to("Asking Look")
         # Return opens a look, so its acts are stepped into as any row's are.
@@ -4944,7 +4943,7 @@ def test_a_looks_choice_steers_its_answer_to_the_session_that_left_it(shell: She
         # file waits until the session writes it resolved (VKCF3Z, 2026-11-12).
         in_interest(shell)
         shell.launcher_until(
-            lambda shown: "To Look At" not in shown["rows"], timeout=timedelta(seconds=5)
+            lambda shown: "Asking Look" not in shown["rows"], timeout=timedelta(seconds=5)
         )
         shell.close_launcher()
         in_for_you(shell)
@@ -4998,7 +4997,7 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     before = opened_before()
     copies: list[Path] = []
     try:
-        on_a_looks_open(shell, None, "Two Replies", "a copy of its file, written here")
+        on_a_looks_open(shell, NEEDS, "Two Replies", "a copy of its file, written here")
         shell.send_key("ret")
         asked = opened_since(before)
         assert [one.partition(":")[0] for one in asked] == ["reader"], (
@@ -5019,7 +5018,7 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         # a look in Needs You that offers Post Both.
         shell.launcher_closed()
         once = opened_before()
-        on_a_looks_open(shell, None, "Two Replies", "a copy of its file, written here")
+        on_a_looks_open(shell, NEEDS, "Two Replies", "a copy of its file, written here")
         assert "Post Both" in shell.showing()["rows"], shell.showing()["rows"]
         shell.send_key("ret")
         again = opened_since(once)
@@ -5035,21 +5034,16 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         left_the_node("s-filer")
 
 
-def on_a_looks_open(shell: Shell, group: str | None, title: str, opens: str) -> None:
-    """Walk For You to the look `title` and rest on its Open, among its acts.
+def on_a_looks_open(shell: Shell, menu: str, title: str, opens: str) -> None:
+    """Walk For You to the look `title` in `menu` and rest on its Open, among its acts.
 
-    A look that asks nothing back stands under `group` in Might Interest You. One a
-    session raised with choices holds that session up, so it stands in Needs You by its
-    own title, under no group, and `group` is None. On the way its drawer says `opens`
-    of what its Open opens.
+    A look that asks nothing back stands in Might Interest You. One a session raised with
+    choices holds that session up, so it stands in Needs You. Each stands by its own
+    title, one step into its menu. On the way its drawer says `opens` of what its Open
+    opens.
     """
-    if group is None:
-        in_needs(shell)
-    else:
-        in_interest(shell)
-        shell.launcher_until(lambda shown: group in shown["rows"])
-        shell.down_to(group)
-        shell.step_in()
+    in_for_you(shell)
+    in_menu(shell, menu)
     shell.launcher_until(lambda shown: title in shown["rows"])
     shell.down_to(title)
     shell.launcher_until(
@@ -5085,7 +5079,7 @@ def heard_wanting(shell: Shell, addresses: Collection[str], since: str) -> None:
 
     A case that lays sessions wanting looks waits here before it opens the launcher: the
     node tells a watch no more than once a second, so its sessions came in the one telling
-    that took the case before's as many, To Read's count stood as it was, and For You,
+    that took the case before's as many, the count stood as it was, and For You,
     stepped into before that telling, listed that case's looks for as long as nothing else
     moved (five gates and a round of the net's on 10 December, the wait for a case's rows
     running out). It asks the shell for each session's own want: a count of its sortings
@@ -5173,16 +5167,16 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
     steered = steers("SHOWER")
     before = opened_before()
     try:
-        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        on_a_looks_open(shell, INTEREST, "First Showing", "a copy of its file, written here")
         shell.send_key("ret")
-        an_unwritten_copy_says_so_each_way(shell, "To Read", "First Showing")
+        an_unwritten_copy_says_so_each_way(shell, "First Showing")
         assert opened_before() == before, f"an unwritten copy opened {opened_before()}"
         assert steers("SHOWER") == steered, f"an unopened look was answered: {steers('SHOWER')}"
         first.rmdir()
         # Walked to again, it's still his to read, and by now an answer sent as the copy
         # failed would have reached the inbox: read once as the foot spoke, one still on
         # its way passed, and was then taken for the one its opening sends.
-        on_a_looks_open(shell, "To Read", "First Showing", "a copy of its file, written here")
+        on_a_looks_open(shell, INTEREST, "First Showing", "a copy of its file, written here")
         assert steers("SHOWER") == steered, (
             f"a look whose copy opened nothing was answered since: {steers('SHOWER')}"
         )
@@ -5200,7 +5194,7 @@ def test_a_rooms_file_look_whose_copy_cant_be_written_opens_and_answers_nothing(
         answered = steers("SHOWER") - steered
         assert len(answered) == 1, f"one Open that opened was answered {len(answered)} times"
         once = opened_before()
-        on_a_looks_open(shell, "To Read", "Second Showing", "a copy of its file, written here")
+        on_a_looks_open(shell, INTEREST, "Second Showing", "a copy of its file, written here")
         shell.send_key("ret")
         twice = opened_since(once)
         assert twice == [str(second)], (
@@ -5280,22 +5274,19 @@ def plain_look_laid(title: str, target: str = "/etc/hostname") -> Path:
     # It came just now, since one three days old goes quiet (launcher/Looks.js).
     came = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     said = {"v": 1, "id": named, "title": title, "target": target, "kind": "file"}
-    # It asks nothing, said as the harness says it, so it lies in To Read (Looks.js).
+    # It asks nothing, said as the harness says it, so it is only to read (Looks.js).
     said.update({"state": "waiting", "at": came, "address": "LISTEN", "asks": False})
     launcher_on_niri.laid_whole(look, json.dumps(said))
     return look
 
 
 def returned_over(shell: Shell, titles: list[str]) -> list[str]:
-    """Press Return over a selection of To Read's rows `titles`, which lie together there.
+    """Press Return over a selection of Might Interest You's rows `titles`, which lie together.
 
     Gives them as they lay there, first to last, read before the press.
     """
-    if shell.showing()["held"][-1:] != ["To Read"]:
+    if shell.showing()["held"][-1:] != [INTEREST]:
         in_interest(shell)
-        shell.launcher_until(lambda shown: "To Read" in shown["rows"])
-        shell.down_to("To Read")
-        shell.step_in()
     shell.launcher_until(lambda shown: all(title in shown["rows"] for title in titles))
     rows = shell.showing()["rows"]
     ends = sorted(titles, key=rows.index)
@@ -5379,7 +5370,7 @@ def a_selections_stay_holds(
 UNWRITTEN = "its file's copy couldn't be written here, so nothing opened"
 
 
-def an_unwritten_copy_says_so_each_way(shell: Shell, group: str, title: str) -> None:
+def an_unwritten_copy_says_so_each_way(shell: Shell, title: str) -> None:
     """From a Return just pressed on its Open, see each way a copy unwritten is said.
 
     That Return keeps the launcher, as Return on the look's row does, and a walk from
@@ -5388,9 +5379,6 @@ def an_unwritten_copy_says_so_each_way(shell: Shell, group: str, title: str) -> 
     stays_up_saying(shell, UNWRITTEN)
     shell.close_launcher()
     in_interest(shell)
-    shell.launcher_until(lambda shown: group in shown["rows"])
-    shell.down_to(group)
-    shell.step_in()
     shell.launcher_until(lambda shown: title in shown["rows"])
     shell.down_to(title)
     shell.send_key("ret")
@@ -5424,7 +5412,7 @@ def walked_open_of_an_unwritten_copy_is_refused(shell: Shell, title: str) -> Non
     of his asked, and no word waits for his next opening.
     """
     waited = shell.showing()["toldWaiting"]
-    steps = ["Now", "For You", INTEREST, "To Read", title, "Open"]
+    steps = ["Now", "For You", INTEREST, title, "Open"]
     asked = json.dumps({"steps": steps, "sure": True})
     did = json.loads(shell.as_account(shell.ipc("doing", shlex.quote(asked))))
     assert did.get("refused") == UNWRITTEN, (
@@ -5485,17 +5473,14 @@ def unreached_kept() -> list[Json]:
     return cast("list[Json]", json.loads(UNREACHED.read_text())["answers"])
 
 
-def in_to_read_holding(shell: Shell, title: str) -> None:
-    """Open the launcher in To Read, under Might Interest You, once it holds the row `title`."""
+def in_interest_holding(shell: Shell, title: str) -> None:
+    """Open the launcher in Might Interest You once it holds the row `title`."""
     in_interest(shell)
-    shell.launcher_until(lambda shown: "To Read" in shown["rows"])
-    shell.down_to("To Read")
-    shell.step_in()
     shell.launcher_until(lambda shown: title in shown["rows"])
 
 
 def rested_on_unreached(shell: Shell, title: str, ending: str, heading: str) -> Json:
-    """Rest on the unreached answer `title` in To Read and give its row as selected.
+    """Rest on the unreached answer `title` where it stands and give its row as selected.
 
     Its side ends on `ending` and its drawer says why under `heading`.
     """
@@ -5524,20 +5509,20 @@ def unreached_standing(shown: Json) -> list[str]:
     return [name for name, one in pairs if name in UNREACHED_ASKS and not one["gone"]]
 
 
-def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_dd(
+def test_an_answer_that_reached_nobody_is_read_in_for_you_and_cleared_by_dd(
     shell: Shell,
 ) -> None:
     """An answer that reached nobody is a row to read, and dd clears it at his side alone.
 
     The agents daemon serves each such answer as a record with no row of its own, and until
     core#14340 no shell drew one: he had answered, it reached nobody, and only the journal
-    knew. Each is a row under To Read in Might Interest You, by the title its ask said. It
+    knew. Each is a notice in Might Interest You, by the title its ask said. It
     asks nothing, so Needs You holds none. One the daemon marks as on its way says it may
     not have arrived, on its row and over its why. Return goes to its session and clears
     nothing. His dd clears the row he rests on, the other standing, and the daemon is
     asked nothing, so it keeps both: one may hold words he typed. The cleared row dims
-    where it is, u brings it back, and cleared again it is gone once To Read is stepped
-    into again.
+    where it is, u brings it back, and cleared again it is gone once Might Interest You is
+    stepped into again.
     """
     since = shell.mark()
     try:
@@ -5546,7 +5531,7 @@ def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_dd(
         assert ENDED_ASK not in rows, f"Needs You holds an answer that asks nothing: {rows}"
         assert SENT_ASK not in rows, f"Needs You holds an answer that asks nothing: {rows}"
         shell.close_launcher()
-        in_to_read_holding(shell, ENDED_ASK)
+        in_interest_holding(shell, ENDED_ASK)
         shell.normal()
         rested_on_unreached(
             shell, SENT_ASK, "it may not have arrived", "Why It May Not Have Arrived"
@@ -5568,9 +5553,9 @@ def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_dd(
         kept = [one["ask"]["title"] for one in unreached_kept()]
         assert ENDED_ASK in kept, f"the daemon keeps {kept}, the one he cleared let go"
         shell.close_launcher()
-        in_to_read_holding(shell, SENT_ASK)
+        in_interest_holding(shell, SENT_ASK)
         rows = shell.showing()["rows"]
-        assert ENDED_ASK not in rows, f"a cleared answer is under To Read again: {rows}"
+        assert ENDED_ASK not in rows, f"a cleared answer is in Might Interest You again: {rows}"
     finally:
         shell.close_launcher()
 
@@ -5594,7 +5579,7 @@ def listed_nowhere(shell: Shell, address: str, title: str, since: str) -> None:
 
     Such a row opened nothing it reported, only a window that said nothing of why he was
     there, so it is no row (LookStands.js's openable): it stands in neither Needs You nor
-    To Read, and the shell tells its session nothing. The shell holds its session wanting
+    Might Interest You, and the shell tells its session nothing. The shell holds its session wanting
     him since the look was laid, so the look was heard and left off, not still on its way.
     """
     told = steers(address)
@@ -5608,9 +5593,6 @@ def listed_nowhere(shell: Shell, address: str, title: str, since: str) -> None:
     # Stepped into, Might Interest You lists what it holds, and it may hold nothing: the
     # looks that ask stand in Needs You, so no row is waited for here.
     in_interest(shell)
-    if "To Read" in shell.showing()["rows"]:
-        shell.down_to("To Read")
-        shell.step_in()
     rows = shell.showing()["rows"]
     assert title not in rows, f"a look that only shows a terminal is listed to read: {rows}"
     assert steers(address) == told, (
@@ -7936,7 +7918,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
 ) -> None:
     """A carry under way is in Health's Carried by its quest's title, and never in For You.
 
-    It asks nothing of Joel: five in To Read read "A Session on Its Way" hours after they went
+    It asks nothing of Joel: five left to read said "A Session on Its Way" hours after they went
     (Joel, 2026-11-23 21:52: "how does it provide me with anything useful?"). A carried
     session runs elsewhere under another id, so no row of the tree's names it; its quest does.
     """
@@ -7966,11 +7948,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         shell.close_launcher()
         in_interest(shell)
         rows += for_you_made(shell)
-        # To Read holds the looks that ask nothing too, so only a carry's name in it fails.
-        if "To Read" in rows:
-            shell.down_to("To Read")
-            shell.step_in()
-            rows += for_you_made(shell)
+        # It holds the looks that ask nothing too, so only a carry's name in it fails.
         carries = {"Afloat Quest", "A Session on Its Way"} & set(rows)
         assert not carries, f"a carry stood in For You: {rows}"
     finally:
@@ -8398,11 +8376,10 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
 def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
     shell: Shell,
 ) -> None:
-    """Ctrl+] into a landing in For You's To Try, its drawer out, leaves it unread.
+    """Ctrl+] into a landing to try in For You, its drawer out, leaves it unread.
 
     A landing was read once its drawer left it, and the drawer goes in as a row is stepped
-    into, so the step read it: its row left To Try while Joel stood in its step, and To Try,
-    then holding nothing, was left for For You, as a row there whose last row goes is, so the
+    into, so the step read it: its row left For You while Joel stood in its step, so the
     step went from under him. Its Open then walks to it in Landed, which reads it.
     """
     trying = "Step into what to try."
@@ -8417,9 +8394,6 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
     lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
     try:
         in_interest(shell)
-        shell.launcher_until(lambda shown: "To Try" in shown["rows"])
-        shell.down_to("To Try")
-        shell.step_in()
         # The landing every case finds laid may stand here too: no rest reads it, so it
         # waits wherever no case before this one pressed Return on it.
         shell.launcher_until(lambda shown: trying in shown["rows"])
@@ -8489,10 +8463,10 @@ def test_dd_on_a_menu_of_for_you_says_what_it_clears(shell: Shell) -> None:
 def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_pointer_rests(
     shell: Shell,
 ) -> None:
-    """A landing in To Try is read by Joel's Return on it, and by nothing that only rests there.
+    """A landing to try is read by Joel's Return on it, and by nothing that only rests there.
 
     The selection resting on a row brings its drawer out unasked, and a landing was read once
-    that drawer left it: an arrow past it took it out of To Try (Joel, 2026-12-18: "some just
+    that drawer left it: an arrow past it took it off his list (Joel, 2026-12-18: "some just
     hovering over them marks them as read"). So the selection rests on one landing and moves
     on by his arrow, the pointer passes over every row and rests on one, and only the landing
     his Return is pressed on is read, which is also the one his keys left selected, the
@@ -8500,7 +8474,7 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
     back from the agents daemon, which was asked after it, so no wait is timed.
     """
     # Each line opens with an act the agents daemon reads as asking him to try (landed.rs's
-    # ACTS), or it serves no try of it and the landing never waits in To Try.
+    # ACTS), or it serves no try of it and the landing never waits to be tried.
     rested, pressed = "Move past what to try.", "Press Return on what to try."
     landed = datetime.now(UTC)
     landings = [
@@ -8527,13 +8501,10 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
             (shown["drawer"] or {}).get("out") is True and shown["drawer"]["title"] == title
         )
 
-    # The landing every case finds laid may stand in To Try beside these: no rest reads
-    # it, so it waits wherever no case before this one pressed Return on it.
+    # The landing every case finds laid may stand beside these: no rest reads it, so it
+    # waits wherever no case before this one pressed Return on it.
     def in_to_try(waiting: list[str], read: str = "") -> None:
         in_interest(shell)
-        shell.launcher_until(lambda shown: "To Try" in shown["rows"])
-        shell.down_to("To Try")
-        shell.step_in()
         shell.launcher_until(
             lambda shown: set(waiting) <= set(shown["rows"]) and read not in shown["rows"]
         )
@@ -8558,7 +8529,7 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
             f"the pointer rested: {history}"
         )
         shell.close_launcher()
-        # It waits in To Try until his own Return on it, which reads it.
+        # It waits to be tried until his own Return on it, which reads it.
         in_to_try([rested], read=pressed)
         shell.down_to(rested)
         shell.send_key("ret")
@@ -8590,35 +8561,29 @@ def foot_tells(act: str) -> Callable[[Json], bool]:
     return lambda shown: act in (shown["selected"] or {}).get("told", [])
 
 
-def on_an_ask_in_agents(shell: Shell, name: str) -> None:
-    """Rest on the session of this name inside Agents in Needs You, where its ask stands."""
+def on_an_ask(shell: Shell, asked: str) -> None:
+    """Rest on the ask that says this in Needs You, where it stands named by what it asks."""
     in_needs(shell)
-    shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+    shell.launcher_until(lambda shown: asked in shown["rows"])
     shell.normal()
-    shell.down_to("Agents")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
-    shell.down_to(name)
+    shell.down_to(asked)
 
 
-def agents_left_by(shell: Shell, keys: str) -> None:
-    """Press these on Agents' last row, and see the launcher step out to Needs You, it dimmed."""
+def ask_left_by(shell: Shell, keys: str, thing: str) -> None:
+    """Press these on an ask, and see it leave Needs You, dimmed where it stood."""
     shell.send_chars(keys)
     shell.launcher_until(
-        lambda shown: (
-            shown["held"] == ["now", "For You", NEEDS]
-            and gone_from(shown, "on:waitingOnYou:kind:agent")
-        )
+        lambda shown: shown["held"] == ["now", "For You", NEEDS] and gone_from(shown, thing)
     )
 
 
 def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shell) -> None:
     """Dd clears a question a session asks, and its session is told so by the machine.
 
-    A session's ask stands inside Agents in Needs You. A question that offers no answers says
-    dd clears it and ss saves it for later on its foot; dd does, the foot says its session is
-    told and u brings it back, and with its last row gone the launcher steps back out to Needs
-    You, Agents dimmed where it left. Its session is told once the launcher closes, by a line
+    A session's ask stands in Needs You, named by what it asks. A question that offers no
+    answers says dd clears it and ss saves it for later on its foot; dd does, the foot says
+    its session is told and u brings it back, and its row dims where it stood. Its session is
+    told once the launcher closes, by a line
     in its inbox that says the machine wrote it. The same ask laid again stays out of Needs
     You and of Later, and asking something new it needs him again. That it stays out past the
     agents daemon's own keeping is held where Sessions is (tests/sessions.qml).
@@ -8628,10 +8593,10 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     lay("LEAVES", "Leaving Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask_in_agents(shell, "Leaving Quest")
+        on_an_ask(shell, "Which way?")
         shell.launcher_until(foot_tells("dd clear"))
         shell.launcher_until(foot_tells("ss later"))
-        agents_left_by(shell, "dd")
+        ask_left_by(shell, "dd", "agent:LEAVES")
         said = shell.showing()["operated"]
         assert said.endswith("its session is told as this closes \u00b7 u brings it back"), said
         shell.close_launcher()
@@ -8649,17 +8614,17 @@ def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shel
         assert (slipped["note"], slipped["verb"]) == ("Which way?", "go to"), slipped
         shell.close_launcher()
         in_needs(shell)
-        assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
         shell.close_launcher()
         in_for_you(shell)
         in_menu(shell, "Later")
-        assert "Leaving Still Quest" not in shell.showing()["rows"], shell.showing()["rows"]
+        assert "Which way?" not in shell.showing()["rows"], shell.showing()["rows"]
         # Asking something new, it needs him again, while For You is still open.
         anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
     finally:
         (PRESENCE / "leaves.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8678,7 +8643,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
     wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
     lay("PANELS", "Panel Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        on_an_ask_in_agents(shell, "Panel Quest")
+        on_an_ask(shell, "May I ship?")
         shell.send_chars("dd")
         # The foot opens on its mark, so the sentence is looked for within it.
         shell.launcher_until(
@@ -8689,14 +8654,14 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         assert [one["gone"] for one in refused["things"] if one["is"] == "agent:PANELS"] == [
             False
         ], refused["things"]
-        agents_left_by(shell, "ss")
+        ask_left_by(shell, "ss", "agent:PANELS")
         shell.close_launcher()
         # It stands in Later, listed by itself, and ss there brings it back to Needs You.
         in_for_you(shell)
         in_menu(shell, "Later")
-        shell.launcher_until(lambda shown: "Panel Quest" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
         shell.normal()
-        shell.down_to("Panel Quest")
+        shell.down_to("May I ship?")
         shell.launcher_until(foot_tells("ss back"))
         shell.send_chars("ss")
         # Its row dims where it stood, or with Later's last row gone the launcher steps out.
@@ -8708,7 +8673,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
         )
         shell.close_launcher()
         in_needs(shell)
-        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        shell.launcher_until(lambda shown: "May I ship?" in shown["rows"])
     finally:
         (PRESENCE / "panels.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8716,7 +8681,7 @@ def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_bac
 
 
 def to_do_now(shell: Shell) -> int:
-    """Open Now on For You's row and give how many it says are to do, none where it says none."""
+    """Open Now on For You's row and give how many it says need him, none where it says none."""
     shell.as_account(shell.ipc("collection", "on"))
     shell.launcher_ready()
     shell.launcher_until(lambda shown: shown["held"] == ["now"] and "For You" in shown["rows"])
@@ -8725,9 +8690,10 @@ def to_do_now(shell: Shell) -> int:
 
 
 def to_do_said(shown: Json) -> int:
-    """Give how many the selected row's side says are to do, none where it says none."""
-    side = str((shown["selected"] or {}).get("side", ""))
-    return int(side.split(" to do", maxsplit=1)[0]) if " to do" in side else 0
+    """Give how many the selected row's side says need him, none where it says none."""
+    side = str((shown["selected"] or {}).get("side", "")).replace("\xa0", " ")
+    said = re.match(r"(\d+) needs? you", side)
+    return int(said.group(1)) if said else 0
 
 
 def heard_leave(shell: Shell, *addresses: str) -> None:
@@ -8769,7 +8735,9 @@ def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell:
         shell.as_account(shell.ipc("collection", "needsYou"))
         shell.launcher_ready()
         shell.launcher_until(
-            lambda shown: shown["held"] == ["now", "For You", NEEDS] and "Agents" in shown["rows"]
+            lambda shown: (
+                shown["held"] == ["now", "For You", NEEDS] and "Which way?" in shown["rows"]
+            )
         )
         shell.normal()
         shell.send_chars("-")
@@ -8782,49 +8750,49 @@ def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell:
         left_the_node("s-named")
 
 
-def test_dd_on_agents_in_for_you_clears_nothing_and_each_ask_inside_is_cleared_by_itself(
+def test_dd_on_needs_you_clears_nothing_and_each_ask_inside_is_cleared_by_itself(
     shell: Shell,
 ) -> None:
-    """Dd on Agents in For You clears nothing, and dd on an ask inside it clears that one.
+    """Dd on Needs You clears nothing, and dd on an ask inside it clears that one.
 
-    Agents' row in Needs You holds rows, so dd on it is refused as on any menu: its foot says
-    dd clears an entry, not a menu, and the row stands holding what it held. Inside it dd
-    clears the ask he rests on, the other standing, and For You's row counts one fewer. The
-    one cleared stays out through the shell's restart, its session still found in Agents
+    Needs You is a menu, the only kind of row in For You that holds rows, so dd on it is
+    refused: its foot says dd clears an entry, not a menu, and the row stands holding what
+    it held. Inside it each session's ask is an entry of its own, named by what it asks, and
+    dd clears the one he rests on, the other standing, and For You's row counts one fewer.
+    The one cleared stays out through the shell's restart, its session still found in Agents
     saying what it asks.
     """
-    fold = "on:waitingOnYou:kind:agent"
     since = datetime.now(UTC).isoformat()
 
     def wanting(words: str) -> Json:
         wants = {"kind": "question", "since": since, "said": words}
         return {"state": "listening", "busy": False, "wants": wants}
 
-    def on_agents(side: str) -> Callable[[Json], bool]:
-        return lambda shown: (
-            (shown["selected"] or {}).get("side") == side and not gone_from(shown, fold)
-        )
+    def both_asking(shown: Json) -> bool:
+        return {"Which one?", "Which two?"} <= set(shown["rows"])
 
     lay("OUTONE", "Out One Quest", wanting("Which one?"))
     lay("OUTTWO", "Out Two Quest", wanting("Which two?"))
     try:
         in_needs(shell)
-        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
-        shell.normal()
-        shell.down_to("Agents")
-        shell.launcher_until(on_agents("2"))
+        shell.launcher_until(both_asking)
         shell.close_launcher()
         both = to_do_now(shell)
-        into_needs(shell)
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
         shell.normal()
-        shell.down_to("Agents")
+        shell.down_to(NEEDS)
+        held = shell.showing()["selected"]["side"]
         shell.send_chars("dd")
         refusal = "dd clears an entry, not a menu \u00b7 \u21b5 in"
         shell.launcher_until(lambda shown: shown["operated"].endswith(refusal))
-        assert on_agents("2")(shell.showing()), shell.showing()["selected"]
+        stands = shell.showing()["selected"]
+        assert (stands["name"], stands["side"]) == (NEEDS, held), stands
         shell.step_in()
-        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
-        shell.down_to("Out One Quest")
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["now", "For You", NEEDS] and both_asking(shown)
+        )
+        shell.down_to("Which one?")
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, "agent:OUTONE"))
         left = shell.showing()["things"]
@@ -8832,7 +8800,7 @@ def test_dd_on_agents_in_for_you_clears_nothing_and_each_ask_inside_is_cleared_b
         shell.close_launcher()
         # The clear is kept through the shell's restarts, as a switch restarts it: started
         # again, it hears the session asking as it was, found in Agents by typing, and For
-        # You counts the one left and holds it alone in Agents.
+        # You counts the one left and holds it, without the one cleared, in Needs You.
         shell.restart()
         cleared = found(shell, "out one", "Out One Quest")
         assert cleared["note"] == "Which one?", cleared
@@ -8840,9 +8808,9 @@ def test_dd_on_agents_in_for_you_clears_nothing_and_each_ask_inside_is_cleared_b
         to_do_now(shell)
         shell.launcher_until(lambda shown: to_do_said(shown) == both - 1)
         into_needs(shell)
-        shell.normal()
-        shell.down_to("Agents")
-        shell.launcher_until(on_agents("1"))
+        shell.launcher_until(lambda shown: "Which two?" in shown["rows"])
+        rows = shell.showing()["rows"]
+        assert "Which one?" not in rows, f"an ask he cleared is back after a restart: {rows}"
     finally:
         for laid in ("outone", "outtwo"):
             (PRESENCE / f"{laid}.json").unlink(missing_ok=True)
@@ -9179,15 +9147,9 @@ def daemon_asks(address: str, since: str) -> None:
                 return
 
 
-def own_words_line(shell: Shell, name: str) -> None:
-    """Open the line For You's row of a session's ask takes his own words on, and hold it."""
-    in_needs(shell)
-    shell.launcher_until(lambda shown: "Agents" in shown["rows"])
-    shell.normal()
-    shell.down_to("Agents")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
-    shell.down_to(name)
+def own_words_line(shell: Shell, asked: str) -> None:
+    """Open the line For You's row of the ask that says this takes his own words on."""
+    on_an_ask(shell, asked)
     shell.step_in()
     shell.launcher_until(lambda shown: "In Your Own Words" in shown["rows"])
     shell.down_to("In Your Own Words")
@@ -9222,7 +9184,7 @@ def nothing_went(inbox: Path, held: set[Path], why: str) -> None:
 
 
 def refused_for_a_want_replaced(shell: Shell, to: Json, next_ask: Json, refused: str) -> None:
-    """Have his words to a session refused for naming a want it asks no more.
+    """Have his words to a session, which asks `to["asked"]`, refused for a want it asks no more.
 
     His line on For You's row of its ask stands open as its next ask comes under a want of
     its own, so the words he types there name the want the line was opened for, and the foot
@@ -9230,7 +9192,7 @@ def refused_for_a_want_replaced(shell: Shell, to: Json, next_ask: Json, refused:
     """
     inbox = cast("Path", to["inbox"])
     held = set(inbox.glob("*.json"))
-    own_words_line(shell, str(to["title"]))
+    own_words_line(shell, str(to["asked"]))
     lay(str(to["address"]), str(to["title"]), next_ask)
     daemon_asks(str(to["address"]), str(next_ask["wants"]["since"]))
     assert shell.showing()["asking"], "the line he typed on went as its ask was replaced"
@@ -9318,8 +9280,10 @@ def goes_on_once(shell: Shell, to: Json, next_question: str, refused: str, why: 
     lay(address, title, asking_at("Which berth first?", first))
     inbox.mkdir(parents=True, exist_ok=True)
     steered = set(inbox.glob("*.json"))
+    asking = {**to, "asked": "Which berth first?"}
     try:
-        refused_for_a_want_replaced(shell, to, asking_at(next_question, datetime.now(UTC)), refused)
+        next_ask = asking_at(next_question, datetime.now(UTC))
+        refused_for_a_want_replaced(shell, asking, next_ask, refused)
         at = picked_in_its_talk(shell, to, f"not delivered \u00b7 {why} \u00b7 {SENDS_ON}")
         sent_on_at_return(shell, to)
         # The key left at the handing: a Return doubling the first sends nothing, and the
@@ -9513,7 +9477,7 @@ def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chos
     assert whys == [("its session turned the answer back", None)], (
         f"the daemon keeps his answer turned back as {ours}"
     )
-    in_to_read_holding(shell, title)
+    in_interest_holding(shell, title)
     row = rested_on_unreached(shell, title, "it reached nobody", "Why It Reached Nobody")
     side = str(row["side"]).replace("\xa0", " ")
     assert side == f"you answered {chose} \u00b7 it reached nobody", (
