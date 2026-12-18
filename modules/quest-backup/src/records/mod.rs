@@ -227,6 +227,10 @@ pub struct Selection {
     /// the next run to know one that hasn't moved by (unmoved.rs), but
     /// for a hypha a file of which changed as the run began.
     pub signatures: BTreeMap<String, String>,
+    /// How many hyphae the run found, and how many of them it read again
+    /// rather than took as a run before read them.
+    pub hyphae: usize,
+    pub hyphae_read: usize,
 }
 
 /// What a run takes from the stores, holding back what breaks the limits,
@@ -260,20 +264,27 @@ pub fn select_records_since(
         if !quest.is_dir() || quest.is_symlink() || hidden {
             continue;
         }
-        let surveyed = unmoved::survey(&quest, began)?;
+        selection.hyphae += 1;
+        // A hypha whose files can't all be looked at, as a folder this
+        // account may not search, is read as every hypha once was, which
+        // passes over it or refuses it as it always did: it is only never
+        // taken as an earlier run read it.
+        let surveyed = unmoved::survey(&quest, began)
+            .ok()
+            .filter(|surveyed| surveyed.settled);
         let known = quest.file_name().and_then(|name| name.to_str());
         if let Some(name) = known
+            && let Some(surveyed) = &surveyed
             && let Some(took) = before.took(name, &surveyed.signature)
             && took.stands(name, stands)
         {
             took.take_into(&mut selection, name);
-            if surveyed.settled {
-                selection
-                    .signatures
-                    .insert(name.to_owned(), surveyed.signature);
-            }
+            selection
+                .signatures
+                .insert(name.to_owned(), surveyed.signature.clone());
             continue;
         }
+        selection.hyphae_read += 1;
         let documents = documents_in(&quest)?;
         if documents.is_empty() {
             continue;
@@ -326,7 +337,7 @@ pub fn select_records_since(
                     .or_insert(Problem::NotAFile);
             }
         }
-        if surveyed.settled {
+        if let Some(surveyed) = surveyed {
             selection
                 .signatures
                 .insert(name.to_owned(), surveyed.signature);

@@ -11,12 +11,14 @@ use crate::held::Held;
 use crate::memory::{dump_of, memory_statements};
 use crate::presence::{Waited, Waiting};
 use crate::publish::{Remote, carry_on, publish};
-use crate::records::{AsRead, FACTS, Problem, Record, Sources, made_for, select_records_since};
+use crate::records::{
+    AsRead, FACTS, Problem, Record, Selection, Sources, made_for, select_records_since,
+};
 use crate::repository::Repository;
 use crate::run::Tools;
-use crate::scanned::{Dump, Scanned};
+use crate::scanned::{Dump, Found, Laid, Scanned};
 use crate::scratch::Scratch;
-use crate::secrets::{find_secrets, read_cleared, scanner};
+use crate::secrets::{Finding, find_secrets, read_cleared, scanner};
 
 /// Losing more than half of a backup this size in one hour isn't editing:
 /// it is a quest tree that is missing, unmounted or being wiped, and
@@ -30,6 +32,9 @@ pub struct Outcome {
     pub flagged: Vec<String>,
     pub held: Vec<(String, Problem)>,
     pub refused: Option<String>,
+    /// How much of the stores the run read and scanned; None where it
+    /// refused before it had.
+    pub work: Option<Work>,
     pub sealed: Option<String>,
     /// How many bundles the chain carries, when that is enough to start it
     /// again and it waits for Joel to be away to.
@@ -77,6 +82,54 @@ pub struct Outcome {
     pub pieces_landed_ahead: usize,
     pub publish_error: Option<String>,
     pub unreachable: bool,
+}
+
+/// How much of the stores a run read and scanned, which is what it costs:
+/// said by every run, so one that reads or scans everything every hour,
+/// as a run did before it kept what it read, is seen in what it says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Work {
+    /// How many hyphae the stores hold, and how many the run read again.
+    pub hyphae: usize,
+    pub hyphae_read: usize,
+    /// How many records the scan was given, the memory dump apart.
+    pub records_scanned: usize,
+    /// How many statements of the memory dump the scan was given.
+    pub facts_scanned: usize,
+    /// Whether the dump was scanned whole after that, since the scan of
+    /// those statements proved nothing of them (scanned.rs).
+    pub dump_scanned_whole: bool,
+}
+
+impl Work {
+    /// The work of a run that read these records and has scanned nothing
+    /// yet.
+    fn reading(selection: &Selection) -> Work {
+        Work {
+            hyphae: selection.hyphae,
+            hyphae_read: selection.hyphae_read,
+            ..Work::default()
+        }
+    }
+
+    /// The work in a run's own words.
+    fn words(self) -> String {
+        let dump = if self.dump_scanned_whole {
+            ", then the memory dump whole"
+        } else {
+            ""
+        };
+        let counted = |count: usize, one: &str, many: &str| {
+            format!("{count} {}", if count == 1 { one } else { many })
+        };
+        format!(
+            "read {} of {}, scanned {} and {} of memory{dump}",
+            self.hyphae_read,
+            counted(self.hyphae, "hypha", "hyphae"),
+            counted(self.records_scanned, "record", "records"),
+            counted(self.facts_scanned, "statement", "statements"),
+        )
+    }
 }
 
 /// What a run's pushes started from.
@@ -156,10 +209,10 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
         previous: &previous,
         cleared: &cleared,
     };
-    let scanned_by = scanner(repository.tools());
+    let made_for = made_for(&sources.places);
+    let scanned_by = scanner(repository.tools(), made_for.as_deref());
     let kept = Scanned::kept_in(repository, scanned_by.as_deref());
     let mut scanned = kept.clone();
-    let made_for = made_for(&sources.places);
     let before = made_for.as_deref().map_or_else(AsRead::none, |made_for| {
         AsRead::kept_in(repository, made_for)
     });
@@ -190,14 +243,21 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
     let statements = memory_statements(&sources.memory)?;
     let dump = dump_of(&statements);
     let dump_blob = repository.hash_bytes(&dump)?;
-    let unscanned = (!passed.vouches_for(FACTS, &dump_blob)).then(|| scanned.dump(&statements));
+    let unvouched = (!passed.vouches_for(FACTS, &dump_blob)).then(|| Unvouched {
+        dump: scanned.dump(&statements),
+        whole: &dump,
+    });
+    let mut work = Work::reading(&selection);
     let (flagged, dump_held) = scan(
         repository,
         &passed,
-        &records,
-        &blobs,
-        unscanned.as_ref(),
+        &Taken {
+            records: &records,
+            blobs: &blobs,
+            facts: unvouched.as_ref(),
+        },
         &mut scanned,
+        &mut work,
     )?;
 
     let mut held_back = selection.held;
@@ -243,6 +303,7 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
             .filter(|path| selection.documents.contains_key(path))
             .collect(),
         held: held_back.into_iter().collect(),
+        work: Some(work),
         ..Outcome::default()
     };
     commit_what_moved(repository, head.as_deref(), &previous, &blobs, outcome)
@@ -271,6 +332,21 @@ impl Passed<'_> {
     }
 }
 
+/// The memory dump where nothing vouches for it: as a scan takes it, and
+/// whole.
+struct Unvouched<'a> {
+    dump: Dump,
+    whole: &'a [u8],
+}
+
+/// What a run took for a scan to look over: the records, each one's blob,
+/// and the memory dump where nothing vouches for it.
+struct Taken<'a> {
+    records: &'a BTreeMap<&'a str, &'a Record>,
+    blobs: &'a BTreeMap<String, String>,
+    facts: Option<&'a Unvouched<'a>>,
+}
+
 /// Scan what nothing vouches for, returning the records holding a secret
 /// and whether the memory dump does.
 ///
@@ -280,18 +356,19 @@ impl Passed<'_> {
 fn scan(
     repository: &Repository,
     passed: &Passed,
-    records: &BTreeMap<&str, &Record>,
-    blobs: &BTreeMap<String, String>,
-    dump: Option<&Dump>,
+    taken: &Taken,
     scanned: &mut Scanned,
+    work: &mut Work,
 ) -> Result<(BTreeSet<String>, bool)> {
-    let unscanned_facts = dump
-        .filter(|dump| !dump.unscanned.is_empty())
-        .map(|dump| Record::Bytes(dump.unscanned.clone()));
+    let nothing_flagged = BTreeSet::new();
+    let laid = taken
+        .facts
+        .and_then(|facts| facts.dump.laid(&nothing_flagged));
+    let laid_facts = laid.as_ref().map(|laid| Record::Bytes(laid.text.clone()));
     let mut flagged = BTreeSet::new();
     let mut fresh: BTreeMap<&str, &Record> = BTreeMap::new();
-    for (path, record) in records {
-        let blob = &blobs[*path];
+    for (path, record) in taken.records {
+        let blob = &taken.blobs[*path];
         if passed.vouches_for(path, blob) {
             continue;
         }
@@ -301,18 +378,32 @@ fn scan(
             fresh.insert(*path, *record);
         }
     }
-    if let Some(facts) = &unscanned_facts {
+    work.records_scanned = fresh.len();
+    work.facts_scanned = laid.as_ref().map_or(0, Laid::statements);
+    if let Some(facts) = &laid_facts {
         fresh.insert(FACTS, facts);
     }
-    let found = find_secrets(repository.tools(), &fresh)?;
-    let dump_held = dump.is_some_and(|dump| {
-        let lines: Vec<(u64, u64)> = found
-            .iter()
-            .filter(|finding| finding.path == FACTS)
-            .map(|finding| (finding.first_line, finding.last_line))
-            .collect();
-        scanned.judge(dump, &lines)
-    });
+    let tools = repository.tools();
+    let found = find_secrets(tools, &fresh)?;
+    let dump_held = match (taken.facts, &laid) {
+        (None, _) => false,
+        // Every statement of it has been scanned: it holds what they did.
+        (Some(facts), None) => scanned.judge(&facts.dump, &nothing_flagged),
+        (Some(facts), Some(laid)) => {
+            if let Some(flagged) = proven(tools, &facts.dump, laid, &found)? {
+                scanned.judge(&facts.dump, &flagged)
+            } else {
+                // The scan proved nothing of the statements it was given,
+                // so none is kept as scanned, and the dump is scanned
+                // whole, as every run once scanned it: it opens as a dump
+                // does, with no fact's text, and is held for anything
+                // found anywhere in it.
+                work.dump_scanned_whole = true;
+                let whole = Record::Bytes(facts.whole.to_vec());
+                !find_secrets(tools, &BTreeMap::from([(FACTS, &whole)]))?.is_empty()
+            }
+        }
+    };
     flagged.extend(
         found
             .into_iter()
@@ -320,6 +411,46 @@ fn scan(
             .filter(|path| path != FACTS),
     );
     Ok((flagged, dump_held))
+}
+
+/// What a scan found in the memory dump's text, as scanned.rs reads it.
+fn in_the_dump(found: &[Finding]) -> Vec<Found<'_>> {
+    found
+        .iter()
+        .filter(|finding| finding.path == FACTS)
+        .map(|finding| (finding.rule.as_str(), finding.first_line, finding.last_line))
+        .collect()
+}
+
+/// The statements of a dump a scan flagged, by hash, where the scan is
+/// proven to have read every statement it was given and the rest to hold
+/// nothing; None where it isn't (scanned.rs).
+///
+/// Where the scan flagged a statement, the rest are scanned once more
+/// without the flagged, and must come back with nothing found: a finding
+/// laid to the wrong statement would otherwise pass the one that holds
+/// it, for good.
+fn proven(
+    tools: &Tools,
+    dump: &Dump,
+    laid: &Laid,
+    found: &[Finding],
+) -> Result<Option<BTreeSet<String>>> {
+    let Some(flagged) = laid.said(&in_the_dump(found)) else {
+        return Ok(None);
+    };
+    if flagged.is_empty() {
+        return Ok(Some(flagged));
+    }
+    let Some(rest) = dump.laid(&flagged) else {
+        return Ok(Some(flagged));
+    };
+    let again = Record::Bytes(rest.text.clone());
+    let found = find_secrets(tools, &BTreeMap::from([(FACTS, &again)]))?;
+    let clean = rest
+        .said(&in_the_dump(&found))
+        .is_some_and(|flagged| flagged.is_empty());
+    Ok(clean.then_some(flagged))
 }
 
 /// Commit the blobs where they differ from the last commit's.
@@ -440,6 +571,7 @@ pub fn describe(outcome: &Outcome) -> String {
         (None, Some(commit)) => format!("committed {}", &commit[..commit.len().min(12)]),
         (None, None) => "nothing changed".to_owned(),
     }];
+    parts.extend(outcome.work.map(Work::words));
     if let Some(sealed) = &outcome.sealed {
         parts.push(format!("sealed {sealed}"));
     }
@@ -573,5 +705,7 @@ fn span(time: Duration) -> String {
 
 #[cfg(test)]
 mod moved_tests;
+#[cfg(test)]
+mod proven_tests;
 #[cfg(test)]
 mod tests;

@@ -63,6 +63,7 @@ fn test_hands_git_every_record_it_reads_in_one_call() {
                 .is_some_and(|fed| fed.to_string_lossy().contains("# A Quest"))
     });
     assert!(!fed_a_document, "a git was run for one document alone");
+    assert_eq!(gits(&runs, "--stdin-paths"), 1, "a git for the records");
     assert_eq!(hashed(&runs).len(), 4, "the rules and three READMEs");
     let stored = scene.git(&["show", &format!("main:quests/{QUEST}/README.md")]);
     assert!(stored.contains("value: $HOME/src/core.nix"), "{stored}");
@@ -241,10 +242,17 @@ fn test_reads_a_hypha_again_however_a_file_of_it_moves() {
 
 #[test]
 fn test_a_file_written_as_a_run_began_is_read_again_by_the_next() {
-    // No hour on: the run begins a moment after the files were written,
-    // inside the tick a second write could share with the first.
     let scene = Scene::new();
     let quest = scene.home.quest(QUEST, files!["README.md" => "# One\n"]);
+    // Written inside the tick a second write could share with the first,
+    // by the time the file itself keeps: a time still to come when either
+    // run begins, however long the machine takes to get from here to it.
+    fs::File::options()
+        .write(true)
+        .open(quest.join("README.md"))
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() + Duration::from_secs(3600))
+        .unwrap();
     scene.back_up().unwrap();
     let (tools, runs) = scene.counted();
 
@@ -283,7 +291,7 @@ fn test_reads_everything_again_for_other_places() {
     an_hour_on();
     let scene = Scene::new();
     let home = Home::new(&scene.root().join("mac"), mac()).create();
-    let quest = home.quest(
+    home.quest(
         QUEST,
         files!["README.md" => readme(QUEST, "/Users/someone", "/t")],
     );
@@ -297,13 +305,14 @@ fn test_reads_everything_again_for_other_places() {
 
     back_up(&moved, &tools);
 
-    assert!(read_under(&runs, scene.root()), "{:?}", hashed(&runs));
+    // A README whose paths are written anew is handed to git from a
+    // scratch file, so it is counted rather than looked for by its path.
+    assert_eq!(hashed(&runs).len(), 2, "the rules and the README");
     let stored = scene.git(&["show", &format!("main:quests/{QUEST}/README.md")]);
     assert!(
         stored.contains("value: $HOME/someone/src/core.nix"),
         "{stored}"
     );
-    drop(quest);
 }
 
 #[test]
@@ -347,12 +356,14 @@ fn test_scans_a_record_held_for_a_secret_once_while_it_stays_the_same() {
     scene.home.facts(&[&format!("the token is {TOKEN}")], "s");
     let first = scene.back_up_by(&tools).unwrap();
     assert_eq!(first.held, held);
-    assert_eq!(scans(&kept).len(), 1);
+    // One scan of everything, and one more of the dump's statements less
+    // the flagged fact.
+    assert_eq!(scans(&kept).len(), 2);
 
     let second = scene.back_up_by(&tools).unwrap();
 
     assert_eq!(second.held, held);
-    assert_eq!(scans(&kept).len(), 1, "what was flagged was scanned again");
+    assert_eq!(scans(&kept).len(), 2, "what was flagged was scanned again");
     assert_eq!(
         scene.backed_up("main", true),
         [
@@ -415,11 +426,16 @@ fn test_scans_only_the_facts_no_scan_has_read() {
 
     let outcome = scene.back_up_by(&tools).unwrap();
 
+    // The first hour's scan, its second look at what it left unflagged,
+    // and the second hour's.
     let scans = scans(&kept);
-    assert_eq!(scans.len(), 2);
+    assert_eq!(scans.len(), 3);
     let first = &scans[0]["memory/facts.sql"];
     assert!(first.contains("a fact of the first hour"), "{first}");
-    let second = &scans[1]["memory/facts.sql"];
+    let again = &scans[1]["memory/facts.sql"];
+    assert!(again.contains("a fact of the first hour"), "{again}");
+    assert!(!again.contains(TOKEN), "{again}");
+    let second = &scans[2]["memory/facts.sql"];
     assert!(second.contains("a fact of the second hour"), "{second}");
     assert!(!second.contains("a fact of the first hour"), "{second}");
     assert!(!second.contains(TOKEN), "{second}");
@@ -459,9 +475,10 @@ fn test_holds_the_dump_while_its_flagged_fact_stays_and_commits_it_once_that_is_
     let dump = scene.git(&["show", "main:memory/facts.sql"]);
     assert!(dump.contains("a fact come since"), "{dump}");
     assert!(!dump.contains(TOKEN), "{dump}");
+    // The first run's scan and its second look, and the new fact's.
     assert_eq!(
         scans(&kept).len(),
-        2,
+        3,
         "a dump that only lost facts was scanned"
     );
 }
@@ -526,7 +543,7 @@ fn test_commits_a_dump_cleared_by_hand_and_holds_the_next() {
 }
 
 #[test]
-fn test_gives_gitleaks_a_few_threads_where_the_environment_names_no_count() {
+fn test_gives_gitleaks_one_thread_where_the_environment_names_no_count() {
     let scene = Scene::new();
     scene.home.quest(QUEST, files!["README.md" => "# One\n"]);
     let (tools, kept) = scene.scans_kept();
@@ -534,6 +551,6 @@ fn test_gives_gitleaks_a_few_threads_where_the_environment_names_no_count() {
     scene.back_up_by(&tools).unwrap();
 
     let told = fs::read_to_string(kept.with_file_name("threads")).unwrap();
-    let named = std::env::var("GOMAXPROCS").unwrap_or_else(|_| "4".to_owned());
+    let named = std::env::var("GOMAXPROCS").unwrap_or_else(|_| "1".to_owned());
     assert_eq!(told, named);
 }

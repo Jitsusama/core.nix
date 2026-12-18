@@ -21,31 +21,40 @@ const SCAN_RULES: &[u8] = include_bytes!("../gitleaks.toml");
 /// count. It takes one for every core otherwise, and the threads it has
 /// no work for cost processor all the same: over 22 MB of records on a
 /// machine of 48 cores a scan took 15.9 s of it with all of them and 10.8
-/// with one, two or four, finding the same. Four rather than one, since a
-/// machine's first run scans every record it has.
-const SCAN_THREADS: &str = "4";
+/// with one, two or four, finding the same. One rather than four, since
+/// the hourly unit lets a run take one core's worth, and held to one core
+/// a scan of 19 MB took 3.8 and 4.0 s with one thread and 4.3 and 4.8
+/// with four: more threads only shorten a run nobody waits for.
+const SCAN_THREADS: &str = "1";
 
 /// The variable gitleaks, a Go program, reads its count of threads from.
 const THREADS: &str = "GOMAXPROCS";
 
-/// Something gitleaks found: the record it is in, by backup path, and the
-/// lines of it the finding runs over, the first of a record being 1.
+/// Something gitleaks found: the record it is in, by backup path, the rule
+/// that found it, and the lines of the record the finding runs over, the
+/// first of a record being 1.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub path: String,
+    pub rule: String,
     pub first_line: u64,
     pub last_line: u64,
 }
 
-/// Which gitleaks and which rules a scan is made by, or None where
-/// gitleaks can't be asked: what one scan said holds for another only
-/// where both are the same.
-pub fn scanner(tools: &Tools) -> Option<String> {
+/// Which gitleaks, which rules and which build of this program a scan is
+/// made by, or None where gitleaks can't be asked or the program can't
+/// tell which build it is: what one scan said holds for another only
+/// where all three are the same. The build, since it is the build that
+/// lays a scan out, tells gitleaks how to make it and reads what it
+/// found: a fault in any of those, once mended, has everything the fault
+/// passed scanned again.
+pub fn scanner(tools: &Tools, build: Option<&str>) -> Option<String> {
     let version = tools.tool("gitleaks").arg("version").text().ok()?;
     Some(format!(
-        "gitleaks {} with rules {:x}",
+        "gitleaks {} with rules {:x}, as build {} makes a scan",
         text::strip(&version),
-        Sha256::digest(SCAN_RULES)
+        Sha256::digest(SCAN_RULES),
+        build?
     ))
 }
 
@@ -117,8 +126,10 @@ fn findings(report: &Path, staged: &Path) -> Result<Vec<Finding>> {
         let within = found.strip_prefix(staged).map_err(|_| {
             Error::Unexpected(format!("gitleaks found {file}, which it wasn't given"))
         })?;
+        let rule = finding.get("RuleID").and_then(serde_json::Value::as_str);
         named.push(Finding {
             path: within.to_string_lossy().into_owned(),
+            rule: rule.unwrap_or_default().to_owned(),
             first_line: line("StartLine").unwrap_or(0),
             last_line: line("EndLine").unwrap_or(u64::MAX),
         });
@@ -321,6 +332,27 @@ mod tests {
             scene.git(&["show", &format!("main:quests/{QUEST}/attachments/a.md")]),
             flagged
         );
+    }
+
+    #[test]
+    fn test_a_scan_is_one_gitleaks_one_set_of_rules_and_one_build_of_this() {
+        let scene = Scene::new();
+
+        let one = super::scanner(&scene.tools, Some("one build"));
+
+        let said = one.clone().expect("a gitleaks to ask");
+        assert!(said.starts_with("gitleaks "), "{said}");
+        assert_eq!(super::scanner(&scene.tools, Some("one build")), one);
+        assert_ne!(super::scanner(&scene.tools, Some("another")), one);
+        assert_eq!(super::scanner(&scene.tools, None), None);
+    }
+
+    #[test]
+    fn test_the_rules_flag_the_line_a_scan_of_the_dump_ends_in() {
+        let rules = std::str::from_utf8(super::SCAN_RULES).unwrap();
+
+        let named = format!("id = \"{}\"", crate::scanned::PROOF_RULE);
+        assert!(rules.contains(&named), "no rule {named}");
     }
 
     #[test]

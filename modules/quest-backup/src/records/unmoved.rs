@@ -25,7 +25,11 @@
 //! reads it again: the second write is either read by this run or lands
 //! in a tick this run doesn't trust. What stays unseen is a write that
 //! leaves size, both times and inode as they were more than `SETTLED`
-//! after the last one, which takes a clock set back onto the very tick.
+//! after the last one. That takes a clock set back onto the very tick, or
+//! a store through a shared mapping of the file, whose time the kernel
+//! moves when it first dirties a page and not at each store after:
+//! nothing that writes a hypha's files is known to map them, and git's
+//! index trusts a file the same way.
 //!
 //! The file is for one build of the program and one set of places
 //! (`made_for`): another build may take other records from the same files,

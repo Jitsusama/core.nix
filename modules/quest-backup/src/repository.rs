@@ -248,10 +248,11 @@ impl Repository {
     /// Pack what this run wrote, where it wrote history (`wrote`), and let
     /// git fold the packs together now and then. Plumbing never does
     /// either, and an hour's commit would otherwise leave every record it
-    /// changed loose. A run that wrote no history has nothing a pack would
-    /// take, since a pack takes only what a ref reaches, so it is spared
-    /// the walk; git is still asked whether a fold is due, which costs it
-    /// a look at one folder.
+    /// changed loose. A run that wrote no history has nothing new a pack
+    /// would take, since a pack takes only what a ref reaches, so it is
+    /// spared the walk; git is still asked whether a fold is due, which
+    /// costs it a look at one folder. What a run that committed and then
+    /// failed left loose waits for the next run that writes history.
     ///
     /// A fold drops at once what no commit reaches, as an old chain's pieces
     /// after a checkpoint, rather than keeping it two weeks beside the
