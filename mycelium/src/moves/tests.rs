@@ -127,7 +127,7 @@ fn a_move_this_machine_carried_says_each_step_that_filled_it() {
     );
     assert_eq!(
         (one.at.as_str(), one.ms),
-        (ASKED, 40_750),
+        (ASKED, Some(40_750)),
         "it took as long as its carry"
     );
     assert_eq!(
