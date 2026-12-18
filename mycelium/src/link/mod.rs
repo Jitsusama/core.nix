@@ -998,14 +998,13 @@ pub async fn run(
     shares: Option<Places>,
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
-    let pace = share_pace::given();
     // An end's state is the most a link holds, so it is kept apart from
     // whatever runs the link rather than inside that future.
     Box::pin(run_paced(
         store,
         membership,
         connection,
-        (shares, pace),
+        (shares, share_pace::given()),
         (starting, None),
     ))
     .await
