@@ -61,6 +61,17 @@ impl Folders {
         }
     }
 
+    /// Whether `messages/` was this account's alone when last opened
+    /// and no copy kept while it was closed stands, as last looked
+    /// for ([`Self::lingering`]): a message is then a file at the
+    /// top or in its day's folder and nothing else, so a listing of
+    /// those names each one there is. Not where the folder was never
+    /// opened, or no ask has looked for such a copy since it turned.
+    pub(in crate::store::folders) fn alone_and_uncopied(&self) -> bool {
+        let laid = self.laid();
+        laid.closed == Some(false) && laid.lingers == Some(false)
+    }
+
     /// What the copy kept of the message whose file is `file` holds,
     /// where `messages/` is this account's alone now and copies kept
     /// while it was closed still stand: a file another account laid
