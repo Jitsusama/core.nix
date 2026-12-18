@@ -70,6 +70,9 @@ const DOCUMENTS_MOST = 2_048;
  */
 export const SAID_MOST = 1_048_576;
 
+/** A time as a node says one; its `unknown` and anything else is none. */
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u;
+
 /** A document a quest's record names: its path from the quest's folder. */
 export interface HyphaDocument {
 	readonly name: string;
@@ -104,6 +107,8 @@ export type Hypha =
 			readonly from?: string;
 			/** The machine asked first that said nothing, `from` holding a copy. */
 			readonly asked?: string;
+			/** When the newest of that copy changed on `from`, where it says. */
+			readonly asOf?: string;
 	  }
 	/** The node's own words for why not, on one line. */
 	| { readonly refused: string }
@@ -241,12 +246,13 @@ export function hyphaFrom(line: string, quest: string): Hypha {
 		return { unanswered: `its node's answer held no record of ${quest}` };
 	}
 	const document = textIn(ok.document);
-	const { from, asked } = ok;
+	const { from, asked, asOf } = ok;
 	return {
 		record,
 		...(document ? { document } : {}),
 		...(typeof from === "string" && isName(from) ? { from } : {}),
 		...(typeof asked === "string" && isName(asked) ? { asked } : {}),
+		...(typeof asOf === "string" && TIME.test(asOf) ? { asOf } : {}),
 	};
 }
 

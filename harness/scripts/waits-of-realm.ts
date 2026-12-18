@@ -43,6 +43,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { COUNTS_IN_HOME, countsDir } from "../lib/internal/counts-folder.ts";
 import { isRecord } from "../lib/internal/record.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 import { notHeld, wordsOf } from "./counts-shared.ts";
 import { machinesListed } from "./runs-refused-there.ts";
 
@@ -396,7 +397,7 @@ export function fileAsked(
 		(more) =>
 			new Promise((resolve) => {
 				execFile(
-					"mycelium",
+					nodesMycelium(),
 					[
 						"run",
 						"--need",

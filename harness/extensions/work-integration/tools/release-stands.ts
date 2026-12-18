@@ -32,6 +32,19 @@ export function leftStanding(found: HeldTree, left: FolderStands): Answer {
 }
 
 /**
+ * The answer for a tree other sessions hold too: only this session's
+ * share went. Said so, since «Released» alone once had a session
+ * report 0.9 GB given back by a tree that stood.
+ */
+export function releasedForSessionOnly(found: HeldTree, kept: number): Answer {
+	const holders = kept === 1 ? "holder" : "holders";
+	return say(
+		`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
+		{ ok: true, released: found.identity.key, kept },
+	);
+}
+
+/**
  * The answer for a tree another removal held, so that only this
  * session's hold went and its folder stands until that removal ends.
  */

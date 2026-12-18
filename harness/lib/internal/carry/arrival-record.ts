@@ -540,6 +540,22 @@ export function writeWithArrivals(
 	whose: string,
 	durable = false,
 ): void {
+	const folder = withArrivals(scratch, `so ${whose} isn't recorded through it`);
+	writeWhole(join(folder, name), text, { durable });
+	if (durable) syncFolder(folder);
+	folderStill(
+		folder,
+		`by the time ${whose}'s record was written, so where that record lies isn't known`,
+	);
+}
+
+/**
+ * The folder `scratch`'s records of its arrivals go in, made where
+ * it isn't there: by itself, so one made as a link since the look
+ * fails as it exists. Throws, saying `so`, where it is a link or no
+ * folder.
+ */
+export function withArrivals(scratch: string, so: string): string {
 	const folder = join(scratch, ARRIVALS);
 	mkdirSync(scratch, { recursive: true });
 	try {
@@ -548,13 +564,8 @@ export function writeWithArrivals(
 		// Already there, as whatever the look below finds it to be.
 		if (errnoOf(error) !== "EEXIST") throw error;
 	}
-	folderStill(folder, `so ${whose} isn't recorded through it`);
-	writeWhole(join(folder, name), text, { durable });
-	if (durable) syncFolder(folder);
-	folderStill(
-		folder,
-		`by the time ${whose}'s record was written, so where that record lies isn't known`,
-	);
+	folderStill(folder, so);
+	return folder;
 }
 
 /**

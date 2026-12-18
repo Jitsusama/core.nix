@@ -343,6 +343,7 @@ impl<S: Store> End<S> {
             Asked::JoinBack(join) => crate::link::asks::joins_back::asks(id, join),
             Asked::Sessions => sessions_here::asks(id),
             Asked::Settle { session, tree } => settle::asks(id, session, tree),
+            Asked::LayAhead(asked) => crate::link::asks::lay_ahead::asks(id, asked),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

@@ -499,6 +499,16 @@ export function createGitTreeProvider(deps: {
 	 * then, and none where it isn't given.
 	 */
 	homes?: () => readonly RepositoryHome[];
+	/**
+	 * Why a tree cut as asked would be refused once it stands, asked
+	 * before git fetches or checks anything out: nothing where it would
+	 * not be, and nothing is asked where this isn't given.
+	 */
+	cutRefused?: (asked: {
+		checkout: string;
+		path: string;
+		intent: TreeRequest["intent"];
+	}) => string | undefined;
 }): TreeProvider {
 	const homes = () => deps.homes?.() ?? [];
 	const subvolumes = deps.subvolumes ?? onBtrfs;
@@ -589,6 +599,11 @@ export function createGitTreeProvider(deps: {
 				if (handing !== undefined) throw new Error(handing);
 				return { path };
 			}
+			// Asked before anything is fetched or cut: a tree that stands and
+			// can't be committed in has cost its whole checkout by then.
+			const { intent } = request;
+			const unkept = deps.cutRefused?.({ checkout: source.path, path, intent });
+			if (unkept !== undefined) throw new Error(unkept);
 
 			// Every git run in the checkout reads its HEAD, and the cut reads
 			// branches, a remote's refs, reflogs and alternates well before git

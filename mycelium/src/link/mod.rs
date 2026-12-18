@@ -2699,7 +2699,7 @@ async fn greet(
             _ => unheard_write(error),
         });
     }
-    let other = hello(frames, within).await?;
+    let (other, took) = before_it_stood::timed(hello(frames, within)).await?;
     if let Some((held, address)) = copies {
         // Held to the one name this node was told, a mesh name, ahead
         // of all else.
@@ -2728,7 +2728,7 @@ async fn greet(
         store::no_longer_stopped(store, &other.machine);
         return Err(refusal(why));
     }
-    Ok(other)
+    Ok(before_it_stood::greeted(other, took, within.is_some()))
 }
 
 /// Refuses a hello that gives its machine as `said` where that is
@@ -4089,7 +4089,7 @@ impl<S: Store> End<S> {
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
-            Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
+            of @ (Frame::Settle { .. } | Frame::LayAhead(_)) => self.settle_or_lay(of),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4319,7 +4319,7 @@ impl<S: Store> End<S> {
             // uses and which sessions run here are said to a machine that is the one it says.
             // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. } | Frame::JoinBack(_)
+            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_)
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }

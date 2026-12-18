@@ -1,5 +1,6 @@
 //! The commands that float a list hand the keys to it, but the one
-//! whose list floats only once the node has said what it holds.
+//! whose list floats only once the node has said what it holds; and
+//! a list the window took away is no longer there to close.
 
 use std::slice::from_ref;
 
@@ -63,4 +64,27 @@ fn answer_asks_for_what_the_cell_asks_and_leaves_the_keys_in_normal() {
     assert_eq!(ran(&mut modes, "Answer!"), [], ":Answer! asked");
     let says = "E477: No ! allowed".to_owned();
     assert_eq!(modes.note, Some(vec![says]), ":Answer!");
+}
+
+#[test]
+fn a_command_line_the_window_stood_down_over_the_list_forgets_the_list() {
+    // A window shrunk too small to float a finder stands him on
+    // the cell, whatever line was open over the list: the finder
+    // is gone, so the next :q is the window's.
+    let mut modes = normal();
+    pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
+    pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter(':')]);
+    assert_eq!(modes.under(), Some("g"), "the list left with the line");
+    modes.stand(&["no room to find"]);
+    let quit = [letter(':'), letter('q'), key(KeyCode::Enter, NONE)];
+    assert_eq!(pressed(&mut modes, &quit[..1]), [], "the line didn't open");
+    assert_eq!(
+        modes.note, None,
+        "what was said outlived the line's opening"
+    );
+    assert_eq!(
+        pressed(&mut modes, &quit[1..]),
+        [Does::Leave],
+        ":q closed a finder that had gone"
+    );
 }

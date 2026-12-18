@@ -26,7 +26,10 @@ import {
 	splitAtBody,
 	subsectionOf,
 } from "../../../lib/internal/quest/documents/body-edits.ts";
-import { searched } from "../../../lib/internal/quest/documents/document-search.ts";
+import {
+	heldOutside,
+	searched,
+} from "../../../lib/internal/quest/documents/document-search.ts";
 import type { JourneyRead } from "../../../lib/internal/quest/documents/far-journey.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
@@ -125,9 +128,10 @@ const OPEN_LISTED = 40;
 /**
  * Read a document without reading all of it: one section (`title`),
  * one checkbox item with its notes (`query`), or, with neither, its
- * outline: its sections and their sizes, its open items and the next.
- * Plans grow past 400 KB, mostly as notes under done items, and
- * sessions hunted them with grep and sed some 3,000 times in a week.
+ * outline: its sections with their sizes and the line each starts at,
+ * its open items and the next. Plans grow past 400 KB, mostly as notes
+ * under done items, and sessions hunted them with grep and sed some
+ * 3,000 times in a week.
  */
 export function read(state: QuestState, params: QuestToolParams): QuestResult {
 	const target = addressOf(state, params.id, { focused: true });
@@ -202,7 +206,7 @@ export function wordsSought(
  * followed, five seconds on, by a shell search of the file for eight.
  */
 const READ_FURTHER =
-	"Read one section with `title`, or one item and its notes with `query` (its number or its first words); `query` with words no item reads (`a|b` for either) lists the lines holding them.";
+	"Read one section with `title`, or one item and its notes with `query` (its number or its first words); `query` with words no item reads (`a|b` for either) lists the lines holding them, whole and numbered.";
 
 /**
  * What heads a hypha's list of its documents. The list is where a
@@ -245,6 +249,7 @@ export function readText(
 				body,
 				query: item,
 				noItem: found,
+				...(readOnly ? {} : { where: shown }),
 				...(journeyIn ? { journeyIn } : {}),
 				...(answered ? { journey: answered } : {}),
 				...(hypha ? { hypha } : {}),
@@ -255,9 +260,22 @@ export function readText(
 		}
 		// One read and never written here says where it is kept.
 		const kept = readOnly ? `, ${shown}` : "";
+		// An item says the line it is on, as the file counts it, and the
+		// lines outside it that hold the words it was named by.
+		const at = found.lines
+			? `, line ${found.lines.first + head.split("\n").length - 1}`
+			: "";
+		const outside = found.lines
+			? heldOutside({ head, body, query: item ?? "" }, found.lines)
+			: undefined;
 		const lines = heading
 			? [`${name}, section ${found.found}${kept}:`, ""]
-			: [`${name}, item${kept}:`, "", found.found];
+			: [
+					`${name}${at}, item${kept}:`,
+					"",
+					...(outside ? [outside, ""] : []),
+					found.found,
+				];
 		if (found.text) lines.push(found.text);
 		else if (heading) lines.push("(nothing under it)");
 		return ok(lines.join("\n"), {
@@ -270,13 +288,26 @@ export function readText(
 	const open = outline.items.filter((one) => !one.done);
 	const title = /^#[ \t]+(.+)$/m.exec(body)?.[1]?.trim();
 	const stage = /^stage:\s*(\S+)/m.exec(head)?.[1];
+	// A line is numbered as the file counts it, its front matter too.
+	const above = head.split("\n").length - 1;
+	const sections = outline.sections.map((one) => ({
+		...one,
+		line: one.line + above,
+	}));
+	const count = (many: number) => many.toLocaleString("en-CA");
+	const sized = [
+		stage,
+		`${count(Buffer.byteLength(text))} bytes`,
+		`${count(text.split("\n").length - 1)} lines`,
+	];
 	const lines = [
 		`${name}: ${title ?? "(untitled)"}`,
-		`  ${[stage, `${Buffer.byteLength(text).toLocaleString("en-CA")} bytes`].filter(Boolean).join(", ")}; ${shown}`,
+		`  ${sized.filter(Boolean).join(", ")}; ${shown}`,
 		"",
-		"Sections, with their sizes in bytes:",
-		...outline.sections.map(
-			(one) => `- ${one.heading} (${one.bytes.toLocaleString("en-CA")})`,
+		`Sections, each with its size in bytes and the line it starts at${readOnly ? "" : ", for read's offset"}:`,
+		...sections.map(
+			// A line's number is said plain, as a `read`'s offset takes it.
+			(one) => `- ${one.heading} (${count(one.bytes)}, line ${one.line})`,
 		),
 	];
 	if (outline.items.length > 0) {
@@ -308,7 +339,7 @@ export function readText(
 	);
 	return ok(lines.join("\n"), {
 		document: name,
-		sections: outline.sections,
+		sections,
 		open: open.map((one) => one.text),
 	});
 }

@@ -47,6 +47,7 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
         handed,
         Request::Unbegun(_)
             | Request::SettleAsked(_)
+            | Request::LayAheadAsked(_)
             | Request::Secret(_)
             | Request::Stops(_)
             | Request::StartsOf(_)
@@ -59,7 +60,8 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
     /// it links: an ask after an arrival ([`Self::unbegun`]), an ask
-    /// to settle a carry now ([`Self::settle_asked`]), a
+    /// to settle a carry now ([`Self::settle_asked`]) or to lay a
+    /// pass ahead ([`Self::lay_ahead_asked`]), a
     /// secret's value ([`Self::secret`]), a stop's record to keep or
     /// drop ([`Self::stop_kept`]), its starts to stop, resume or
     /// list ([`Self::starts_of`]), the last two asked by the person
@@ -71,6 +73,7 @@ impl<S: Store> Shared<S> {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
             Request::SettleAsked(asked) => self.settle_asked(asked).await,
+            Request::LayAheadAsked(asked) => self.lay_ahead_asked(asked).await,
             Request::Secret(given) => self.secret(given).await,
             Request::Stops(asked) => self.stop_kept(asked).await,
             Request::StartsOf(asked) => self.starts_of(asked).await,

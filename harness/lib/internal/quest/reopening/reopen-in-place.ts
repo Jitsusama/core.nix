@@ -30,6 +30,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { realmNamed, realmOf } from "../../../mesh/node.ts";
+import { nodesMycelium } from "../../../mesh/nodes-program.ts";
 import { isRecord } from "../../record.ts";
 import { type HostHold, hostHold } from "../../session/host-holds.ts";
 import { askWake } from "../../session/park.ts";
@@ -317,7 +318,7 @@ export function heldByNode(
 	const args = [...(realm ? ["--realm", realm] : []), "held"];
 	return new Promise((resolve) => {
 		execFile(
-			"mycelium",
+			nodesMycelium(),
 			args,
 			{ timeout: SETTLE_PATIENCE_MS },
 			(error, stdout) => resolve(error ? undefined : heldSessionsIn(stdout)),

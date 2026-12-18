@@ -62,7 +62,7 @@ describe("repoOf", () => {
 		expect(repoOf("/Users/j/shoal/trees/app", layout)).toBeNull();
 	});
 
-	it("names a World zone rather than the tree it was cut into", () => {
+	it("names a Wharf zone rather than the tree it was cut into", () => {
 		// Two worktrees of the same zone are the same subject. Naming the
 		// tree would split one zone's spend across every tree ever cut.
 		expect(repoOf("/Users/j/wharf/trees/root/src/system/longshore")).toBe(

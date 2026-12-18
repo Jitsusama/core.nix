@@ -550,9 +550,12 @@ hypha it belongs to, and a hypha's `id`, `kind` and
 does it.
 
 Read a document through `show` too: its `id` alone gives
-the outline (each section with its size, the open items,
-the next), `title` one section, and `query` one item with
-its notes. A plan grows past 400 KB, and whatever a read
+the outline (each section with its size and the line it
+starts at, the open items, the next), `title` one section,
+and `query` one item with its notes, or, for a phrase no
+item reads (`a|b` for either), the lines holding it, each
+whole with its number, its section and its item. A plan
+grows past 400 KB, and whatever a read
 brings in is paid for on every turn after it, so a shell
 `grep` or `sed` of a document, or a `read` of a whole one,
 is refused with the `show` call that answers it. Asked

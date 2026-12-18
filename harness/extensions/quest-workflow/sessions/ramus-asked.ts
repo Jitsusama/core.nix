@@ -26,6 +26,10 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { saidId } from "../../../lib/core/quest/said.ts";
+import {
+	madeOrder,
+	sameLeading,
+} from "../../../lib/internal/quest/creation/id.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	answerRamus,
@@ -45,8 +49,8 @@ const worded = (title: string): string => title.trim().split(/\s+/u).join(" ");
 
 /**
  * The newest live ramus the hypha `under` leads whose title is `title`,
- * by its id, or nothing where none stands. An id opens with the day it
- * was made, so the last in order is the newest.
+ * by its id, or nothing where none stands. A ramus made before its
+ * hypha took another id names it by the id it had, and is found too.
  */
 function standingRamus(
 	questsRoot: string,
@@ -57,13 +61,13 @@ function standingRamus(
 	const found = [...index.quests.values()]
 		.filter(
 			({ doc }) =>
-				doc.frontMatter.parent === under &&
+				sameLeading(doc.frontMatter.parent ?? null, under) &&
 				doc.frontMatter.kind === "subquest" &&
 				!isSealedStatus(doc.frontMatter.status) &&
 				worded(doc.title ?? "") === title,
 		)
 		.map(({ doc }) => doc.frontMatter.id)
-		.sort();
+		.sort(madeOrder);
 	return found.at(-1);
 }
 

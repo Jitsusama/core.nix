@@ -343,7 +343,17 @@ shipped and tested.
   name it by and the release noted as blocked, and the answer says
   what the folder holds at its top and which provider to tell. A
   hypha's pruning at its end still takes the provider's answer as
-  the tree gone. `tree-adopt`'s
+  the tree gone. That pruning (`sessions/trees-at-end.ts`) releases
+  only the trees on the machine it runs on, so it is asked a
+  second way, by no session: the machine's sweeper lists each tree
+  of a hypha that is sealed, or is live and has had no live cell
+  on any machine for seven days, and asks the same release, with
+  no force, of those it listed a day or more before
+  (`sessions/ended-trees-swept.ts`). It takes nothing where this
+  machine's node doesn't answer, a cell present that says it
+  extends the hypha keeps its trees, and a tree its provider
+  refuses, or couldn't be told its work has ended, stays, said
+  with why. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -1061,15 +1071,24 @@ while it waits its turn leaves without running.
   `quest`, a hypha's `id`, `kind` or `status`) is refused
   with the verb that changes it.
 - Reads of a document's body: `show` given a document's id
-  answers its outline (each `##` section with its size, the
+  answers its outline (each `##` section with its size and
+  the line it starts at, the document's count of lines, the
   open checkbox items and the next), and with `title` one
   section, or, where no `##` section bears the name, a
   deeper heading up to the next at its level, or with
   `query` one item and the notes nested
   under it, matched as `section` and `tick` match them. Words
   in `query` that no item reads list the lines holding them
-  instead (`a|b` for either), each with its section and its
-  number in the file for a `read` with an offset; a bare
+  instead (`a|b` for either), each whole, with its section,
+  the item it sits under by the number or place that names
+  it, and its number in the file for a `read` with an
+  offset. A line past 900 characters is cut round what it
+  holds and the answer says so; the lines listed stop at
+  6,000 bytes or 40, and the rest are stored. A shell search
+  gave a line whole and numbered, and a search here first
+  cut each to 200 characters: 3 sessions on one machine
+  searched a plan from the shell 5 times in the day to
+  18 December 2026 for the lines of a rule. A bare
   number is an item wherever the document has any, and words
   to find in one with none. The search reads the front
   matter too, said as what a line found there sits under. A
@@ -1081,9 +1100,12 @@ while it waits its turn leaves without running.
   number there, its entry's stamp and the part of the entry
   that holds the words. Where no line holds the words as
   written, the search lists the lines holding the most of
-  those of three letters or more, in any order: at least
-  two, and more than half of them
-  (`lib/internal/quest/documents/sought.ts`). A session
+  them, in any order: at least two, and more than half of
+  them or of those of three letters or more. A word of one
+  or two letters, or a mark, is held only where it stands
+  by itself (`lib/internal/quest/documents/sought.ts`). A
+  read of one item named by words says the line it is on
+  and the lines outside it that hold those words. A session
   remembers a row of its record by a few of its words, in
   another order or form than the record says them. A search
   that finds nothing says so in a line, without the list of
@@ -1096,7 +1118,11 @@ while it waits its turn leaves without running.
   sed instead. A shell command that searches or prints a
   document, or a `read` of a whole one, is refused with the
   `show` call that answers it (`quest-document-read`, in
-  redirect: asked again, it goes through). A codemode
+  redirect: asked again, it goes through). For a `grep` or
+  an `rg` the refusal says the one call: `show` with the
+  document's id and the search's own words as `query`, or
+  with the id alone where it searched for the headings
+  (`lib/internal/quest/documents/shell-search.ts`). A codemode
   script's read goes through at once, since only what the
   script returns reaches the context. The tool's own answers
   say the road where they name a document, so a session meets

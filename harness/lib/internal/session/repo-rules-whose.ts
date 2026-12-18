@@ -31,7 +31,8 @@
  *   of the person's own that is behind trunk still reads its rules. A
  *   file a branch added or changed, one git can't hold against a
  *   trunk, and a link, which git hashes as the path it names, are
- *   none of them trunk's.
+ *   none of them trunk's. The copy is hashed as its bytes stand,
+ *   with no filter the tree's settings name run over it.
  */
 
 import { lstatSync } from "node:fs";
@@ -188,7 +189,10 @@ function asTrunkHolds(
 		return false;
 	}
 	const prefix = run("git", ["rev-parse", "--show-prefix"], dir);
-	const here = run("git", ["hash-object", "--", name], dir);
+	// The file's bytes as they stand: a clean filter is a program the
+	// tree's own settings name, and is run for no rules file. A tree
+	// whose files a filter rewrites then reads as holding it otherwise.
+	const here = run("git", ["hash-object", "--no-filters", "--", name], dir);
 	if (prefix === undefined || !here) return false;
 	const at = (commit: string) =>
 		run(
