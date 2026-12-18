@@ -5,7 +5,7 @@
 //! every five seconds as a guard steps.
 
 use disk_guard::band::{Band, Thresholds};
-use disk_guard::decide::{Decision, Fill, Situation, decide, sustained};
+use disk_guard::decide::{Decision, Fill, Situation, decide, judged};
 use disk_guard::units::{float, whole};
 
 const GIB: u64 = 1 << 30;
@@ -68,6 +68,13 @@ impl Disk {
         read
     }
 
+    /// Writes `rate` bytes a second for `seconds` with no reading taken,
+    /// as a pass that runs so long leaves the disk.
+    fn unread(&mut self, rate: f64, seconds: u32) {
+        self.now += seconds;
+        self.free -= rate * f64::from(seconds);
+    }
+
     /// Reads the disk, as a step does.
     fn reads(&mut self, pass_seconds: f64) -> Read {
         let (now, free) = (f64::from(self.now), whole(self.free));
@@ -88,7 +95,7 @@ impl Disk {
             spare: false,
         };
         let decision = decide(&situation);
-        let judged = sustained(&situation);
+        let judged = judged(&situation);
         assert!(
             judged == level || decision == Decision::Reach(judged),
             "at {now} s young generations were judged in {judged:?} on a disk in {level:?} whose \
@@ -119,7 +126,9 @@ fn first(read: &[Read], says: impl Fn(&Read) -> bool) -> Option<f64> {
 fn a_burst_of_18_gib_in_41_seconds_forecasts_filling_and_holds_no_rate() {
     let burst = float(18 * GIB) / 41.0;
     // The longest is a reach's own, which a learned pass length nears.
-    for pass_seconds in [60.0, 600.0, 7200.0] {
+    // Beside a guard whose passes take a minute the burst sends no pass,
+    // so that guard would show nothing.
+    for pass_seconds in [600.0, 7200.0] {
         let mut disk = Disk::new();
         let mut read = disk.writes(0.0, 20 * MINUTE, pass_seconds);
         read.extend(disk.writes(burst, 41, pass_seconds));
@@ -138,13 +147,11 @@ fn a_burst_of_18_gib_in_41_seconds_forecasts_filling_and_holds_no_rate() {
             "the burst never brought the disk to its filling line"
         );
         let forecast = first(&read, |read| read.forecast);
-        if pass_seconds >= 600.0 {
-            assert!(
-                forecast.is_some_and(|at| at <= f64::from(20 * MINUTE + 41 + 5)),
-                "the burst this case is made of sends no pass for filling as it is written, \
-                 so the case shows nothing: {forecast:?}"
-            );
-        }
+        assert!(
+            forecast.is_some_and(|at| at <= f64::from(20 * MINUTE + 41 + 5)),
+            "the burst this case is made of sends no pass for filling as it is written, \
+             so the case shows nothing: {forecast:?}"
+        );
     }
 }
 
@@ -163,6 +170,81 @@ fn a_burst_most_of_the_way_to_the_line_holds_no_rate() {
         "the burst this case is made of sends no pass for filling"
     );
     assert_eq!(first(&read, |read| read.judged > Band::Healthy), None);
+}
+
+// The rate that held before a burst is no smaller for it, and the burst
+// leaves less for that rate to cross: a download's 2 MB/s, carried the
+// two hours and five minutes such a guard's forecast looks ahead, would
+// cross what 72 GiB left of the way to the line. A held rate is carried
+// no further ahead than it has held.
+#[test]
+fn a_burst_over_a_trickle_is_judged_by_the_trickle_no_further_than_it_has_held() {
+    let burst = float(72 * GIB) / 120.0;
+    let mut disk = Disk::new();
+    let mut read = disk.writes(2e6, 20 * MINUTE, 7200.0);
+    assert_eq!(first(&read, |read| read.forecast), None, "by the trickle");
+    read.extend(disk.writes(burst, 120, 7200.0));
+    read.extend(disk.writes(2e6, 3 * MINUTE, 7200.0));
+    read.extend(disk.writes(-burst, 120, 7200.0));
+    read.extend(disk.writes(2e6, 20 * MINUTE, 7200.0));
+    assert!(
+        first(&read, |read| read.forecast).is_some(),
+        "the burst this case is made of sends no pass for filling"
+    );
+    assert_eq!(
+        first(&read, |read| read.judged > Band::Healthy),
+        None,
+        "a burst written over 2 MB/s, 6 GiB short of the line and deleted three minutes on"
+    );
+}
+
+// 18 GiB again, written over seventeen minutes: a build's 20 MB/s,
+// which holds as a rate and which the two-minute forecast of a guard
+// two hours a pass sends a pass for within two minutes. Fifteen of it
+// don't say the next two hours: carried that far it judged the disk
+// filling at 64% used, and the build then freed what it wrote.
+#[test]
+fn a_quarter_hours_write_far_from_the_line_is_not_carried_a_long_pass_ahead() {
+    let mut disk = Disk::new();
+    let mut read = disk.writes(0.0, 20 * MINUTE, 7200.0);
+    read.extend(disk.writes(20e6, 17 * MINUTE, 7200.0));
+    read.extend(disk.writes(-20e6, 17 * MINUTE, 7200.0));
+    assert!(
+        first(&read, |read| read.forecast).is_some_and(|at| at < f64::from(22 * MINUTE)),
+        "the write this case is made of sends no pass for filling in its first two minutes"
+    );
+    assert_eq!(
+        first(&read, |read| read.judged > Band::Healthy),
+        None,
+        "20 MB/s for 17 minutes from 62% used, 60 GiB short of the line when it ended"
+    );
+}
+
+// What forgetting the readings across a gap is for: a pass steps
+// nothing while it runs, so the reading after a long one measures all
+// it ran for as one rate, though what was written in it came in its
+// first minute and a half. Kept beside the reading before the pass,
+// that rate would read as one held two hours.
+#[test]
+fn a_burst_inside_a_long_pass_is_not_read_as_a_rate_held_through_it() {
+    let burst = float(74 * GIB) / 120.0;
+    let mut disk = Disk::new();
+    let mut read = disk.writes(0.0, 20 * MINUTE, 7200.0);
+    read.extend(disk.writes(burst, 30, 7200.0));
+    assert!(
+        first(&read, |read| read.forecast).is_some(),
+        "the burst this case is made of sends no pass for filling in its first half minute"
+    );
+    disk.unread(burst, 90);
+    disk.unread(0.0, 7200 - 90);
+    read.push(disk.reads(7200.0));
+    read.extend(disk.writes(0.0, 20 * MINUTE, 7200.0));
+    assert_eq!(
+        first(&read, |read| read.judged > Band::Healthy),
+        None,
+        "74 GiB written as a two-hour pass began, 6 GiB short of the line, read after it as \
+         8 MB/s for two hours"
+    );
 }
 
 #[test]
@@ -187,12 +269,7 @@ fn a_disk_past_its_line_is_judged_in_its_band_whatever_its_rate() {
                 now: 1_000_000.0,
                 spare: false,
             };
-            assert_eq!(
-                sustained(&situation),
-                band,
-                "at a rate of {:?}",
-                fill.rate()
-            );
+            assert_eq!(judged(&situation), band, "at a rate of {:?}", fill.rate());
         }
     }
 }
@@ -217,10 +294,14 @@ fn filled_at(rate: f64) -> [f64; 3] {
 }
 
 // What the rule costs a disk that truly fills: how much later than
-// the forecast's pass its young generations go, by how fast it fills.
-// A fill that takes over twenty minutes to its line loses nothing, and
-// a faster one loses the forecast's lead, a pass and five minutes, and
-// never more: its young generations go at the line.
+// the forecast's pass is sent its young generations are judged as a
+// filling disk's, by how fast it fills. One whose rate has held by
+// then loses nothing, as over an hour to the line here; at half an
+// hour they are judged ten seconds after, which is a pass later; and
+// a faster one loses the forecast's lead, a pass and five minutes,
+// and never more: they are judged as filling's at the line. They go
+// in the pass that judgement sends, which waits for no rest and no
+// survey's spacing (`collecting_young.rs`).
 #[test]
 fn a_fill_that_holds_frees_young_generations_ahead_of_the_line_and_a_faster_one_at_it() {
     // Megabytes a second, then seconds from the first byte.
@@ -272,11 +353,10 @@ fn a_rate_has_held_only_once_fifteen_minutes_of_readings_say_so() {
     assert_eq!(fill.sustained_until(free, free + 1), Some(0.0), "under it");
 }
 
-// A pass steps nothing while it runs, so the reading after a long one
-// measures all it ran for as one rate: what was written in it may have
-// come in its first minute.
+// What that forgetting costs: a rate holds again only once fifteen
+// minutes of readings say so, on a disk that fills throughout too.
 #[test]
-fn readings_over_five_minutes_apart_hold_no_rate_between_them() {
+fn a_reading_over_five_minutes_after_the_last_begins_the_fifteen_minutes_again() {
     let mut fill = Fill::default();
     let mut free = 500 * GIB;
     let mut now = 0.0;

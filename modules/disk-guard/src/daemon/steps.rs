@@ -10,7 +10,7 @@ use crate::anchor::Dir;
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, sustained};
+use crate::decide::{Decision, Situation, calm, decide, judged, overloaded, powered, roomy};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -329,7 +329,7 @@ impl Guard {
                 spare,
             };
             let decision = decide(&situation);
-            watched.sustained = sustained(&situation);
+            watched.judged = judged(&situation);
             // The spell a cut reach belonged to is over, and what it judged
             // kept may be free to clear when the disk fills again; not while
             // a healthy disk still reaches, as it does when forecast to fill.
@@ -337,7 +337,10 @@ impl Guard {
                 self.reached_short.remove(&device);
             }
             let woken = spaced && self.spent_on.contains(&device);
-            let resting = rests(watched.rest, tick.monotonic, heard, decision, woken);
+            let rested = rests(watched.rest, tick.monotonic, heard, decision, woken);
+            // Nor does a rest laid by a pass that was offered no young
+            // generation hold the one that is, once they are judged worse.
+            let resting = rested && !watched.young_unoffered();
             // A user daemon on this filesystem asks for the garbage in its
             // turn; the system's own upkeep goes on.
             let driven =
@@ -345,15 +348,7 @@ impl Guard {
             let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
                 if self.writers_held {
-                    let full = match watched.band {
-                        Band::CriticallyFull => "critically",
-                        _ => "nearly",
-                    };
-                    say!(
-                        "disk-guard: {} is {full} full, so its pass goes though the writers' \
-                         hold stands",
-                        watched.path.display()
-                    );
+                    watched.says_it_goes_held();
                 }
                 due.push((device, decision, thresholds));
             }

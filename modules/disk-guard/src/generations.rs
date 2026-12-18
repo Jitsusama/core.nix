@@ -156,7 +156,7 @@ pub struct Expired {
 
 impl Expired {
     /// The young ones a disk judged in `band` lets go
-    /// (`decide::sustained`): none while healthy, all but each day's
+    /// (`decide::judged`): none while healthy, all but each day's
     /// last while filling, and all from nearly full.
     #[must_use]
     pub fn young(&self, band: Band) -> Vec<u32> {

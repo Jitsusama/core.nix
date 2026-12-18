@@ -98,17 +98,8 @@ impl Store {
     /// writers' mark `velocity-hold/disk-writers`, as a build begun beside
     /// a pass does.
     pub(crate) fn new() -> Store {
-        Store::within(tempfile::tempdir().unwrap())
-    }
-
-    /// As `new`, on a tmpfs, for a case that moves its free space by
-    /// writing (`steps::on_shm`).
-    pub(crate) fn on_shm() -> Store {
-        Store::within(tempfile::tempdir_in("/dev/shm").unwrap())
-    }
-
-    fn within(dir: tempfile::TempDir) -> Store {
         BEGUN.with(|begun| begun.set(None));
+        let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         for sub in [
             "store",

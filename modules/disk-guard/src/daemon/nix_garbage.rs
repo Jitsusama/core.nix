@@ -730,7 +730,7 @@ impl Guard {
     /// shows only as garbage. The system profile's are judged against
     /// the boot partition's entries; no other profile boots. The young
     /// are offered by the band this guard's own last step judged them
-    /// in (`decide::sustained`), whatever band a pass is aimed in or an
+    /// in (`decide::judged`), whatever band a pass is aimed in or an
     /// account asks for.
     pub(super) fn generation_offers(&self, tick: &Tick) -> Vec<Offer> {
         let nix = &self.config.nix;
@@ -745,7 +745,7 @@ impl Guard {
             .iter()
             .filter_map(|link| fs::read_link(link).ok())
             .collect();
-        let judged = (self.watched.get(&device)).map_or(Band::Healthy, |disk| disk.sustained);
+        let judged = (self.watched.get(&device)).map_or(Band::Healthy, |disk| disk.judged);
         let mut offers = Vec::new();
         for profile in profiles {
             let boot = match &self.config.system {

@@ -293,9 +293,13 @@ const FORECAST_MARGIN: f64 = 300.0;
 pub(crate) const UPKEEP_EVERY: f64 = 6.0 * 3600.0;
 
 /// The band after the one `situation`'s disk is in, where there is one,
-/// if free space reaches it within a pass and its margin by `until`,
-/// which says how long it takes to fall below a band's start.
-fn arriving(situation: &Situation, until: impl Fn(u64, u64) -> Option<f64>) -> Option<Band> {
+/// if free space reaches it within `lead` seconds by `until`, which says
+/// how long it takes to fall below a band's start.
+fn arriving(
+    situation: &Situation,
+    lead: f64,
+    until: impl Fn(u64, u64) -> Option<f64>,
+) -> Option<Band> {
     let (band, start) = match situation.band {
         Band::Healthy => (Band::Filling, situation.thresholds.filling),
         Band::Filling => (Band::NearlyFull, situation.thresholds.nearly_full),
@@ -303,7 +307,7 @@ fn arriving(situation: &Situation, until: impl Fn(u64, u64) -> Option<f64>) -> O
         Band::CriticallyFull => return None,
     };
     until(situation.free, start)
-        .is_some_and(|until| until < situation.pass_seconds + FORECAST_MARGIN)
+        .is_some_and(|until| until < lead)
         .then_some(band)
 }
 
@@ -314,17 +318,26 @@ fn arriving(situation: &Situation, until: impl Fn(u64, u64) -> Option<f64>) -> O
 /// generation is a way back to a system, which nothing makes again, so
 /// it waits for a disk that fills. That costs a disk filling too fast
 /// for a rate to have held the forecast's lead, and no more: its young
-/// generations go as it reaches its band, a pass and five minutes
-/// later than the forecast's pass at most. One that takes over twenty
-/// minutes to its band loses nothing (`tests/guard/sustained.rs` holds
-/// the figures).
-pub fn sustained(situation: &Situation) -> Band {
+/// generations are judged as it reaches its band, and one whose rate
+/// has held by the forecast's pass loses nothing
+/// (`tests/guard/sustained.rs` holds the figures).
+///
+/// The held rate is carried no further ahead than it has held,
+/// however long a pass is: a forecast's lead grows with the passes a
+/// guard has learned, to two hours and more, and fifteen minutes of
+/// 20 MB/s carried that far judged a disk filling at 64% used, its
+/// line at 70%.
+pub fn judged(situation: &Situation) -> Band {
+    let lead = (situation.pass_seconds + FORECAST_MARGIN).min(Fill::SUSTAINED);
     let held = |free, start| situation.fill.sustained_until(free, start);
-    arriving(situation, held).unwrap_or(situation.band)
+    arriving(situation, lead, held).unwrap_or(situation.band)
 }
 
 pub fn decide(situation: &Situation) -> Decision {
-    if let Some(band) = arriving(situation, |free, start| situation.fill.until(free, start)) {
+    let lead = situation.pass_seconds + FORECAST_MARGIN;
+    if let Some(band) = arriving(situation, lead, |free, start| {
+        situation.fill.until(free, start)
+    }) {
         return Decision::Reach(band);
     }
     if situation.band > Band::Healthy {

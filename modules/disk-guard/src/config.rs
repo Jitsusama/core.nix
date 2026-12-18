@@ -781,7 +781,7 @@ pub struct Generations {
     pub keep: u32,
     /// Generations younger than this stay while their store's disk is
     /// healthy, by the guard's own reading of it: its level, or the
-    /// rate that has held a quarter of an hour (`decide::sustained`),
+    /// rate that has held a quarter of an hour (`decide::judged`),
     /// and never the band a pass is aimed in. The last made in each
     /// day among them stays until that disk is nearly full.
     #[serde(default = "Generations::young")]
