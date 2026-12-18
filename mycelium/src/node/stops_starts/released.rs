@@ -268,12 +268,12 @@ impl Count {
                 QUIET.as_secs()
             ),
             Some(Err(why)) => format!(
-                "asks for its own machine to be stopped at no word of its keeper's: the \
-                 file at {at} isn't taken: {why}"
+                "asks for its own machine to be stopped at no word of its keeper's, since \
+                 the file at {at} isn't taken: {why}"
             ),
             None => format!(
-                "asks for its own machine to be stopped no more once its keeper releases \
-                 it: the file at {at} arms it for that no longer"
+                "asks no more for its own machine to be stopped once its keeper releases \
+                 it: the file at {at} names no place for a keeper's word"
             ),
         };
         self.armed = now;
