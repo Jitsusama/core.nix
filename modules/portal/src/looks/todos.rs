@@ -381,6 +381,8 @@ mod tests {
         none(&json!({"toDos": [unnamed.clone()]}), "one with no id");
         unnamed["id"] = json!("sign\u{7}in");
         none(&json!({"toDos": [unnamed.clone()]}), "an id of two lines");
+        unnamed["id"] = json!(" sign-in ");
+        none(&json!({"toDos": [unnamed.clone()]}), "an id in spaces");
         unnamed["id"] = json!("i".repeat(201));
         none(&json!({"toDos": [unnamed]}), "an id longer than is said");
         let mut untitled = item("a", 0);
