@@ -27,6 +27,8 @@ use crate::store::Store;
 use crate::store::folders::Folders;
 use crate::store::folders::together::{holds_here, older_here, unwritten_for_here};
 
+mod let_go;
+
 /// A store that writes what moves in its claims together, over
 /// folders of its own, and its claims folder.
 pub(super) fn together() -> (tempfile::TempDir, Folders, PathBuf) {
