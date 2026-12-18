@@ -111,7 +111,7 @@ describe("when mesh_sprout tells a session to start a cell", () => {
 		const line = await indexLine();
 
 		expect(line).toContain(
-			"A piece of this hypha's own never goes to a second session on this hypha: germinate a ramus under it (kind ramus, a title naming the piece, a note saying what done is) and hypha inoculate the ramus, or from a cloud machine start it with mesh_sprout, naming no hypha for it to extend, since its session makes a hypha of its own.",
+			"A piece of this hypha's own never goes to a second session on this hypha: germinate a ramus under it (kind ramus, a title naming the piece, a note saying what done is) and hypha inoculate the ramus, or where that starts nothing, as from a cloud machine, start it with mesh_sprout, naming no hypha for it to extend, since its session makes a hypha of its own.",
 		);
 		expect(line).not.toMatch(/with the (?:hypha|ramus) named in its words/u);
 	});

@@ -367,6 +367,8 @@ describe("spawn resume", () => {
 
 	it("suppresses the resume note when an explicit command is given", async () => {
 		const { state, id } = await questWithIdleSession();
+		// A command that starts pi starts a session, so the tip is free.
+		freeTip(state.questDir, "spawner");
 		const result = await handle(state, fakePi(), fakeCtx(tmpRoot, "spawner"), {
 			action: "spawn-tab",
 			id,

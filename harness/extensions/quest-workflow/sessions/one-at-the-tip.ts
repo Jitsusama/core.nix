@@ -17,13 +17,15 @@
  * carried, and a session is never counted against itself; a regrow
  * carries on a session that ended; and one that ended is not live.
  * Only a session shown live counts: one its record reads live here
- * (session-liveness.ts), or a cell present on the mesh, on any
- * machine, whose presence says it extends the hypha. The lanes that
- * pained him stood on machines beside their lead's, where a record's
- * process can't be probed and only presence says who is there. A
- * record nothing can probe, and a presence absent, ended or
- * unreadable, never lock a hypha. Sessions already sharing a tip are
- * left as they are: nothing here moves, ends or renames one.
+ * (session-liveness.ts), or a cell whose presence says it extends the
+ * hypha and whose machine or node says it is there, running or parked
+ * (lib/mesh/on-quest.ts). The lanes that pained him stood on machines
+ * beside their lead's, where a record's process can't be probed and
+ * only presence says who is there. A presence outlives its session,
+ * so one that says it ended, one whose process is gone and one that
+ * can't be told count for nothing, as a record nothing can probe
+ * does: none of them locks a hypha. Sessions already sharing a tip
+ * are left as they are: nothing here moves, ends or renames one.
  */
 
 import { hostname } from "node:os";
@@ -36,6 +38,10 @@ import {
 	deriveLiveness,
 	type SessionView,
 } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import {
+	asMachineSays,
+	type LivenessAsked,
+} from "../../../lib/mesh/on-quest.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { startFromARoom } from "../../../lib/mesh/rooms-road.ts";
 import { buildSessionSnapshot } from "../liveness.ts";
@@ -49,6 +55,7 @@ import {
 	type QuestToolParams,
 	refuse,
 } from "../verbs/shared.ts";
+import { isThisMachine } from "../verbs/spawn-held.ts";
 import { presencesHere } from "../window-place.ts";
 
 /** What each verb did not do, and how its ramus is then taken up. */
@@ -67,12 +74,30 @@ const VERBS = {
 export type PresentCell = Pick<Presence, "session" | "quest">;
 
 /**
- * The cells present on the mesh as this machine holds them; none
- * where they can't be read, which shows nobody live.
+ * The cells a tip is read from, among the presences this machine
+ * holds: each that says it extends `hypha` and is surely there, as
+ * the machine or its node says, and each that says another hypha or
+ * none, which shows a session moved on. One that says `hypha` and has
+ * ended, is gone or can't be told is left out. None where the
+ * presences can't be read, which shows nobody live.
  */
-export function presentCells(): readonly PresentCell[] {
+export async function presentCells(
+	hypha: string,
+	everyone: () => readonly Presence[] = presencesHere,
+	asked: LivenessAsked = asMachineSays(),
+): Promise<readonly PresentCell[]> {
 	try {
-		return presencesHere();
+		const all = everyone();
+		const here = all.filter((one) => one.quest === hypha && !one.ended);
+		const sure = new Set<string>();
+		if (here.length > 0) {
+			const { present } = await asked.census(all);
+			const there = new Set(present.map((one) => one.session));
+			for (const one of here)
+				if (there.has(one.session) && (await asked.liveness(one)) === "present")
+					sure.add(one.session);
+		}
+		return all.filter((one) => one.quest !== hypha || sure.has(one.session));
 	} catch {
 		// An unreadable presence shows no cell live, so the hypha is not locked.
 		return [];
@@ -86,7 +111,7 @@ export function presentCells(): readonly PresentCell[] {
 export interface TipRead {
 	/** The session the call takes up, by its id, where it has one. */
 	readonly taken?: object;
-	/** The cells present on the mesh. */
+	/** The cells the tip is read from ({@link presentCells}); none read as none. */
 	readonly present?: readonly PresentCell[];
 	/** This machine's name. */
 	readonly here?: string;
@@ -103,7 +128,8 @@ export interface TipRead {
  * and otherwise on the ramus to germinate. A record that reads live
  * counts for nothing where its session's own presence says it extends
  * another hypha or none: it retracted, and its record stands as it
- * was. The machine that read them is named first, since another may
+ * was. A live record with no presence at all still counts, since its
+ * process runs. The machine that read them is named first, since another may
  * read them otherwise. A session's id is its record's word or its
  * presence's, so it is quoted.
  */
@@ -113,8 +139,7 @@ export function secondAtTip(
 	sessions: readonly Pick<SessionView, "id" | "liveness">[],
 	read: TipRead = {},
 ): string | undefined {
-	const { taken, road } = read;
-	const present = read.present ?? presentCells();
+	const { taken, road, present = [] } = read;
 	const here = read.here ?? hostname().split(".")[0] ?? "";
 	const left = new Set(
 		present.filter((one) => one.quest !== hypha).map((one) => one.session),
@@ -144,19 +169,48 @@ export function secondAtTip(
 	return `${here} reads ${who} live at ${tag}'s tip, and a hypha has one live session, the one the person takes for its cell: so ${held}. ${way}`;
 }
 
+/** Whether a spawn's `command` starts pi, and so a session. */
+function startsPi(command: string): boolean {
+	return command.split(/\s+/u).some((word) => /(?:^|\/)pi$/u.test(word));
+}
+
 /**
  * Why `inoculate` starts no session on `hypha`, as {@link secondAtTip}
  * says it, read in the `env` the call runs in: a room's refusal ends
- * on the call that starts a cell there.
+ * on the call that starts a cell there, with the machine `asked` for.
+ * A command that starts no pi starts no session and is refused
+ * nothing. The session the call would reopen (`resumable`) is taken
+ * up only where the call lands here and runs no command of its own:
+ * naming another machine, or needs the node places by, starts a
+ * fresh session and reaches nobody.
  */
-export function secondStarted(
+export async function secondStarted(
 	hypha: string,
 	sessions: readonly Pick<SessionView, "id" | "liveness">[],
-	taken: object | undefined,
+	resumable: object | undefined,
 	env: Readonly<Record<string, string | undefined>>,
-): string | undefined {
-	const road = startFromARoom(env);
-	return secondAtTip("inoculate", hypha, sessions, { taken, road });
+	asked: Pick<QuestToolParams, "command" | "machine" | "needs">,
+	present: typeof presentCells = presentCells,
+): Promise<string | undefined> {
+	const command = asked.command?.trim();
+	if (command && !startsPi(command)) return undefined;
+	const named = asked.machine?.trim();
+	const away = named && !isThisMachine(named) ? named : undefined;
+	const reaches = !command && !away && asked.needs === undefined;
+	return secondAtTip("inoculate", hypha, sessions, {
+		...(reaches && resumable ? { taken: resumable } : {}),
+		...roadFrom(env, away),
+		present: await present(hypha),
+	});
+}
+
+/** The room's road as {@link TipRead} takes it, where this is a room. */
+function roadFrom(
+	env: Readonly<Record<string, string | undefined>>,
+	machine: string | undefined,
+): Pick<TipRead, "road"> {
+	const road = startFromARoom(env, machine);
+	return road === undefined ? {} : { road };
 }
 
 /**
@@ -170,7 +224,7 @@ export async function extend(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	params: QuestToolParams,
-	present: () => readonly PresentCell[] = presentCells,
+	present: typeof presentCells = presentCells,
 ): Promise<QuestResult> {
 	const cwd = params.cwd ?? ctx.cwd;
 	const target = params.id ?? (cwd ? questIdFromCwd(state, cwd) : undefined);
@@ -185,7 +239,9 @@ export async function extend(
 			"extend",
 			fm.id,
 			others.map((one) => deriveLiveness(one, snapshot)),
-			{ present: present().filter((one) => one.session !== self) },
+			{
+				present: (await present(fm.id)).filter((one) => one.session !== self),
+			},
 		);
 		if (refusal !== undefined) return refuse(refusal);
 	}

@@ -176,10 +176,10 @@ that takes over once the earlier one has ended. So a
 piece of a hypha's work never goes to a second session on
 it. Germinate a ramus under the hypha, with a title naming
 the piece and a note saying what done is, then `inoculate`
-the ramus. From a cloud machine, where `inoculate` starts
-nothing, start the piece with `mesh_sprout` and name no
-hypha for it to extend: its session makes a hypha of its
-own, named for the piece.
+the ramus. Where `inoculate` starts nothing or is refused,
+as from a cloud machine, start the piece with `mesh_sprout`
+and name no hypha for it to extend: its session makes a
+hypha of its own, named for the piece.
 
 ## When to Colonise a Document
 

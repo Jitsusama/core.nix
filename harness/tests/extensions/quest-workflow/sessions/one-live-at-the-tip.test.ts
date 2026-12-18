@@ -8,11 +8,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachCurrentSession } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import {
 	extend,
+	presentCells,
 	secondAtTip,
+	secondStarted,
 } from "../../../../extensions/quest-workflow/sessions/one-at-the-tip.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { saidId } from "../../../../lib/core/quest/said.ts";
 import { localProcessDeps } from "../../../../lib/internal/quest/sessions/process-liveness.ts";
+import type { LivenessAsked } from "../../../../lib/mesh/on-quest.ts";
+import type { Presence } from "../../../../lib/mesh/presence.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { fakeCtx, refused, succeeded } from "../_helpers.ts";
 import { buildState, createQuest, fixture } from "../support/verbs.ts";
@@ -123,13 +127,15 @@ describe("extending a hypha a live session extends", () => {
 		];
 
 		const result = refused(
-			await extend(state, fakePi(), ctx, params, () => there),
+			await extend(state, fakePi(), ctx, params, async () => there),
 		);
 
 		expect(result.guidance).toContain(
 			`${HERE} reads session "sess-far" live at ${tag}'s tip, `,
 		);
-		succeeded(await extend(state, fakePi(), ctx, params, () => there.slice(1)));
+		succeeded(
+			await extend(state, fakePi(), ctx, params, async () => there.slice(1)),
+		);
 		expect(state.questId).toBe(id);
 	});
 
@@ -210,6 +216,153 @@ describe("inoculating a hypha a live session extends", () => {
 				id: String(ramus.details?.id),
 				dryRun: true,
 			}),
+		);
+	});
+});
+
+describe("the cells a tip is read from", () => {
+	const HYPHA = "QEST-20261218-AAA111";
+
+	function presence(session: string, over: Partial<Presence> = {}): Presence {
+		return {
+			session,
+			addresses: [session.toUpperCase()],
+			groups: [],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			at: "2026-12-18T05:00:00.000Z",
+			quest: HYPHA,
+			...over,
+		};
+	}
+
+	/** A machine that says each session stands as `standing` names it. */
+	function machine(standing: Record<string, string> = {}): LivenessAsked {
+		return {
+			census: async (everyone) => ({
+				present: everyone.filter((one) => standing[one.session] !== "gone"),
+			}),
+			liveness: async (one) => standing[one.session] ?? "present",
+		};
+	}
+
+	// A presence outlives its session: one that ended, or whose process
+	// died, still says its hypha, and would lock it against the handover.
+	it("leave out one that ended, one that is gone and one that can't be told, and keep one running or parked", async () => {
+		const cells = await presentCells(
+			HYPHA,
+			() => [
+				presence("ended", { ended: "2026-12-18T04:00:00.000Z" }),
+				presence("crashed"),
+				presence("far", { machine: "tern" }),
+				presence("runs"),
+				presence("rests", { state: "parked" }),
+			],
+			machine({ crashed: "gone", far: "unknown" }),
+		);
+
+		expect(cells.map((one) => one.session)).toEqual(["runs", "rests"]);
+		expect(
+			secondAtTip("extend", HYPHA, [], {
+				present: await presentCells(
+					HYPHA,
+					() => [presence("ended", { ended: "2026-12-18T04:00:00.000Z" })],
+					machine(),
+				),
+			}),
+			"an ended session's presence locks nothing",
+		).toBe(undefined);
+	});
+
+	it("keep one that says another hypha or none, which shows a session moved on, and ask the machine nothing for it", async () => {
+		const asked: LivenessAsked = {
+			census: () => Promise.reject(new Error("asked")),
+			liveness: () => Promise.reject(new Error("asked")),
+		};
+
+		const cells = await presentCells(
+			HYPHA,
+			() => [
+				presence("moved", { quest: "QEST-20261218-BBB222" }),
+				presence("retracted", { quest: undefined }),
+			],
+			asked,
+		);
+
+		expect(cells.map((one) => one.session)).toEqual(["moved", "retracted"]);
+	});
+
+	it("are none where the presences can't be read or the machine can't be asked", async () => {
+		expect(
+			await presentCells(HYPHA, () => {
+				throw new Error("unreadable");
+			}),
+		).toEqual([]);
+		expect(
+			await presentCells(HYPHA, () => [presence("runs")], {
+				census: () => Promise.reject(new Error("no answer")),
+				liveness: async () => "present",
+			}),
+		).toEqual([]);
+	});
+});
+
+describe("an inoculate beside a live session", () => {
+	const HYPHA = "QEST-20261218-AAA111";
+	const sessions = [{ id: "lead", liveness: "live" }] as const;
+	const none = async () => [];
+	const lead = { id: "lead" };
+
+	it("goes on where it only reaches that session, here and with no command", async () => {
+		expect(await secondStarted(HYPHA, sessions, lead, {}, {}, none)).toBe(
+			undefined,
+		);
+	});
+
+	// Named another machine, or needs the node places by, the call
+	// reopens nothing: a fresh session starts where it lands.
+	it.each([
+		["another machine", { machine: "kestrel" }],
+		["needs", { needs: ["cloud"] }],
+		["a command that starts pi", { command: "pi" }],
+		["pi by its path, with words", { command: "/run/bin/pi --model a/b" }],
+	])(
+		"is refused where it names %s, which starts a fresh session",
+		async (_what, asked) => {
+			expect(
+				await secondStarted(HYPHA, sessions, lead, {}, asked, none),
+			).toContain("live at AAA111's tip");
+		},
+	);
+
+	it("goes on for a command that starts no pi, which is no session", async () => {
+		expect(
+			await secondStarted(
+				HYPHA,
+				sessions,
+				undefined,
+				{},
+				{ command: "lazygit" },
+				none,
+			),
+		).toBe(undefined);
+	});
+
+	it("names on a room the machine the call asked for, where it asked for another", async () => {
+		const room = { MYCELIUM_WORKER_SOCKET: "/run/node/worker.sock" };
+
+		expect(
+			await secondStarted(
+				HYPHA,
+				sessions,
+				lead,
+				room,
+				{ machine: "kestrel" },
+				none,
+			),
+		).toContain(
+			"start a cell with mesh_sprout, its machine kestrel, its words",
 		);
 	});
 });

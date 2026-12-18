@@ -107,12 +107,15 @@ describe("mesh_sprout", () => {
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/takes no hypha to work on, and no session is started onto a hypha a live session extends\. For a piece of this hypha's own, germinate a ramus under it first \(kind ramus, a title naming the piece, a note saying what done is\), then use hypha inoculate with the ramus's id and a machine or needs/,
+			/takes no hypha to work on\. For a piece of this hypha's own, germinate a ramus under it first \(kind ramus, a title naming the piece, a note saying what done is\), then use hypha inoculate with the ramus's id/,
 		);
-		expect(words).toMatch(/shares the ramus with that machine before/);
+		expect(words).toMatch(/shares the ramus with the machine it names before/);
+		// A sprout's start still joins a hypha that holds its link, so the
+		// words claim no more than the refusals of extend and inoculate.
 		expect(words).toMatch(
-			/makes its own top-level hypha, which records that it split from this cell; or, where a hypha that stands already holds the work's link, it carries that one on, which doesn't\./,
+			/makes its own top-level hypha, which records that it split from this cell; or, where a hypha that stands already holds the work's link, it joins that one, which doesn't\./,
 		);
+		expect(words).not.toMatch(/no session is started onto a hypha/u);
 		expect(words, "it offers no hypha to join beside its session").not.toMatch(
 			/beside whoever works there|name the (?:hypha|ramus) in the words/u,
 		);
@@ -132,7 +135,7 @@ describe("mesh_sprout", () => {
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/From a cloud room, where hypha inoculate starts nothing, sprout the piece all the same and name no hypha for its session to extend: it makes a hypha of its own, named for the piece\./,
+			/Where hypha inoculate starts nothing or is refused, as from a cloud room, sprout the piece all the same and name no hypha for its session to extend: it makes a hypha of its own, named for the piece\./,
 		);
 	});
 

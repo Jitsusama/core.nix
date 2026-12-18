@@ -449,8 +449,8 @@ async function spawnNaming(
 	);
 	const resumable = said.model === undefined ? reopenable : undefined;
 	const passedOver = said.model === undefined ? undefined : reopenable;
-	const second = secondStarted(fm.id, sessions, resumable, parent);
-	if (second && !params.command?.trim()) return refuse(second);
+	const tip = await secondStarted(fm.id, sessions, resumable, parent, params);
+	if (tip) return refuse(tip);
 	if (passedOver && "id" in passedOver)
 		said.model = `${said.model} It starts afresh rather than reopening ${passedOver.id}, which keeps the model it was started on.`;
 	// The realm's agents, asked once before it is placed, since one that
