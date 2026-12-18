@@ -319,8 +319,10 @@ pub(super) fn due_at_need(
 
 impl<S: Store> Shared<S> {
     /// Reads the realm's balance between two looks and starts what
-    /// it says is wanted now ([`Self::starts_at_need`]), for a node
-    /// whose last look was armed and the one to act.
+    /// it says is wanted now ([`Self::starts_as_read`]), for a node
+    /// whose last look was armed and the one to act. The machines
+    /// are measured and read once, for the reading and the words
+    /// of it alike.
     pub(super) async fn reads_need(
         &self,
         may: &May,
@@ -330,7 +332,23 @@ impl<S: Store> Shared<S> {
         let machines = armed::read_by(self.as_heard(self.machines()), held.1.lists);
         let sessions = self.lock().state.sessions();
         let reading = balance::read(&machines, &sessions, Timestamp::now());
-        self.starts_at_need(&reading, may, held, folder).await;
+        self.starts_as_read((&reading, &machines), may, held, folder)
+            .await;
+    }
+
+    /// [`Self::starts_as_read`] for a `reading` made by hand, of
+    /// the machines the node holds, as the cases ask it.
+    #[cfg(test)]
+    pub(super) async fn starts_at_need(
+        &self,
+        reading: &Reading,
+        may: &May,
+        held: (&Acting, &mut Starting),
+        folder: &Path,
+    ) {
+        let machines = self.machines();
+        self.starts_as_read((reading, &machines), may, held, folder)
+            .await;
     }
 
     /// The starts one `reading` between two looks begins, of
@@ -344,21 +362,21 @@ impl<S: Store> Shared<S> {
     /// machine out and holds back no other, and no more are asked
     /// than may stand named by no list or root's file lets stand
     /// started for the lists ([`Lists::spare`]). The placers'
-    /// words the reading sums are read from the machines the node
-    /// holds as it is taken ([`words`]). Each
+    /// words the reading sums are those the `machines` it weighed
+    /// hold ([`words`]). Each
     /// asking is begun here and ends by itself, its line kept in
     /// `folder`. Where those machines give fewer than are wanted
     /// and root's file names a mark, the rest are asked of the
     /// machines that bear it ([`Self::starts_by_mark`]).
-    pub(super) async fn starts_at_need(
+    pub(super) async fn starts_as_read(
         &self,
-        reading: &Reading,
+        (reading, machines): (&Reading, &[facts::Machine]),
         may: &May,
         (stopping, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
         let pack = reading.pack.as_deref();
-        let said = words(pack, &self.machines());
+        let said = words(pack, machines);
         let wanted = starting.need.read_said(pack, &said);
         if wanted == 0 {
             return;
