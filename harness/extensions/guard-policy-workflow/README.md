@@ -110,7 +110,8 @@ refusal tells the agent exactly what to do instead:
   branch delete or a forced clean throws away and lets it run,
   and refuses one written where no copy can be kept first: sent
   again, it is refused again. So are requests for shallow
-  history and git's upkeep (a gc, a prune, a repack) in a
+  history, outside a repository of the session's own under
+  its temporary folder, and git's upkeep (a gc, a prune, a repack) in a
   store several trees share. `production-cloud`
   blocks a shell command that deletes, or changes access or keys,
   in a production cloud project your settings name, records its

@@ -109,6 +109,13 @@ with a depth limit hides older commits from every tree sharing
 the repository. Fetch the ref whole and limit what you read
 instead, with `git log -n 10` or `git show REF:path`.
 
+The one place a shallow fetch runs is a repository of your own
+under `$TMPDIR` that keeps no linked trees. For a small copy of
+one commit, as for a run that can't reach the remote, make one
+there and fetch into it, each git a plain step with its folder
+written out: `git init -q "$TMPDIR/copy"`, then
+`git -C "$TMPDIR/copy" fetch --depth 1 file:///path/to/repository COMMIT`.
+
 **A tree is cut only where it can be committed in.** Before
 anything is checked out, `tree` and `snapshot` ask whether pi's git
 would run in the tree once cut. Where it would not, nothing is cut

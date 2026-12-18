@@ -68,7 +68,7 @@ function namedBy(dotGit: string, tree: string): string | undefined {
  * Where `path` really is: its links followed as far as it is made,
  * with what isn't made yet kept as written below that.
  */
-function reallyAt(path: string): string {
+export function reallyAt(path: string): string {
 	const whole = resolve(path);
 	let made = whole;
 	while (true) {
