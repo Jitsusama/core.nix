@@ -19,7 +19,8 @@ top said a day's cost that left the machines out.
 
 **Model Calls** is today's own row, served with its key, note, drawer and the
 cuts behind it as they were. Its side is the collection's `today` ("about $960
-today · ahead"), since its name no longer says the day. What it copies opens
+today · ahead"), since its name no longer says the day, and it says
+`keywords: ["today"]`, so typing the word still finds it. What it copies opens
 "Model Calls today:" and its drawer is headed Model Calls, so neither reads as
 the day's whole beside All Told.
 
@@ -178,6 +179,33 @@ Expect act opens it, and read off the hub's lock by the index that begins
 with the session (`turns_once`): that session's kept turns and no other's.
 The one thing a pass does for it is hand the hub the ratios it learned and
 whether anything ever billed, a map of a few models.
+
+## A Window's Run-Out on Its Rows
+
+Where a plan's window runs out before it resets, `budgets.json` says so
+beside the window (`runsOut`), and three things Joel reads say it in the one
+wording, `brief`: "runs out about 14:58" (`src/share_out.rs`). On 18 December
+the file said it and nothing he reads did.
+
+The window's row and its budget's say `brief` after their share, as a second
+item of the side (a line's `out`: `said`, `role`; served as `{said, hue}`):
+in the warning's hue an hour or hours off and the alert's once out or minutes
+off, as the tokens warning's levels go. A budget's row says the run-out that
+presses most, of two alike the sooner, and names the window where it isn't
+the one the row stands by: "Week runs out about 16:40 tomorrow". Where a row
+has no room for both items the launcher lets the share go whole and keeps
+what warns. Their drawers say it as a fact, Runs Out or Ran Out, in the same
+hue. Health's Budgets in Agents reads `brief` from the file.
+
+The words hold still between passes: a run-out is where the window's own
+readings lead, so passes with no new reading say the same of it. They turn
+with the clock only as its level crosses from the warning's to the alert's,
+as the moment passes with nothing read since ("ran out about 15:50", in the
+alert's hue, still about, since no reading said it is out), as a day turns
+("tomorrow"), and to nothing once the last reading is over two and a half
+hours old. A window its feed says is refusing ran out when it was first read
+so since it last answered otherwise, to the minute, never at its latest
+reading, which is a later one at each pass.
 
 ## A Samples File Read Again
 
