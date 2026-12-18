@@ -217,6 +217,28 @@ mod tests {
         );
     }
 
+    // A version another machine says is entered as said, this
+    // machine's own count in it among them, and the count is one
+    // number: counted past its top it would begin again from nothing
+    // in the command a machine takes, which checks no sum, and every
+    // copy held under a count of it would read as the newer.
+    #[test]
+    fn a_count_at_its_top_is_counted_no_further() {
+        let top = format!(r#"{{"skiff":{}}}"#, u64::MAX);
+        let top: Version = serde_json::from_str(&top).expect("a version read");
+        assert_eq!(
+            top.changed_on("skiff").count_of("skiff"),
+            u64::MAX,
+            "a change past the top count leaves it at the top"
+        );
+        let past = Version::default().changed_past("skiff", u64::MAX);
+        assert_eq!(
+            past.count_of("skiff"),
+            u64::MAX,
+            "and so does a change counted from above a count said at the top"
+        );
+    }
+
     #[test]
     fn changes_made_apart_are_apart_until_joined() {
         let shared = Version::default().changed_on("skiff");
