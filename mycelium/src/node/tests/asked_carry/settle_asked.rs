@@ -10,6 +10,7 @@ use super::super::starter_said::ends_link_with;
 use super::*;
 
 mod landed;
+mod whole_first;
 
 /// Why skiff refuses an asker that says no machine asks.
 const NO_MACHINE: &str = "skiff lets a carried session's trees go only as the end of its link \

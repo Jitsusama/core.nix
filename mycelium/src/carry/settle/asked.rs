@@ -28,6 +28,7 @@ use crate::carry::{PI_CARRY, shown};
 use crate::wire::{Settled, SettledScratch, SettledTree, TreeDid};
 
 mod landed;
+mod whole_first;
 
 /// The most characters of why a carry is kept for good that its
 /// refusal quotes, the mark of a cut being one more: with them, and
