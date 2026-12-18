@@ -26,6 +26,7 @@ import type { ParentCame } from "./parent-laid.ts";
 import { runsByRecord } from "./quest-here.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { laidSaid } from "./scratch-laid-said.ts";
+import type { PartsTaken } from "./scratch-parts-taken.ts";
 import type { TakenSaid } from "./scratch-taken.ts";
 import { scratchLacks, tellScratchLacks } from "./scratch-told.ts";
 import { type TreesLeft, tellTreesLeft, treesLeftSaid } from "./trees-left.ts";
@@ -69,6 +70,7 @@ export interface ArrivesHere {
 		| "say"
 		| "scratchLaid"
 		| "archiveTaken"
+		| "partsTaken"
 		| "parentCame"
 		| "treesLeft"
 	>;
@@ -84,6 +86,8 @@ export interface ArrivesHere {
 	readonly laid: () => Partial<TakenSaid> &
 		Partial<ParentCame> & {
 			readonly scratch?: ScratchLaid;
+			/** What an earlier arrival's record says of its parts taken, carried on. */
+			readonly scratchPartsTaken?: PartsTaken;
 			readonly treesLeft?: TreesLeft;
 			readonly listed?: Listings["listed"];
 			readonly unlisted?: Listings["unlisted"];
@@ -150,6 +154,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const trees = treeTeller(steers, session, records, warn);
 	let scratch: ScratchLaid | undefined;
 	let taken: TakenSaid | undefined;
+	let partsTaken: PartsTaken | undefined;
 	let parent: ParentCame | undefined;
 	let lacks: { readonly laid: ScratchLaid; readonly from: string } | undefined;
 	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
@@ -232,6 +237,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 			archiveTaken: (said) => {
 				taken = said;
 			},
+			partsTaken: (said) => {
+				partsTaken = said;
+			},
 			parentCame: (came) => {
 				parent = came;
 			},
@@ -244,6 +252,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 		laid: () => ({
 			...(scratch === undefined ? {} : { scratch }),
 			...taken,
+			...(partsTaken === undefined ? {} : { scratchPartsTaken: partsTaken }),
 			...parent,
 			...(left === undefined ? {} : { treesLeft: left.trees }),
 			...(listings === undefined || listings.listed.length === 0

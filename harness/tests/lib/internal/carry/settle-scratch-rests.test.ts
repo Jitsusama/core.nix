@@ -15,8 +15,11 @@ import {
 	doneIn,
 	type Handed,
 	landed,
+	landedInParts,
 	left,
+	leftInParts,
 	machine,
+	partsSaid,
 	saidOver,
 } from "./support/left-scratch.ts";
 import { removeAll } from "./support/machines.ts";
@@ -161,9 +164,17 @@ describe("what a landing's word gives a letting-go to rest on", () => {
 			/crossed ahead of the carry/,
 		],
 		[
-			"names no one archive, as a scratch in parts doesn't",
+			"names no one archive and no parts",
 			({ file: _file, ...scratch }: Record<string, unknown>) => scratch,
-			/names no one archive the scratch went in/,
+			/names no one archive the scratch went in, nor parts as a carry writes them/,
+		],
+		[
+			"names parts in a list no carry writes",
+			({ file: _file, ...scratch }: Record<string, unknown>) => ({
+				...scratch,
+				parts: [{ file: "../s-1.scratch.1.tar", bytes: 1, sha256: "ab" }],
+			}),
+			/names no one archive the scratch went in, nor parts as a carry writes them/,
 		],
 		[
 			"doesn't say what stayed",
@@ -194,6 +205,117 @@ describe("what a landing's word gives a letting-go to rest on", () => {
 		const rests = restsOn(doneIn(from), handed, "kestrel");
 
 		expect(rests).toEqual({ why: expect.stringMatching(why) });
+	});
+});
+
+describe("what a landing's word gives a letting-go of a scratch that went in parts", () => {
+	/** A carry in parts: its done file and what osprey hands of it. */
+	async function inParts() {
+		const { from } = await leftInParts(machine(made));
+		return { from, done: doneIn(from), handed: landedInParts(from) };
+	}
+
+	it("is the machine landed on and the parts it took, as the one sum the done file's own parts come to", async () => {
+		const { from, done, handed } = await inParts();
+
+		expect(restsOn(done, handed, "kestrel")).toEqual({
+			on: "osprey",
+			partsTaken: { ...partsSaid(from), at: handed.arrival.at },
+		});
+	});
+
+	it.each([
+		[
+			"says nothing of parts taken",
+			{ scratchPartsTaken: undefined },
+			/doesn't say that one laying there counted every part/,
+		],
+		[
+			"names its parts taken at no time a harness writes",
+			{ scratchPartsTaken: { parts: 2, bytes: 4096, sha256: "ab".repeat(32) } },
+			/doesn't say that one laying there counted every part/,
+		],
+		[
+			"names other parts, by the sum of their sums",
+			{
+				scratchPartsTaken: {
+					parts: 2,
+					bytes: 4096,
+					sha256: "ab".repeat(32),
+					at: "2026-12-18T19:00:00.000Z",
+				},
+			},
+			/took other parts, by their count, their bytes or the sum of their sums/,
+		],
+		[
+			"doesn't say the scratch was laid whole",
+			{ scratch: { laid: true, stayed: [{ path: "a", why: "a link" }] } },
+			/doesn't say the scratch was laid whole there/,
+		],
+		[
+			"names another machine as the one it came from",
+			{ from: "skiff" },
+			/doesn't name this machine as the one the session came from/,
+		],
+	])("is nothing where the word %s", async (_what, over, why) => {
+		const { from, done } = await inParts();
+
+		const rests = restsOn(done, landedInParts(from, over), "kestrel");
+
+		expect(rests).toEqual({ why: expect.stringMatching(why) });
+	});
+
+	it.each([
+		[
+			"says part of the scratch crossed ahead",
+			(scratch: Record<string, unknown>) => ({
+				...scratch,
+				ahead: { files: 1 },
+			}),
+			/crossed ahead of the carry/,
+		],
+		[
+			"names something needed that stayed",
+			(scratch: Record<string, unknown>) => ({
+				...scratch,
+				stayed: [{ path: "big.bin", why: "too large", needed: true }],
+				stayedNeeded: 1,
+			}),
+			/says "big.bin" stayed here and is needed/,
+		],
+		[
+			"doesn't say what stayed",
+			({ stayed: _stayed, ...scratch }: Record<string, unknown>) => scratch,
+			/doesn't say what of the scratch stayed here/,
+		],
+	])("is nothing where the done file %s", async (_what, change, why) => {
+		const { from, handed } = await inParts();
+		doneAnew(from, (done) => ({
+			...done,
+			scratch: change(done.scratch as Record<string, unknown>),
+		}));
+
+		const rests = restsOn(doneIn(from), handed, "kestrel");
+
+		expect(rests).toEqual({ why: expect.stringMatching(why) });
+	});
+
+	it("is nothing where the done file names one part more than the landing took", async () => {
+		const { from, handed } = await inParts();
+		doneAnew(from, (done) => {
+			const scratch = done.scratch as { parts: Record<string, unknown>[] };
+			const third = { ...scratch.parts[1], file: "s-1.scratch.3.tar" };
+			return {
+				...done,
+				scratch: { ...scratch, parts: [...scratch.parts, third] },
+			};
+		});
+
+		const rests = restsOn(doneIn(from), handed, "kestrel");
+
+		expect(rests).toEqual({
+			why: "osprey took other parts, by their count, their bytes or the sum of their sums, than this carry's done file names.",
+		});
 	});
 });
 

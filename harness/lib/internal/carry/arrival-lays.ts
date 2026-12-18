@@ -22,6 +22,7 @@ import { archiveNamedIn, noneToLay, withPacked } from "./scratch-laid.ts";
 import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
 import { partsBeside } from "./scratch-parts-laid.ts";
+import { partsTakenBefore } from "./scratch-parts-taken.ts";
 import { takenBefore } from "./scratch-taken.ts";
 import { layCrossed } from "./scratch-unzipped.ts";
 import { treesLeftIn } from "./trees-left.ts";
@@ -123,6 +124,13 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 						unlaid: partsBeside(parts),
 					}));
 	if (laid === undefined) return;
+	// Parts an earlier arrival of this carry laid and took are said as
+	// taken still: this record is written over that one.
+	const taken =
+		typeof parts === "object" && archive === undefined
+			? partsTakenBefore(handover, arriving.from, parts)
+			: undefined;
+	if (taken !== undefined && laid.laid) arriving.partsTaken?.(taken);
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));
 }
 

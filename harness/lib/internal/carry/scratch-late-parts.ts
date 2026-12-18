@@ -24,22 +24,34 @@
  * for as long as its stream moves, and one that gave up is asked
  * again by the next carry.
  *
+ * A laying that itself counted, laid and took away every part
+ * says so in the record and home, as one sum of them
+ * (scratch-parts-taken.ts): the machine the session left holds its
+ * own parts against that sum before it lets go of the files it
+ * packed them from (settle-scratch-parts.ts).
+ *
  * What it doesn't do: lay the parts that have landed while others
  * are on their way, so the landing machine holds every part and
  * then the scratch and one part, never less; tell a part its node
  * gave up on from one still coming, which only that node knows; or
- * look while the session takes no run, as for an archive.
+ * look while the session takes no run, as for an archive; or say
+ * that sum for parts an arrival asked again laid itself
+ * (arrival-lays.ts), or for a laying taken up where an earlier one
+ * stopped, so the machine left then keeps the files beside its parts.
  */
 
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
+import { carryOf } from "./arrival-holds.ts";
+import type { Handover } from "./handover.ts";
 import { BULK, saidOf } from "./scratch-goes.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { type Part, partsFolderOf } from "./scratch-parts.ts";
 import { layParts, notBegun, partsLaid } from "./scratch-parts-laid.ts";
 import { rememberedFor, stoodIn } from "./scratch-parts-record.ts";
+import { type PartsTaken, partsTakenBy } from "./scratch-parts-taken.ts";
 
 const MIB = 1024 * 1024;
 
@@ -96,18 +108,82 @@ export function partsStand(
 }
 
 /**
+ * Where the parts of the carry `handover` names land in `scratch`
+ * for a session that came from the machine `from`, and which carry
+ * brought them.
+ */
+export function landingOf(awaited: {
+	readonly from: string;
+	readonly scratch: string;
+	readonly handover: Handover;
+}): PartsLanding {
+	return {
+		machine: awaited.from,
+		scratch: awaited.scratch,
+		session: awaited.handover.session,
+		carry: carryOf(awaited.handover.at),
+	};
+}
+
+/** A late laying of parts, and what its arrival's record says of them. */
+export interface PartsLate {
+	/** Lays them where they landed for `landing`, as {@link partsLaidLate} does. */
+	readonly lay: (
+		landing: PartsLanding & { readonly now: number },
+	) => ScratchLaid;
+	/**
+	 * What the record says of them once that laying said `laid` and
+	 * ended at `when`: how many, and, where the laying itself took
+	 * every one, their sum as taken (scratch-parts-taken.ts).
+	 */
+	readonly said: (
+		laid: ScratchLaid,
+		when: string,
+	) => { scratchParts?: number; scratchPartsTaken?: PartsTaken };
+}
+
+/**
+ * One late laying of `parts`, the ones a done file names, which
+ * keeps what it took itself for its record to say; of no parts, a
+ * laying that says nothing of any.
+ */
+export function partsLate(parts: readonly Part[] | undefined): PartsLate {
+	const took: Part[] = [];
+	return {
+		lay: (landing) => partsLaidLate(parts ?? [], landing, took),
+		said: (laid, when) => {
+			if (parts === undefined) return {};
+			const taken = partsTakenBy(parts, took, laid, when);
+			return {
+				scratchParts: parts.length,
+				...(taken === undefined ? {} : { scratchPartsTaken: taken }),
+			};
+		},
+	};
+}
+
+/**
  * Lays `parts`, which landed for `landing` after its arrival came
- * on, from where an earlier laying of the same carry stood.
+ * on, from where an earlier laying of the same carry stood; each
+ * part this laying itself took away is added to `took`.
  */
 export function partsLaidLate(
 	parts: readonly Part[],
 	landing: PartsLanding & { readonly now: number },
+	took: Part[] = [],
 ): ScratchLaid {
 	const { machine, scratch, now } = landing;
 	const record = rememberedFor(landing);
 	if (typeof record === "string") return notBegun(record);
 	const from = partsFolderOf(scratch, machine);
-	return layParts({ parts, from, scratch, now, record });
+	return layParts({
+		parts,
+		from,
+		scratch,
+		now,
+		record,
+		took: (part) => took.push(part),
+	});
 }
 
 /** How much longer a laying of `parts` is given than an archive's. */

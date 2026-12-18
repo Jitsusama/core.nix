@@ -106,13 +106,19 @@ function shedIn(kept: unknown): ScratchShed | undefined {
 	});
 	if (entries.length !== kept.entries.length) return undefined;
 	const { stays, taken } = kept;
-	const archive =
-		isRecord(taken) &&
-		text(taken.file) &&
-		typeof taken.bytes === "number" &&
-		text(taken.sha256)
-			? { file: taken.file, bytes: taken.bytes, sha256: taken.sha256 }
+	const summed =
+		isRecord(taken) && typeof taken.bytes === "number" && text(taken.sha256)
+			? { bytes: taken.bytes, sha256: taken.sha256 }
 			: undefined;
+	// An archive by its name, or the parts a scratch went in by their count.
+	const archive =
+		summed === undefined || !isRecord(taken)
+			? undefined
+			: text(taken.file)
+				? { file: taken.file, ...summed }
+				: typeof taken.parts === "number"
+					? { parts: taken.parts, ...summed }
+					: undefined;
 	return {
 		entries,
 		...(text(stays) ? { stays } : {}),

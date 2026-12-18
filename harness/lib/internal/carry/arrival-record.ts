@@ -40,6 +40,7 @@ import { KEPT_FIRST_AS } from "./older-logs.ts";
 import type { ParentCame } from "./parent-laid.ts";
 import { type Counted, countedIn } from "./scratch-counted.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
+import type { PartsTaken } from "./scratch-parts-taken.ts";
 import { handoverMade, unlinked } from "./stage.ts";
 import type { TreesLeft } from "./trees-left.ts";
 
@@ -104,6 +105,14 @@ export interface ArrivalRecord {
 	readonly scratchArchive?: ArchiveHeld;
 	readonly scratchTaken?: ArchiveNamed & { readonly at: string };
 	readonly scratchKept?: { readonly at: string; readonly why: string };
+	/**
+	 * The parts its scratch came in, as one sum of them and when the
+	 * last went, where the laying that counted every one against its
+	 * done file laid each to its end and took it away
+	 * (scratch-parts-taken.ts): how many, their bytes in all, and the
+	 * SHA-256 over each part's name, bytes and own SHA-256 in order.
+	 */
+	readonly scratchPartsTaken?: PartsTaken;
 	/**
 	 * The whole log its session's file was rolled from, as its done
 	 * file named it, and where it is laid (parent-laid.ts); absent

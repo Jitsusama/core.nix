@@ -53,6 +53,7 @@ import { type OwnHandover, ownSaid } from "./left-own-handover.ts";
 import { countedIn, type Whole, wholeIn } from "./scratch-counted.ts";
 import { packedSaidIn, type StayedNamed } from "./scratch-goes.ts";
 import type { ArchiveSaid } from "./scratch-held.ts";
+import type { PartsSummed } from "./scratch-parts-taken.ts";
 import type { SettleLine } from "./settle.ts";
 import { unlinked } from "./stage.ts";
 import { type TreeLeft, treesLeftIn } from "./trees-left.ts";
@@ -90,8 +91,12 @@ export interface ScratchShed {
 		readonly did: string;
 		readonly why?: string | undefined;
 	}[];
-	/** The archive its landing took, where its word rests a letting-go. */
-	readonly taken?: ArchiveSaid | undefined;
+	/**
+	 * The archive its landing took, where its word rests a letting-go;
+	 * the parts it took, as one sum of them, where the scratch went in
+	 * parts (scratch-parts-taken.ts).
+	 */
+	readonly taken?: ArchiveSaid | PartsSummed | undefined;
 }
 
 /** How many files a scratch held, and their bytes, as one end says it. */
@@ -141,9 +146,11 @@ export interface LeftRecord {
 	readonly counted?: Whole;
 	/**
 	 * The archive its landing held against the scratch it laid, and
-	 * took, where this machine's own copy is that one by bytes and sum.
+	 * took, where this machine's own copy is that one by bytes and sum;
+	 * for a scratch that went in parts, the one sum of the parts it
+	 * took, which this machine's own parts came to.
 	 */
-	readonly taken?: ArchiveSaid;
+	readonly taken?: ArchiveSaid | PartsSummed;
 	/** What its packing left here that is needed. */
 	readonly stayed: StayedHere;
 	/** What its landing didn't lay, and is needed. */
@@ -371,7 +378,7 @@ function crossedLacks(
 	}
 	if (shed.taken === undefined) {
 		return [
-			"Its letting-go names no archive its landing took, so no sum holds what was laid against what left.",
+			"Its letting-go names no archive and no parts its landing took, so no sum holds what was laid against what left.",
 		];
 	}
 	return entryLacks(shed);
@@ -527,7 +534,9 @@ export function recordOf(recording: Recording): LeftRecord {
 			? {}
 			: {
 					taken: {
-						file: said(taken.file, 200),
+						...("file" in taken
+							? { file: said(taken.file, 200) }
+							: { parts: taken.parts }),
 						bytes: taken.bytes,
 						sha256: said(taken.sha256, 64),
 					},

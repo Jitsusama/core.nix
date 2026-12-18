@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { arrivalHomeOf } from "../../../../lib/internal/carry/arrival-home.ts";
 import {
 	type ArrivalRecord,
 	recordArrival,
@@ -65,6 +66,25 @@ const LAID = {
 const partOf = (n: number) => `${SESSION}.scratch.${n}.tar`;
 
 /**
+ * What a landing says it took of `parts` at `at`, their sum counted
+ * here by hand: over each part's name, bytes and own sum in order.
+ */
+function takenOf(
+	parts: readonly { file: string; bytes: number; sha256: string }[],
+	at: number,
+) {
+	const lines = parts.map(
+		(part) => `${part.file}\u0000${part.bytes}\u0000${part.sha256}\n`,
+	);
+	return {
+		parts: parts.length,
+		bytes: parts.reduce((sum, part) => sum + part.bytes, 0),
+		sha256: createHash("sha256").update(lines.join("")).digest("hex"),
+		at: iso(at),
+	};
+}
+
+/**
  * A session that came on ahead of its scratch's two parts, which the
  * node of the machine it left still sends: its arrival's record, as
  * the arrival wrote it, and what lands each part where the node
@@ -89,10 +109,12 @@ async function cameOn(record: Partial<ArrivalRecord> = {}) {
 	/** Arrives, as asked the first time or again; what it was told. */
 	const arrived = async () => {
 		const told: ScratchLaid[] = [];
+		const taken: unknown[] = [];
 		const { whole } = await arriveAt(home, from, undefined, [], {
 			scratchLaid: (laid) => told.push(laid),
+			partsTaken: (said) => taken.push(said),
 		});
-		return { whole, told };
+		return { whole, told, taken };
 	};
 	const { whole, told } = await arrived();
 	const [lacking] = told;
@@ -124,8 +146,8 @@ async function cameOn(record: Partial<ArrivalRecord> = {}) {
 			renameSync(join(sending, partOf(n)), join(into, partOf(n)));
 		},
 		/** One asking of `pi-carry lays`, on a room or off one. */
-		lays: (room = false) =>
-			laysLate({ workspaces, session: SESSION, now: LANDED, room }),
+		lays: (room = false, now = LANDED) =>
+			laysLate({ workspaces, session: SESSION, now, room }),
 	};
 }
 
@@ -213,6 +235,7 @@ describe("a scratch's parts that land after its arrival came on", () => {
 			scratch: LAID,
 			scratchLate: iso(LANDED),
 			scratchParts: 2,
+			scratchPartsTaken: takenOf(one.parts, LANDED),
 		});
 		expect(
 			awaitsArchive(one.workspaces, SESSION, LANDED, true),
@@ -331,6 +354,114 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		expect(
 			laidLateSaid(SESSION, "kestrel", one.scratch, record)?.said,
 		).toContain(`were laid at ${iso(ended)}: 2 files, 12 bytes, `);
+	});
+
+	it("are said home as taken, by one sum of them, with the machine they left, for that machine to let its files go", async () => {
+		const one = await cameOn();
+		one.lands(1);
+		one.lands(2);
+
+		const did = one.lays(true);
+
+		expect(did?.did === "read" && did.late.unsaid).toEqual([]);
+		const home = JSON.parse(
+			readFileSync(arrivalHomeOf(one.scratch, SESSION), "utf8"),
+		);
+		expect(home).toMatchObject({
+			session: SESSION,
+			whole: true,
+			from: "kestrel",
+			scratch: { laid: true, files: 2 },
+			scratchPartsTaken: takenOf(one.parts, LANDED),
+		});
+	});
+
+	it("are not said as taken where they weren't laid, whatever the record said before", async () => {
+		const one = await cameOn({
+			scratchPartsTaken: {
+				parts: 2,
+				bytes: 4096,
+				sha256: "a".repeat(64),
+				at: iso(CAME),
+			},
+		});
+		one.lands(1);
+		mkdirSync(one.into, { recursive: true });
+		writeFileSync(join(one.into, partOf(2)), "x".repeat(2048));
+
+		one.lays(true);
+
+		const home = JSON.parse(
+			readFileSync(arrivalHomeOf(one.scratch, SESSION), "utf8"),
+		);
+		expect(home.scratch).toMatchObject({ laid: false });
+		expect(home.scratchPartsTaken).toBeUndefined();
+		expect(recorded(one.scratch).scratchPartsTaken).toBeUndefined();
+	});
+
+	it("are not said as taken by a laying taken up from a record that says one was laid before it", async () => {
+		const one = await cameOn();
+		one.lands(2);
+		// As a laying stopped after its first part leaves it, and as a
+		// fenced command of the hypha can write it.
+		const carry = JSON.parse(
+			readFileSync(
+				doneFileOf(join(one.scratch, "handover", "kestrel"), SESSION),
+				"utf8",
+			),
+		).at;
+		mkdirSync(join(one.scratch, "arrivals"), { recursive: true });
+		writeFileSync(
+			join(one.scratch, "arrivals", `${SESSION}@kestrel.parts.json`),
+			JSON.stringify({
+				carry,
+				parts: one.parts,
+				next: 1,
+				stands: {
+					archives: 1,
+					files: 1,
+					bytes: 5,
+					stayed: [],
+					stays: [],
+					caches: [],
+				},
+				kept: [],
+			}),
+		);
+
+		one.lays(true);
+
+		const record = recorded(one.scratch);
+		expect(record.scratch, "laid whole, by that record").toMatchObject({
+			laid: true,
+		});
+		expect(record.scratchParts).toBe(2);
+		expect(record.scratchPartsTaken, "it took one part of two").toBeUndefined();
+	});
+
+	it("are said as taken still by an arrival asked again, once a laying took every one", async () => {
+		// Come on after its carry was written, as an arrival is.
+		const came = Date.now();
+		const one = await cameOn({ at: iso(came) });
+		one.lands(1);
+		one.lands(2);
+		one.lays(true, came + 5 * 60_000);
+
+		const again = await one.again();
+
+		expect(again.told).toEqual([LAID]);
+		expect(again.taken).toEqual([takenOf(one.parts, came + 5 * 60_000)]);
+	});
+
+	it("are said as taken by no arrival asked again where none took them before", async () => {
+		const one = await cameOn({ at: iso(Date.now()) });
+		one.lands(1);
+		one.lands(2);
+
+		const again = await one.again();
+
+		expect(again.told).toEqual([LAID]);
+		expect(again.taken).toEqual([]);
 	});
 
 	it("are laid by an arrival asked again once they have landed", async () => {

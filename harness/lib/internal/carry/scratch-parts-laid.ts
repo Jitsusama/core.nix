@@ -31,8 +31,9 @@
  * A part read to its end is taken away at once, by its own name, so
  * a scratch and its parts never stand on the disk whole together:
  * the room a landing needs is the scratch and one part. The machine
- * it left takes its own copy away once this one holds every part,
- * so a part here is the only copy of what it holds. The disk the
+ * it left lets go of the files it packed once this one says it took
+ * every part (scratch-parts-taken.ts), so a part here may come to
+ * be the only copy of what it holds as a file. The disk the
  * scratch lies on is therefore synced once a part is laid to its
  * end (disk-synced.ts), and how far the laying came is written
  * down, flushed too, before the part goes (scratch-parts-record.ts).
@@ -127,6 +128,12 @@ export interface PartsLaying {
 	 * does and each file is flushed; the system's own left out.
 	 */
 	readonly synced?: Synced | false;
+	/**
+	 * Told each part this laying itself counted against its done
+	 * file, laid to its end with nothing of it stayed, and took away,
+	 * as it goes: never one an earlier laying's record says was laid.
+	 */
+	readonly took?: (part: Part) => void;
 }
 
 /** The parts' folder held open, and how it is gone by. */
@@ -509,6 +516,7 @@ function laidFrom(folder: Folder, under: Under): Stayed | undefined {
 		if (holds) continue;
 		try {
 			rmSync(join(folder.within, part.file), { force: true });
+			laying.took?.(part);
 		} catch (error) {
 			const why = `it was laid and couldn't be taken away (${errnoOf(error) ?? messageOf(error)}), so it stays here`;
 			kept.push({ ...also, why });

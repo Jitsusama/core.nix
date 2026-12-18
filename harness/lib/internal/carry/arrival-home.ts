@@ -101,6 +101,14 @@ type ArrivalHome =
 			readonly from?: string;
 			readonly scratchTaken?: ArrivalRecord["scratchTaken"];
 			/**
+			 * The parts its scratch came in, as one sum of them, once the
+			 * laying that counted and laid every one took each away
+			 * (scratch-parts-taken.ts): the machine it left holds its own
+			 * parts against it before it lets go of the files it packed
+			 * them from (settle-scratch-parts.ts).
+			 */
+			readonly scratchPartsTaken?: ArrivalRecord["scratchPartsTaken"];
+			/**
 			 * The trees its carry left on the machine it came from, as its
 			 * done file named them: that machine alone holds what was
 			 * changed in one, and any commit of one that no remote holds.
@@ -193,7 +201,7 @@ export function sayArrivalHome(
 		| "parent"
 		| "parentLaid"
 	> &
-		Partial<Pick<ArrivalRecord, "from" | "scratchTaken">>,
+		Partial<Pick<ArrivalRecord, "from" | "scratchTaken" | "scratchPartsTaken">>,
 	lacking: readonly string[],
 	timed?: Timed,
 ): void {
@@ -226,6 +234,9 @@ export function sayArrivalHome(
 					...(arrival.scratchTaken === undefined
 						? {}
 						: { scratchTaken: arrival.scratchTaken }),
+					...(arrival.scratchPartsTaken === undefined
+						? {}
+						: { scratchPartsTaken: arrival.scratchPartsTaken }),
 					...(arrival.treesLeft === undefined
 						? {}
 						: { treesLeft: arrival.treesLeft }),

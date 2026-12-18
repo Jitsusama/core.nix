@@ -271,6 +271,7 @@ export function arrivals(made: string[]) {
 				| "waitingInto"
 				| "turns"
 				| "scratchLaid"
+				| "partsTaken"
 				| "parentCame"
 				| "treesLeft"
 				| "fenceFor"

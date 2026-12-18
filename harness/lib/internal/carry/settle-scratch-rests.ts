@@ -9,12 +9,17 @@
  * earlier than the done file, and says the scratch was laid whole
  * and its archive taken by name, bytes and SHA-256; and the done
  * file names that one archive, nothing that stayed and is needed,
- * and no part that crossed ahead or apart. Every other reading says
- * why it rests nothing, in a line whoever asked can act on.
+ * and no part that crossed ahead. Where the done file names the
+ * parts the scratch went in and no archive (scratch-parts.ts), the
+ * word rests one only where it says every part was taken, as the
+ * one sum of them the done file's own list comes to
+ * (scratch-parts-taken.ts). Every other reading says why it rests
+ * nothing, in a line whoever asked can act on.
  *
  * The word is a claim a fenced command of the hypha can write on the
  * machine landed on. What it names is still to be held against this
- * machine's own copy of the archive, which is what ties it to bytes.
+ * machine's own copy of the archive, or its own parts, which is
+ * what ties it to bytes.
  */
 
 import { isMachineName } from "../machine/machine.ts";
@@ -26,18 +31,34 @@ import type { Handover } from "./handover.ts";
 import { packedSaidIn } from "./scratch-goes.ts";
 import { type ArchiveSaid, quoted } from "./scratch-held.ts";
 import { archiveNamedIn } from "./scratch-laid.ts";
+import { partsNamedIn } from "./scratch-parts.ts";
+import {
+	type PartsTaken,
+	partsSummed,
+	partsTakenIn,
+} from "./scratch-parts-taken.ts";
 import { archiveIn, laidWhole } from "./scratch-taken.ts";
 
 /** A SHA-256 as a record writes one. */
 const SUM = /^[0-9a-f]{64}$/;
 
 /** What a landing's word gives a letting-go to rest on. */
-export interface Rests {
+export type Rests = {
 	/** The machine the session landed on, as its node was proved. */
 	readonly on: string;
-	/** The archive that machine held against the scratch it laid, and took. */
-	readonly taken: ArchiveSaid & { readonly at: string };
-}
+} & (
+	| {
+			/** The archive that machine held against the scratch it laid, and took. */
+			readonly taken: ArchiveSaid & { readonly at: string };
+	  }
+	| {
+			/**
+			 * The parts that machine counted, laid and took, as one sum,
+			 * which is the sum of the parts this carry's done file names.
+			 */
+			readonly partsTaken: PartsTaken;
+	  }
+);
 
 /**
  * Whether `handed` reads as what a landing's node hands: the machine
@@ -155,6 +176,12 @@ export function restsOn(
 			why: `${on} names a file it left unlaid in no way that places it in this scratch, so which entry holds it can't be told.`,
 		};
 	}
+	if (typeof partsNamedIn(done) === "object" && !archiveNamedIn(done)) {
+		const partsTaken = inPartsOn(done, on, arrival.scratchPartsTaken);
+		return typeof partsTaken === "string"
+			? { why: partsTaken }
+			: { on, partsTaken };
+	}
 	const taken = archiveIn(arrival.scratchTaken);
 	const shaped =
 		taken !== undefined &&
@@ -174,7 +201,7 @@ export function restsOn(
 	const name = archiveNamedIn(done);
 	if (name === undefined) {
 		return {
-			why: "This carry's done file names no one archive the scratch went in, as one that crossed in parts doesn't, so none can be held against what landed.",
+			why: "This carry's done file names no one archive the scratch went in, nor parts as a carry writes them, so none can be held against what landed.",
 		};
 	}
 	if (name !== taken.file) {
@@ -182,12 +209,50 @@ export function restsOn(
 			why: `${on} took an archive of another name than this carry's done file gives its own.`,
 		};
 	}
-	const said = packedSaidIn(scratch);
-	if (said === undefined) {
-		return {
-			why: "This carry's done file doesn't say what of the scratch stayed here, so whether something needed did can't be told.",
-		};
-	}
-	const needed = neededIn(said, "This carry's done file");
+	const needed = neededHere(done);
 	return needed === undefined ? { on, taken } : { why: needed };
+}
+
+/**
+ * Why what the done file `done` says stayed on this machine keeps
+ * its scratch: that it doesn't say, or what it says is needed.
+ */
+function neededHere(done: Handover): string | undefined {
+	const said = packedSaidIn(done.scratch);
+	if (said === undefined) {
+		return "This carry's done file doesn't say what of the scratch stayed here, so whether something needed did can't be told.";
+	}
+	return neededIn(said, "This carry's done file");
+}
+
+/**
+ * What `said`, the word of the machine `on` of the parts it took,
+ * gives a letting-go of the carry `done`, whose done file names
+ * parts and no archive: that word, where it is the one sum the done
+ * file's own list of parts comes to, or why it gives none.
+ */
+function inPartsOn(
+	done: Handover,
+	on: string,
+	said: unknown,
+): PartsTaken | string {
+	const { scratch } = done;
+	if (isRecord(scratch) && scratch.ahead !== undefined) {
+		return "Part of the scratch crossed ahead of the carry, and nothing here holds that part against what landed.";
+	}
+	const taken = partsTakenIn(said);
+	if (taken === undefined) {
+		return `${on} doesn't say that one laying there counted every part of the scratch against its done file, laid each and took it away, as one sum of them and when, so nothing says the scratch is whole there.`;
+	}
+	const parts = partsNamedIn(done);
+	const own = typeof parts === "object" ? partsSummed(parts) : undefined;
+	const one =
+		own !== undefined &&
+		own.parts === taken.parts &&
+		own.bytes === taken.bytes &&
+		own.sha256 === taken.sha256;
+	if (!one) {
+		return `${on} took other parts, by their count, their bytes or the sum of their sums, than this carry's done file names.`;
+	}
+	return neededHere(done) ?? taken;
 }
