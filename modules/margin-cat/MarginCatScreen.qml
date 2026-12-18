@@ -2342,6 +2342,12 @@ PanelWindow {
             held: window.holding,
             landed: window.landedOn !== null,
             riding: window.carry !== null,
+            // Her own window moved with her on it and she's on the ride
+            // that opens her walk to her seat there, at its place each
+            // frame: the row beside her goes with it (the ledge's rides()).
+            borne: window.going !== null && window.going.kind === undefined
+                && (window.stepped === null ? window.going.beats[0]?.name === "rides"
+                    : window.stepped.beat === "rides"),
             sliding: window.sliding,
             back: window.rodeBack
         })
