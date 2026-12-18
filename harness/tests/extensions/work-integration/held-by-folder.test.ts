@@ -43,9 +43,9 @@ const record = (key: string, path: string): HeldTree => ({
 function linked(): { readonly real: string; readonly byLink: string } {
 	const real = join(root, "trees", "one", "src");
 	mkdirSync(real, { recursive: true });
-	mkdirSync(join(root, "home", "world"), { recursive: true });
-	symlinkSync(join(root, "trees"), join(root, "home", "world", "trees"));
-	return { real, byLink: join(root, "home", "world", "trees", "one", "src") };
+	mkdirSync(join(root, "home", "wharf"), { recursive: true });
+	symlinkSync(join(root, "trees"), join(root, "home", "wharf", "trees"));
+	return { real, byLink: join(root, "home", "wharf", "trees", "one", "src") };
 }
 
 describe("a held tree named by its folder", () => {
@@ -74,7 +74,7 @@ describe("a held tree named by its folder", () => {
 	it("is found by the name a listing prints, with home written short", () => {
 		const { real, byLink } = linked();
 		vi.stubEnv("HOME", join(root, "home"));
-		const short = "~/world/trees/one/src";
+		const short = "~/wharf/trees/one/src";
 
 		expect(
 			heldByName([record("carried-one", byLink)], short)?.identity.key,
@@ -102,7 +102,7 @@ describe("a held tree named by its folder", () => {
 		vi.stubEnv("HOME", join(root, "elsewhere"));
 
 		expect(
-			heldByName([record("carried-one", byLink)], "~/world/trees/one/src"),
+			heldByName([record("carried-one", byLink)], "~/wharf/trees/one/src"),
 		).toBeUndefined();
 	});
 

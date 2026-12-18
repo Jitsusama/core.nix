@@ -82,8 +82,10 @@
  * this machine's logs and by the presences it holds (`cell-load.ts`),
  * then what the most-addressed cells were sent that day, by what it
  * asks of them, and how much of the day a program wrote
- * (`talk-sorted.ts`), and which hyphae a cell is on stand with no
- * end, as keeper, owner or lead (`hyphae-standing.ts`).
+ * (`talk-sorted.ts`), which hyphae a cell is on stand with no
+ * end, as keeper, owner or lead (`hyphae-standing.ts`), and how many
+ * lines he typed that day asked a cell where it stands, what holds it
+ * or what it is for (`asks-of-cells.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -117,6 +119,7 @@ import {
 import { stateDir } from "../lib/internal/paths.ts";
 import { toldLedgerTools } from "../lib/ledger/index.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
+import { askedOfDay, askedRealmSection } from "./asks-of-cells.ts";
 import { asksOffered, asksRealmSection } from "./asks-of-realm.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
@@ -330,7 +333,8 @@ export async function measure(opts: {
 
 /**
  * What a day's measure ends on: each cell's load, what the busiest
- * cells were sent, the runs across machines, what each node's judge let leave the machine, the cells
+ * cells were sent, the hyphae that stand with no end, the lines that
+ * asked a cell where it stands, the runs across machines, what each node's judge let leave the machine, the cells
  * started, the overlaps between cells, the recalls that named a record another machine keeps,
  * what sessions were told of their own record,
  * and the counts written where a run from another machine may read
@@ -351,12 +355,15 @@ async function daysEnd(
 	const talk = talkOfDay(day);
 	const told = toldOfDay(day);
 	const standing = await standingOfDay(day, { now });
+	const asked = askedOfDay(day);
 	return [
 		(await loadSection(now)).trimEnd(),
 		"",
 		talk.section.trimEnd(),
 		"",
 		standing.section.trimEnd(),
+		"",
+		asked.section.trimEnd(),
 		"",
 		runs.section.trimEnd(),
 		"",
@@ -377,6 +384,7 @@ async function daysEnd(
 				left.counted,
 				talk.counted,
 				standing.counted,
+				asked.counted,
 				told.counted,
 				...above,
 			],
@@ -536,12 +544,13 @@ export function strayArguments(args: readonly string[]): string[] {
 
 /**
  * The realm's `day`, each count read from every machine: the waits
- * on one named cell or machine, then the asks that reached the
- * person.
+ * on one named cell or machine, the asks that reached the person,
+ * then his lines that asked a cell where it stands.
  */
 async function realmOfDay(day: string): Promise<string> {
 	const waits = await realmSection(day);
-	return `${waits.trimEnd()}\n\n${await asksRealmSection(day)}`;
+	const asks = await asksRealmSection(day);
+	return `${waits.trimEnd()}\n\n${asks.trimEnd()}\n\n${await askedRealmSection(day)}`;
 }
 
 async function main(): Promise<void> {

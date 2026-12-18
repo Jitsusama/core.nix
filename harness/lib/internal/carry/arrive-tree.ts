@@ -10,7 +10,9 @@
  * remotes it names, the bundle's commits, checked out on its branch at
  * its head, and given its changes. A folder already there with another
  * origin or work of its own is refused, never written over; and so is a
- * branch here holding commits the carried one lacks. A tree that already
+ * branch here holding commits the carried one lacks, save the arriving
+ * session's own, standing where it left it, which gives way
+ * ([`left-here.ts`](left-here.ts)). A tree that already
  * stands as carried is left as it is, so arriving again does no harm.
  * Trees cut from one checkout are each cut alone and then given their
  * commits and files beside one another ([`cut-beside.ts`](cut-beside.ts)).
@@ -63,6 +65,7 @@ import { type Cut, cutFrom, uncut } from "./cut.ts";
 import { cutOf } from "./cut-beside.ts";
 import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
+import { type GivesWay, givesWay, type LeftArriving } from "./left-here.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDED, gitIn, saidOf, timed, type ViewGit } from "./origin-view.ts";
 import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
@@ -116,6 +119,13 @@ export interface TreeLine extends BranchesCame {
 	 * another account to enter (tree-top.ts).
 	 */
 	readonly topShut?: string;
+	/**
+	 * For a tree whose branch stood here where its session's own
+	 * leaving of this machine left it, holding commits the carried one
+	 * lacks: the ref the commit it stood at is kept under, the branch
+	 * having been moved to what was carried (left-here.ts).
+	 */
+	readonly gaveWay?: string;
 }
 
 /**
@@ -202,10 +212,15 @@ interface Here {
 		seen: string | undefined,
 		builtOn: boolean,
 	) => string | undefined;
+	/**
+	 * Asks a branch here that holds commits the carried one lacks to
+	 * give way (left-here.ts); left out, every such branch stays.
+	 */
+	readonly gives?: GivesWay;
 }
 
 /** What an arrival is handed of this machine for the trees it makes. */
-export interface TreesArriving {
+export interface TreesArriving extends LeftArriving {
 	/** The session asked to arrive, which a fence is laid for. */
 	readonly session: string;
 	/**
@@ -246,9 +261,10 @@ export function treesHere(
 	named: FenceKind | undefined,
 	holding: Holding | undefined,
 	written: <T>(work: () => Promise<T>) => Promise<T>,
-): Pick<Here, "room" | "inFence" | "strict" | "stopped" | "grants"> {
+): Pick<Here, "room" | "inFence" | "strict" | "stopped" | "grants" | "gives"> {
 	const fence = arriving.fenceFor?.(arriving.session, named);
 	return {
+		gives: givesWay(arriving, holding),
 		room: arriving.room,
 		inFence: fence?.at,
 		strict: fence?.strict,
@@ -401,6 +417,18 @@ async function stoodAsCarried(
 	// Inside its session's fence where one is laid, its other branches too.
 	const git = readied.git;
 	const along = () => branchesArrive(git, tree, from);
+	// The ref a branch here that gave way is kept under, once it has.
+	let gaveWay: string | undefined;
+	const { gives } = here;
+	const way =
+		gives === undefined || readied.kind !== "fetched"
+			? undefined
+			: async (local: string) => {
+					const gave = await gives(git, tree, path, local);
+					if ("stays" in gave) return gave.stays;
+					gaveWay = gave.ref;
+					return undefined;
+				};
 	if (readied.kind === "already") {
 		return { ...line, ...(await along()), did: "fetched" };
 	}
@@ -421,12 +449,20 @@ async function stoodAsCarried(
 			: ALONE;
 	const why =
 		unsparse ??
-		(await settleTree(git, tree, from, here.left, shared)) ??
+		(await settleTree(git, tree, from, here.left, shared, way)) ??
 		(made && tree.sparse?.cone === true
 			? await openWhereStood(git.run, git.said, path)
 			: undefined);
+	// Named only where the branch moved, on a tree refused after it too:
+	// a checkout that failed once the ref was made left it where it stood.
+	const on = `refs/heads/${tree.branch}`;
+	const moved =
+		gaveWay !== undefined &&
+		(why === undefined ||
+			(await git.said("rev-parse", "--verify", "-q", on)) === tree.head);
+	const gave = moved ? { gaveWay } : {};
 	if (why === undefined) {
-		const came = { ...line, ...(await along()) };
+		const came = { ...line, ...(await along()), ...gave };
 		if (readied.kind === "cut") return { ...came, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
 			? { ...came, did: readied.kind, unsure: readied.unsure }
@@ -457,7 +493,7 @@ async function stoodAsCarried(
 	// What was written down of it for a fence goes with it.
 	const fenced = readied.kind === "cloned" && here.inFence !== undefined;
 	if (fenced && atPlace === undefined) await here.grants?.drop(path);
-	return { ...line, did: "refused", why: andLeft(why, atPlace) };
+	return { ...line, ...gave, did: "refused", why: andLeft(why, atPlace) };
 }
 
 /**
@@ -712,6 +748,7 @@ async function settleTree(
 	from: string,
 	left: () => number,
 	shared: Shared,
+	givesWay?: (local: string) => Promise<string | undefined>,
 ): Promise<string | undefined> {
 	return (
 		(await takeCommits(git, tree, from, left, shared.fetching)) ??
@@ -720,6 +757,7 @@ async function settleTree(
 			tree,
 			from,
 			await manyHands(git, undefined, shared.sharing),
+			givesWay,
 		))
 	);
 }

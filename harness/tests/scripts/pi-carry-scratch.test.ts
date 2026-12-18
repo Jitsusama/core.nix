@@ -106,7 +106,10 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 			stayed: [],
 			stayedNeeded: 1,
 			packed: {
-				stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+				stayed: [
+					{ path: ".env", why: "a hidden name", needed: true, bytes: 8 },
+				],
+				stayedNeededBytes: 8,
 			},
 		};
 		expect(

@@ -147,7 +147,7 @@ describe("a tree arriving in a room's shared trees", () => {
 	});
 
 	it("is taken directly within the trees too", async () => {
-		const { room, from, head } = await carriedToRoom(["world", "trees", "app"]);
+		const { room, from, head } = await carriedToRoom(["wharf", "trees", "app"]);
 
 		const { whole } = await arriveOn(made, room, from);
 
@@ -456,7 +456,7 @@ describe("a tree a room's shared trees don't take", () => {
 
 	it("is taken out again where its place comes to lead out of the room's trees while it is made", async () => {
 		const { room, from } = await carriedToRoom();
-		const link = join(room.home, "world", "trees");
+		const link = join(room.home, "wharf", "trees");
 		const elsewhere = folder(made, "elsewhere");
 
 		const { whole, why } = await arriveOn(made, room, from, {
@@ -478,7 +478,7 @@ describe("a tree a room's shared trees don't take", () => {
 	// git is never run in it to see.
 	it("reads nothing of a folder its place came to lead to outside the room's trees while it was made", async () => {
 		const { room, from } = await carriedToRoom();
-		const link = join(room.home, "world", "trees");
+		const link = join(room.home, "wharf", "trees");
 		const elsewhere = folder(made, "elsewhere");
 		mkdirSync(join(elsewhere, "app", "src"), { recursive: true });
 
@@ -503,8 +503,8 @@ describe("a tree a room's shared trees don't take", () => {
 	it("is taken out again where its place comes to lead to another the room would take", async () => {
 		const origin = await bareOrigin(made);
 		const room = await roomOf(made, origin);
-		const { from } = await carriedFrom(made, origin, ["world", "trees", "src"]);
-		const link = join(room.home, "world", "trees");
+		const { from } = await carriedFrom(made, origin, ["wharf", "trees", "src"]);
+		const link = join(room.home, "wharf", "trees");
 
 		const { whole, why } = await arriveOn(made, room, from, {
 			before: (args) => {

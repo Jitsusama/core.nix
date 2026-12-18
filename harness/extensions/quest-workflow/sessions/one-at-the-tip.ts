@@ -16,10 +16,11 @@
  * A handover is no second session. A carry arrives as the session it
  * carried, and a session is never counted against itself; a regrow
  * carries on a session that ended; and one that ended is not live.
- * Only a session shown live counts: one its record reads live here
- * (session-liveness.ts), or a cell whose presence says it extends the
- * hypha and whose machine or node says it is there, running or parked
- * (lib/mesh/on-quest.ts). The lanes that pained him stood on machines
+ * Only a session shown live counts, as at-the-tip.ts judges it: one
+ * its record reads live here (session-liveness.ts), or a cell whose
+ * presence says it extends the hypha and whose machine or node says
+ * it is there, running or parked (lib/mesh/on-quest.ts). The lanes
+ * that pained him stood on machines
  * beside their lead's, where a record's process can't be probed and
  * only presence says who is there. A presence outlives its session,
  * so one that says it ended, one whose process is gone and one that
@@ -38,11 +39,6 @@ import {
 	deriveLiveness,
 	type SessionView,
 } from "../../../lib/internal/quest/sessions/session-liveness.ts";
-import {
-	asMachineSays,
-	type LivenessAsked,
-} from "../../../lib/mesh/on-quest.ts";
-import type { Presence } from "../../../lib/mesh/presence.ts";
 import { startFromARoom } from "../../../lib/mesh/rooms-road.ts";
 import { buildSessionSnapshot } from "../liveness.ts";
 import { getQuestEntry } from "../lookup.ts";
@@ -56,7 +52,7 @@ import {
 	refuse,
 } from "../verbs/shared.ts";
 import { isThisMachine } from "../verbs/spawn-held.ts";
-import { presencesHere } from "../window-place.ts";
+import { liveAtTip, type PresentCell, presentCells } from "./at-the-tip.ts";
 
 /** What each verb did not do, and how its ramus is then taken up. */
 const VERBS = {
@@ -70,40 +66,6 @@ const VERBS = {
 	},
 } as const;
 
-/** A cell present on the mesh, as far as a tip is read from it. */
-export type PresentCell = Pick<Presence, "session" | "quest">;
-
-/**
- * The cells a tip is read from, among the presences this machine
- * holds: each that says it extends `hypha` and is surely there, as
- * the machine or its node says, and each that says another hypha or
- * none, which shows a session moved on. One that says `hypha` and has
- * ended, is gone or can't be told is left out. None where the
- * presences can't be read, which shows nobody live.
- */
-export async function presentCells(
-	hypha: string,
-	everyone: () => readonly Presence[] = presencesHere,
-	asked: LivenessAsked = asMachineSays(),
-): Promise<readonly PresentCell[]> {
-	try {
-		const all = everyone();
-		const here = all.filter((one) => one.quest === hypha && !one.ended);
-		const sure = new Set<string>();
-		if (here.length > 0) {
-			const { present } = await asked.census(all);
-			const there = new Set(present.map((one) => one.session));
-			for (const one of here)
-				if (there.has(one.session) && (await asked.liveness(one)) === "present")
-					sure.add(one.session);
-		}
-		return all.filter((one) => one.quest !== hypha || sure.has(one.session));
-	} catch {
-		// An unreadable presence shows no cell live, so the hypha is not locked.
-		return [];
-	}
-}
-
 /**
  * What a tip is read by, where a call says other than what this
  * machine reads of itself.
@@ -111,7 +73,7 @@ export async function presentCells(
 export interface TipRead {
 	/** The session the call takes up, by its id, where it has one. */
 	readonly taken?: object;
-	/** The cells the tip is read from ({@link presentCells}); none read as none. */
+	/** The cells the tip is read from (at-the-tip.ts's presentCells); none read as none. */
 	readonly present?: readonly PresentCell[];
 	/** This machine's name. */
 	readonly here?: string;
@@ -125,12 +87,9 @@ export interface TipRead {
  * hypha, or the session the call takes up is one that does, so no
  * second one starts. A refused `inoculate` ends on the room's `road`
  * where there is one, since a ramus can't be inoculated from a room,
- * and otherwise on the ramus to germinate. A record that reads live
- * counts for nothing where its session's own presence says it extends
- * another hypha or none: it retracted, and its record stands as it
- * was. A live record with no presence at all still counts, since its
- * process runs. The machine that read them is named first, since another may
- * read them otherwise. A session's id is its record's word or its
+ * and otherwise on the ramus to germinate. Who is live is
+ * at-the-tip.ts's to say (liveAtTip). The machine that read them is
+ * named first, since another may read them otherwise. A session's id is its record's word or its
  * presence's, so it is quoted.
  */
 export function secondAtTip(
@@ -141,17 +100,7 @@ export function secondAtTip(
 ): string | undefined {
 	const { taken, road, present = [] } = read;
 	const here = read.here ?? hostname().split(".")[0] ?? "";
-	const left = new Set(
-		present.filter((one) => one.quest !== hypha).map((one) => one.session),
-	);
-	const live = [
-		...new Set([
-			...sessions
-				.filter((one) => one.liveness === "live" && !left.has(one.id))
-				.map((one) => one.id),
-			...present.filter((one) => one.quest === hypha).map((one) => one.session),
-		]),
-	];
+	const live = liveAtTip(hypha, sessions, present);
 	const [first] = live;
 	if (first === undefined) return undefined;
 	const reached = taken !== undefined && "id" in taken ? taken.id : undefined;

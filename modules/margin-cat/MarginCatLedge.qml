@@ -498,7 +498,8 @@ Item {
             up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
         // The row's fall waits on no blink: she falls at once as a row
         // closes under her, and the row is one piece with her.
-        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
+        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing))
+            || (up && Grounds.lingers(home, laidAt, doing)));
         if ((!read && grounds(now, held)) || held)
             return;
         // Caught as she walked off, she rides the scroll that caught her,
@@ -609,7 +610,8 @@ Item {
             Object.assign(laidOn({ x: bent.x, y: bent.y }), { column: bent.column }),
             stands.puppy?.set === "laden" ? stands.puppy
                 : stands.puppy && { x: Mail.OVER, faces: -1 },
-            { tiles: bent.tiles, perch: perch ?? drawnOn }) : null;
+            { tiles: bent.tiles, perch: perch ?? drawnOn,
+                floor: Grounds.floor(across, height) }) : null;
         const hops = found ?? (there && leapt?.to === Waits.named(bent)
             && !(set.here && finds) ? leapt.hops : null);
         leapt = hops === null ? null : { to: Waits.named(bent), hops };
@@ -625,7 +627,8 @@ Item {
         const lands = hops !== null && (set.here || Waits.landed(now.place, bent, wide));
         const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
-            : Waits.named(to) + (hops === null || lands ? "" : " waits");
+            : Waits.named(to) + (hops === null || lands ? ""
+                : hops.legs[0].falls ? " waits to drop" : " waits");
         const chase = along === null || along === "sets" ? null : Object.assign({
             her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? to.left - (Date.now() - heard.at) : 0

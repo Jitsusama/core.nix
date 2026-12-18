@@ -10,7 +10,8 @@
 # copy signed by another key is not kept, a call rests the copy and a
 # silent machine stands the keeper down, a stale copy fails the check, a
 # line of either list no run wrote and an ask in other words reach no
-# shell, and roots too large or a keeper with no room get nothing.
+# shell, a machine that lost its own list makes and removes nothing, and
+# roots too large or a keeper with no room get nothing.
 #   bash reads-back-what-it-sealed.sh SECOND_COPY SECOND_COPY_KEEP
 set -euo pipefail
 
@@ -236,6 +237,21 @@ done
 [[ $(echo "have x.tar.zst.age; touch laid-by-another 1 0" | SSH_ORIGINAL_COMMAND=owed ends "${program}" serve "${settings}") == 64 ]] ||
   fail "serve took a line of what is held that isn't the keeper's: $(<"${here}/said")"
 [[ -z $(find "${here}" . -name 'laid-by-another*') ]] || fail "words of another's were run"
+
+# A machine that lost its own list, as one installed anew on another
+# drive, counts none of what the keeper holds, and those are the only
+# copies there are: it makes no copy, so the keeper removes none, and
+# its check fails until the list is back or the copies are set aside.
+only=$(find "${far}" -name '*-full.tar.zst.age')
+mv "${here}/state" "${here}/state-lost"
+[[ $(fetches) == 1 ]] || fail "a run went on with a machine that lost its list: $(<"${here}/said")"
+grep -q "counts none" "${here}/said" || fail "the machine didn't say it counts none of what is kept: $(<"${here}/said")"
+[[ $(copies) == 1 && -e ${only} ]] || fail "a machine that lost its list changed what the keeper holds: $(ls "${far}")"
+[[ $(ends "${program}" check "${settings}") == 1 ]] || fail "the check passed on a machine that lost its list"
+rm -rf "${here}/state"
+mv "${here}/state-lost" "${here}/state"
+[[ $(fetches) == 0 && $(copies) == 1 ]] || fail "the run after the list came back failed: $(<"${here}/said")"
+[[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with the list back: $(<"${here}/said")"
 
 # Roots past a full copy's bound are not sent.
 settings_with 100

@@ -147,7 +147,10 @@ in
             "${config.xdg.stateHome}/cadence/core.git"
             # Where pi-packages installs the harness, its commit and a mirror
             # of its history, so a landing of the harness's waits until it's
-            # installed.
+            # installed: one of core's whose merge moved files under harness/
+            # too, which the install's commit is looked up in core's clone
+            # for. Where the install can't be read, such a landing is held
+            # off To Try and counted in the journal, not let through.
             "--harness"
             config.jitsusama.pi-packages.harness.install
             # The integration's record of switches, a line each saying when

@@ -30,6 +30,7 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
+import { isKindHanded, KIND_HANDED } from "../../../../lib/roles/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -142,6 +143,63 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	if (!dir) throw new Error(`no folder for ${made}`);
 	const readme = readFileSync(join(dir, "README.md"), "utf8");
 	expect(readme, "the session is on the quest it made").toContain(SESSION);
+});
+
+// The kind chooses what the session runs on, and a model changed under
+// an answer writes the whole context anew, so whoever moves the session
+// is waited out before its first words go.
+it("says the kind of work its seed hands over, and waits out the move before the sprout's words go", async () => {
+	process.env[SEED] = JSON.stringify({
+		v: 1,
+		words: "the work",
+		id: "S92",
+		kind: "find",
+	});
+	const pi = fakePi();
+	const handed: unknown[] = [];
+	// The move, which this test ends itself once it has seen the start
+	// stand waiting on it.
+	let moved: () => void = () => {};
+	const move = new Promise<void>((done) => {
+		moved = done;
+	});
+	pi.events.on(KIND_HANDED, (said) => {
+		if (!isKindHanded(said)) return;
+		handed.push({ kind: said.kind, role: said.role });
+		said.moves.push(move);
+	});
+	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	const budgets = { keep: async () => undefined, forget: () => undefined };
+	followSessionLife(pi, state, budgets as unknown as BudgetKeeper, undefined);
+	const [start] = pi.recorded.handlers.get("session_start") ?? [];
+	const [discover] = pi.recorded.handlers.get("resources_discover") ?? [];
+	const ctx = startIn(tmpRoot);
+	let started = false;
+	const starting = withSession(SESSION, async () => {
+		await start?.({ type: "session_start", reason: "startup" }, ctx);
+		started = true;
+		await discover?.({ type: "resources_discover" }, ctx);
+	});
+
+	await vi.waitFor(() =>
+		expect(handed, "what was said on the bus").toEqual([
+			{ kind: "find", role: "find" },
+		]),
+	);
+	// A start that did not wait would have made its hypha by now: making
+	// one writes files, and this pause gives those writes many turns.
+	await new Promise((turns) => setTimeout(turns, 50));
+	expect(started, "whether the start went on before the move").toBe(false);
+	expect(
+		discoverQuests(join(tmpRoot, "quests")).index.quests.size,
+		"the hyphae made before the move",
+	).toBe(0);
+	expect(pi.recorded.sentAsUser, "the words sent before the move").toEqual([]);
+
+	moved();
+	await starting;
+
+	await vi.waitFor(() => expect(pi.recorded.sentAsUser).toHaveLength(1));
 });
 
 it("keeps the person's ask its node says, taken by the very words it sends", async () => {

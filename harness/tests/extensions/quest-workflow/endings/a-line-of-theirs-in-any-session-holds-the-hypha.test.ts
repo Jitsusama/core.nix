@@ -1,7 +1,9 @@
 /**
  * A hypha a cell asked for is held as the person's where a line of
- * their own stands in the log of any session on it, and not only in
- * the log of the session that closes it.
+ * their own stands in the log of another session on it, and by the
+ * newest line they typed in the session that closes it only where
+ * that line has no finished reply: one that has is delivered, and
+ * the work is its asker's.
  *
  * A hypha's record names its asker for good, so the closing session's
  * log was read for a line of theirs as it closed. Work they took up
@@ -104,6 +106,7 @@ async function aCellsHypha() {
 					? { role: "user", content: line }
 					: {
 							role: "assistant",
+							stopReason: "stop",
 							content: [{ type: "text", text: line.replied }],
 						};
 			log.appendMessage({
@@ -448,9 +451,9 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		expect(row()?.asked).not.toContain("after it asked");
 	});
 
-	it("retires on the session's word where their one line in the session that closes it is a plain yes to what it asked", async () => {
+	it("retires on the session's word where their one line in the session that closes it is a plain yes that had its finished reply", async () => {
 		const { state, row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([ASKED_THEM, "yes"]);
+		closingSaid([ASKED_THEM, "yes", { replied: "Mended." }]);
 
 		succeeded(await retire());
 
@@ -458,24 +461,32 @@ describe("a cell's hypha whose other session the person only answered", () => {
 		expect(row(), "a row was raised on an answer").toBeUndefined();
 	});
 
-	it("is held by other words in the session that closes it after it asked", async () => {
-		const { row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([ASKED_THEM, "the near one"]);
+	// A line of theirs in a session a cell asked for is not their ask of
+	// its work: it is delivered once its run ends on a finished reply.
+	it("retires on the session's word where a line of theirs in the session that closes it had its finished reply", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([THEIRS, { replied: "Mended." }]);
 
-		const held = await retire();
+		succeeded(await retire());
 
-		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("after it asked you something, at ");
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a delivered line").toBeUndefined();
 	});
 
-	it("is held by a line of theirs in the session that closes it, no ask standing", async () => {
-		const { row, retire, closingSaid } = await aCellsHypha();
-		closingSaid([{ replied: "The gate is green." }, THEIRS]);
+	it("is held where the newest line they typed in the session that closes it has no finished reply, and says so", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([THEIRS, { replied: "Mended." }, "and the near one"]);
 
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(state.questStatus).not.toBe("retired");
+		expect(refused(held).guidance).toContain(
+			"The newest line the person typed in the session of",
+		);
+		expect(row()?.asked).toContain(
+			"since the newest line you typed in its session got no finished reply",
+		);
 	});
 
 	it("is held by a line of theirs that follows their answer", async () => {

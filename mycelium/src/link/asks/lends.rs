@@ -151,7 +151,7 @@ fn lent_by_node(node: PathBuf, (here, from): (String, String), lend: Lend) -> mp
         let asked = async {
             let stream = tokio::net::UnixStream::connect(&node).await;
             let (reading, mut writing) = stream.map_err(unasked)?.into_split();
-            let asking = crate::wire::Request::LendBeside { from, lend };
+            let asking = crate::wire::Request::LendBeside(crate::wire::LendBeside { from, lend });
             let mut line = serde_json::to_string(&asking).map_err(|error| error.to_string())?;
             line.push('\n');
             writing.write_all(line.as_bytes()).await.map_err(unasked)?;

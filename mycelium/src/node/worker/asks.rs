@@ -111,8 +111,9 @@ pub(super) enum Asked {
     Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
-    /// A run on a worker beside this one ([`run::Running`]).
-    Run(run::Running),
+    /// A run on a worker beside this one ([`run::Running`]), kept
+    /// apart since it is by far the widest of what is asked.
+    Run(Box<run::Running>),
     /// The asker's own session carried to a worker beside this one, as the
     /// first and only ask of a connection of its own ([`carry::Carrying`]).
     CarryOwn(carry::Carrying),

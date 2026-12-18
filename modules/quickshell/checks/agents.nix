@@ -763,7 +763,9 @@ in
   # what it takes, and his words answer it, a choice by its label or value or
   # his own where it takes them, reading sent, then answered or working, or not
   # delivered and why, as modules/quickshell/tests/talk-answers.qml holds
-  # launcher/TalkAnswers.js and launcher/TalkReceipts.js to in Qt's own engine;
+  # launcher/TalkAnswers.js and launcher/TalkReceipts.js to in Qt's own engine,
+  # with his words refused for naming a want replaced, which one Return sends on
+  # as a line and never twice (launcher/TalkSentOn.js);
   # and the id an answer's talk is minted by is one its recogniser knows, by a
   # table of ids at the edges of the agents daemon's rule
   # (launcher/AnswerIds.js).
@@ -778,6 +780,7 @@ in
         "launcher/ForYouAsks.js"
         "launcher/TalkAnswers.js"
         "launcher/TalkReceipts.js"
+        "launcher/TalkSentOn.js"
       ]}
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen

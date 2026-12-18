@@ -26,6 +26,13 @@ import { isThinkingLevel, type ThinkingLevel } from "../thinking/index.ts";
 /** The provider a role is listed under, as a model's name: `role/find`. */
 export const ROLE_PROVIDER = "role";
 
+/**
+ * The entry a session's log keeps of the role it was started under:
+ * written once, before its first request, by whoever moved it onto
+ * what the role runs on. Its `role` is the role's name.
+ */
+export const ROLE_ENTRY = "started-on-role";
+
 /** The roles, and the work each is for. */
 export const WORK_ROLES = {
 	build: "change code, plan, review a change, or research that must be right",
