@@ -116,3 +116,44 @@ async fn a_lane_that_ended_a_turn_since_it_was_asked_is_ended_then() {
     let unanswered = crate::lines::said_holding("ended no turn within");
     assert_eq!(unanswered, [""; 0], "and no wait ran out");
 }
+
+/// Has the hold `e0d4` in `held` say it began `seconds` ago.
+fn began_ago(held: &Path, seconds: i64) {
+    let record = held.join("e0d4.json");
+    let kept = fs::read_to_string(&record).expect("its record reads");
+    let mut kept: Value = serde_json::from_str(&kept).expect("its record is JSON");
+    let since = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+    kept["since"] = json!(since.to_string());
+    fs::write(record, kept.to_string()).expect("its record is written");
+}
+
+// A start put right is ended at once: a lane a minute old that
+// landed nothing has nothing to say, and asking it costs a turn.
+#[tokio::test]
+async fn a_lane_begun_a_minute_ago_that_landed_nothing_is_asked_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, _let_go) = holding(dir.path(), &store, true);
+    began_ago(&skiff.held, 60);
+
+    let ended = skiff.end_start("e0d4", "wren", "HARBOR").await;
+
+    assert!(ended.is_ok(), "its starter's end is taken: {ended:?}");
+    assert_eq!(asked(&store).len(), 0, "nothing is asked of it");
+    assert!(!skiff.held.join("e0d4.json").exists(), "and the hold ended");
+}
+
+// A hold whose program parked before any session ran holds nobody
+// to ask, and ends for its starter as it did.
+#[tokio::test]
+async fn a_hold_no_session_runs_in_is_asked_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, _let_go) = holding(dir.path(), &store, false);
+
+    let ended = skiff.end_start("e0d4", "wren", "HARBOR").await;
+
+    assert!(ended.is_ok(), "its starter's end is taken: {ended:?}");
+    assert_eq!(asked(&store).len(), 0, "nobody is there to ask");
+    assert!(!skiff.held.join("e0d4.json").exists(), "and the hold ended");
+}
