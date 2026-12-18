@@ -17419,13 +17419,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
-        // Proves a message held back, then let go as its peer's presence
-        // comes, is still judged again by the next link, though sent long
-        // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it, even beside a later hold
-        // the record keeps, and though it was sent over an hour ago; and
-        // that a Have listing it takes it off what is kept.
+        // Proves a message held back, then let go as its peer's presence comes, is still
+        // judged again by the next link, though sent long before the last word heard, since
+        // the link that sent it dropped and the far end's Have doesn't list it, even beside a
+        // later hold the record keeps, and though it was sent over an hour ago; and that a
+        // Have listing it takes it off what is kept. It is said once a first line is heard.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        makers::first_line_heard(&skiff, &mut lines).await;
         skiff
             .put_presence(
                 "tern-1",
