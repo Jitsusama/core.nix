@@ -37,14 +37,8 @@ fn devices() -> Help {
         "<name>",
         "a device's name, in any case, one of its addresses, or its id",
     )
-    .example(
-        "home devices Hall",
-        "its mode and set points, then the house now",
-    )
-    .example(
-        "home devices Hall --json",
-        "the same as net.home-device/1, with bounds",
-    )
+    // Its examples are shed, as docs/commands.md's One screen says, for
+    // its commands to fit 24 lines.
     .exit(
         Exit::NotFound,
         "no device goes by that name, or it's on the network but not a device in the house",
@@ -64,6 +58,55 @@ fn devices() -> Help {
     .subcommand(apps())
     .subcommand(wake())
     .subcommand(power())
+    .subcommand(bolt("lock", "throw a door lock's bolt, over Bluetooth"))
+    .subcommand(
+        bolt(
+            "unlock",
+            "draw a door lock's bolt, asking first, since it opens the door",
+        )
+        .option("--yes", "unlock unasked, where it would ask first"),
+    )
+    .subcommand(code())
+}
+
+/// Keep a door lock's owner code, by its Bluetooth address.
+fn code() -> Help {
+    Help::new(
+        "code",
+        "keep a door lock's owner code, NAME its Bluetooth address",
+    )
+    .example(
+        "home devices 02:00:00:00:00:0A code",
+        "asks for it unshown, then reads the lock",
+    )
+    .exit(Exit::BadInput, "the code isn't four to eight digits")
+    .exit(Exit::Refused, "the lock refused it, so it wasn't kept")
+    .exit(Exit::Failed, "the code couldn't be read or sealed here")
+}
+
+/// Throw or draw a lock's bolt, then read where it stands.
+fn bolt(name: &str, words: &str) -> Help {
+    Help::new(name, words)
+        .example(
+            &format!("home devices Front {name}"),
+            "the bolt moves, then it's read",
+        )
+        .exit(
+            Exit::Usage,
+            "nobody said yes to unlocking, or there's nobody to ask",
+        )
+        .exit(
+            Exit::NotFound,
+            "no lock goes by that name, or no code is kept for it",
+        )
+        .exit(
+            Exit::Unavailable,
+            "the lock is out of range, asleep or refused the code",
+        )
+        .exit(
+            Exit::Failed,
+            "the bolt didn't move, or the lock's code couldn't be opened",
+        )
 }
 
 /// What a thermostat's every act may end in.
@@ -129,7 +172,7 @@ fn read() -> Help {
     thermostat_exits(
         Help::new(
             "read",
-            "ask a paired thermostat now, not its last minute's reading",
+            "ask a paired thermostat or a lock now, not its last reading",
         )
         .example(
             "home devices Hall read",

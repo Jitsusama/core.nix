@@ -6,6 +6,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::link::tests::makers::mission;
 use crate::store::Presence;
 
 /// A presence of `machine`'s, or this machine's where it is `None`.
@@ -266,6 +267,71 @@ fn a_stub_says_of_its_own_window_the_one_word_and_one_kept_home_none() {
         unsaid,
         "a stub of a quest kept home says no window"
     );
+}
+
+// Why a session exists and what ends it is counted from presences on
+// every machine, and most sessions a worker machine hears of are told
+// it as stubs, so a stub that says no mission has a count there
+// read most cells as stating none. A stub goes to machines its
+// session never chose, so it says the mission only where it is of
+// the one shape a node keeps, as it was said, and nothing of one of
+// any other.
+#[test]
+fn a_stub_says_its_sessions_mission_as_it_was_said_where_it_is_one_and_none_where_not() {
+    for reads in [Reads::Stub, Reads::StubBeside] {
+        let mut said = body();
+        said["mission"] = mission();
+        assert_eq!(
+            cut(&said, reads)["mission"],
+            mission(),
+            "{reads:?} says a mission whole"
+        );
+
+        let mut wider = mission();
+        wider["aside"] = json!("a sixth key");
+        let mut unended = mission();
+        unended.as_object_mut().expect("an object").remove("end");
+        for other in [wider, unended, json!("to keep the lights lit"), json!(null)] {
+            said["mission"] = other.clone();
+            assert_eq!(
+                cut(&said, reads).get("mission"),
+                None,
+                "{reads:?} says nothing of {other}"
+            );
+        }
+    }
+
+    // A whole body says what its session wrote, judged by whoever
+    // lists it; a hypha kept home says none of its session's words.
+    let mut said = body();
+    said["mission"] = json!("to keep the lights lit");
+    for reads in [Reads::Whole, Reads::Beside] {
+        assert_eq!(cut(&said, reads)["mission"], said["mission"], "{reads:?}");
+    }
+    said["mission"] = mission();
+    assert_eq!(
+        cut(&said, Reads::Home).get("mission"),
+        None,
+        "a stub of a hypha kept home says its session's mission"
+    );
+}
+
+// A stub is told again only as what it says moves, so a mission that
+// stands sends nothing and one stated anew sends the stub once.
+#[test]
+fn a_sessions_mission_moves_its_stub_only_where_the_mission_moved() {
+    let mut cuts = Cuts::default();
+    let mut said = body();
+    said["mission"] = mission();
+    let first = cuts.of("s", &Arc::new(said.clone()), Reads::Stub);
+
+    said["doing"] = json!("writing");
+    let same = cuts.of("s", &Arc::new(said.clone()), Reads::Stub);
+    assert!(Arc::ptr_eq(&first, &same), "a mission that stands");
+
+    said["mission"]["changes"] = json!(3);
+    let moved = cuts.of("s", &Arc::new(said), Reads::Stub);
+    assert_eq!(moved["mission"]["changes"], 3, "one stated anew");
 }
 
 #[test]

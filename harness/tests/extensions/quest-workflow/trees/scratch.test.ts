@@ -21,6 +21,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	dropTempLink,
+	loadedQuestEnvironment,
 	questCommandEnvironment,
 	questTempDir,
 	shortLinkRoot,
@@ -661,5 +662,68 @@ describe("a quest's name under the cache's own workspaces", () => {
 
 		expect(linkAt(join(cache, QUEST)), "its own link").toBe(false);
 		expect(linkAt(join(cache, other)), "one that led elsewhere").toBe(true);
+	});
+});
+
+describe("what the session's loaded hypha gives its commands", () => {
+	// A session often runs a command or two after it ends its own hypha.
+	// On 18 December 2026 ten hyphae ended in 80 minutes on one cloud
+	// machine each had an empty scratch and a temporary folder made
+	// seconds after its end, after its node had asked for them to go, so
+	// they stood.
+	let cache: string;
+	let temps: string;
+	const given = (status: string | null) =>
+		loadedQuestEnvironment(
+			{ questId: QUEST, questStatus: status },
+			workspaces,
+			links,
+			cache,
+			temps,
+		);
+
+	beforeEach(() => {
+		cache = join(root, "cache");
+		temps = join(root, "quest-temp");
+	});
+
+	it("lays a live hypha its temporary folder, as its commands start", () => {
+		const env = given("active");
+
+		expect(env).toMatchObject({
+			PI_QUEST: QUEST,
+			TMPDIR: join(links, `${TEMP_LINK_PREFIX}${QUEST}`),
+		});
+		expect(readdirSync(temps)).toEqual([QUEST]);
+	});
+
+	it.each(["concluded", "retired"])(
+		"names a %s hypha and lays it no scratch, temporary folder or link",
+		(status) => {
+			expect(given(status)).toEqual({ PI_QUEST: QUEST });
+
+			expect(existsSync(workspaces), `${workspaces} is not made`).toBe(false);
+			expect(existsSync(temps), `${temps} is not made`).toBe(false);
+			expect(existsSync(cache), `${cache} is not made`).toBe(false);
+			expect(readdirSync(links)).toEqual([]);
+		},
+	);
+
+	it("leaves what an ended hypha's scratch still holds as it is", () => {
+		const kept = join(workspaces, QUEST, "lab", "results.csv");
+		mkdirSync(dirname(kept), { recursive: true });
+		writeFileSync(kept, "x");
+
+		expect(given("concluded")).toEqual({ PI_QUEST: QUEST });
+
+		expect(readdirSync(join(workspaces, QUEST))).toEqual(["lab"]);
+		expect(existsSync(kept), `${kept} stands`).toBe(true);
+	});
+
+	it("is nothing while no hypha is loaded", () => {
+		expect(
+			loadedQuestEnvironment({ questId: null }, workspaces, links),
+		).toBeUndefined();
+		expect(readdirSync(links)).toEqual([]);
 	});
 });

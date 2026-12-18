@@ -72,20 +72,24 @@ PROGRAM
 }
 # The heads, each cut on that main: one that adds nothing counted,
 # one that adds a line, one that moves the count's own code, and one
-# that changes the line main will change.
-git checkout -q -b under "${main}"
-echo 'pub fn more() {}' >> src/lib.rs
-git add src
+# that changes the line main will change. Each changes the library
+# too, so none is let off its tests and a head that goes on is built.
+cut() {
+  git checkout -q -b "$1" "${main}"
+  echo 'pub fn more() {}' >> src/lib.rs
+  git add src
+}
+cut under
 under=$(commit "a head under its figure")
-git checkout -q -b over "${main}"
+cut over
 echo three >> "${top}/counted"
 git add "${top}/counted"
 over=$(commit "a head over its figure")
-git checkout -q -b own "${main}"
+cut own
 echo 'fn more() {}' >> "${top}/modules/code-health/main.rs"
 git add "${top}/modules"
 own=$(commit "a head that moves the count's own code")
-git checkout -q -b apart "${main}"
+cut apart
 echo 'a lock of the head' > "${top}/flake.lock"
 git add "${top}/flake.lock"
 apart=$(commit "a head that changes what main will")

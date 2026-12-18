@@ -45,10 +45,10 @@ use crate::store::Store;
 impl<S: Store> End<S> {
     /// Whether the other end is a worker this node made, by a name
     /// a make of its own booked ([`Connection::booked`]), where both
-    /// ends show carries: the one end this end says a key to swear
-    /// its carries by, and whose sworn lines it keeps, since the
-    /// node judges those by the makes its book holds. Its word of
-    /// its own carries is kept too ([`Self::keeps_carries_told`]).
+    /// ends show carries: the one end whose key to swear its carries
+    /// by is of the way its make booked it over, since the node
+    /// judges its sworn lines by the makes its book holds. Its word
+    /// of its own carries is kept too ([`Self::keeps_carries_told`]).
     ///
     /// [`Connection::booked`]: crate::link::dial::Connection::booked
     pub(in crate::link) fn keeps_made(&self) -> bool {
@@ -56,7 +56,9 @@ impl<S: Store> End<S> {
     }
 
     /// Whether the other end is a worker whose word of its own
-    /// carries this end keeps ([`Self::keep_made`]), where both ends
+    /// carries this end keeps ([`Self::keep_made`]), which it says
+    /// a key to swear its carries by and whose sworn lines it keeps
+    /// (`sworn.rs`), where both ends
     /// show carries: one this node held to its name before it said
     /// one, by a make of its own that booked the name
     /// ([`Self::keeps_made`]) or by its own dial by a provider's

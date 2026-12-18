@@ -11,9 +11,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod lock;
 mod offline;
 mod television;
 mod thermostat;
+pub use lock::Lock;
 pub use offline::Offline;
 pub use television::{ScreenApp, Television};
 pub use thermostat::{RoomSensor, Thermostat};
@@ -22,7 +24,7 @@ pub use thermostat::{RoomSensor, Thermostat};
 pub const SCHEMA: &str = "net.network/1";
 
 /// The whole home network, written to `$XDG_RUNTIME_DIR/net/network.json`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Network {
     pub schema: String,
     /// When the record was put together from its sources, in seconds since
@@ -45,6 +47,9 @@ pub struct Network {
     /// and none read from a record written before net kept them.
     #[serde(default)]
     pub offline: Vec<Offline>,
+    /// The door locks whose codes are kept here, which Bluetooth reaches.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locks: Vec<Lock>,
 }
 
 /// The internet the provider carries to the modem, as its source last

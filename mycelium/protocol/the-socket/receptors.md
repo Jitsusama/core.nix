@@ -1535,14 +1535,19 @@ node reads it.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
-field is one the source has, holding what its kind may. A line with
-one thing outside them is refused whole, nothing of it kept, and the
-rest are still taken. The refusal names the source and the field and
-never says a value back. A saying is answered how many of its lines
-were refused and each reason once, the first eight of them, and the
-node's log says nothing of a line: a reader that says a thousand lines
-wrongly is told a count and a reason, never a line each. A field left
-out stands as it was, a unit its reader couldn't read is said as
+field the source has holds what its kind may. A field the source has
+none of is left out, its value neither kept nor told, and the rest of
+the line is kept, so a reader may say a field before every machine's
+table names it. A line with any other thing outside them, or left with
+no field once those are left out, is refused whole, nothing of it
+kept, and the rest are still taken. The reason names the source and
+the field and never says a value back. A saying is answered how many
+of its lines were refused and each reason once, the first eight of
+them. A field left out is said among those reasons, though its line
+was kept and isn't counted as refused. The node's log says nothing of
+a line: a reader that says a thousand lines wrongly is told a count
+and a reason, never a line each. A field a line doesn't say stands as
+it was, a unit its reader couldn't read is said as
 `refused`, as a change is, and a unit of a said source never ends.
 
 The units kept of every source a table says are at most 2,048
@@ -1604,7 +1609,8 @@ socket in its place, each unit so told marked as that account's word
 its table says are all a node keeps anything of.
 
 A line of a unit no sense here is of is dropped. One that is none of
-its source's is refused whole and the rest are still taken. The
+its source's is refused whole and the rest are still taken; a field
+its source has none of is left out of a line that is kept. The
 command prints how many units moved, held what they held, weren't
 wanted or were refused, and says each reason once. It ends 1 where any
 line was refused or the node didn't answer, and 64 for a word that

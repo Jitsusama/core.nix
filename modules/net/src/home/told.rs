@@ -36,8 +36,8 @@ const MOST: usize = 256;
 
 /// The words after a device's name that change it rather than read it;
 /// `apps` changes it only with an app's act after it.
-const ACTS: [&str; 8] = [
-    "mode", "heat", "cool", "press", "wake", "power", "pair", "forget",
+const ACTS: [&str; 10] = [
+    "mode", "heat", "cool", "press", "wake", "power", "pair", "forget", "lock", "unlock",
 ];
 
 /// Who started this `home`: the process above it, its program where it can

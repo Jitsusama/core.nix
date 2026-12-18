@@ -2,9 +2,97 @@
 //! its ends: the end that says it, inside the pace of its session's
 //! last send, the end of a home node that keeps a worker's, and
 //! the end told a stub that says it, or says what joins its
-//! session.
+//! session. And what a session says it is for, its mission, as each
+//! kind of end is told it: it is read where presences are, as what
+//! the session asks is.
 
+use super::makers::mission;
 use super::*;
+
+/// The presence of far, a session of skiff's in a hypha no session
+/// of another machine's works in, which says [`mission`].
+fn far() -> Value {
+    json!({
+        "session": "far", "groups": ["#quest/z"], "doing": "other work",
+        "worksOn": "z", "mission": mission(),
+    })
+}
+
+/// What `heard` last says of `session`'s presence.
+fn last_of(heard: &[Frame], session: &str) -> Option<Value> {
+    heard.iter().rev().find_map(|frame| match frame {
+        Frame::Presence {
+            session: said,
+            body,
+            ..
+        } if said == session => Some(body.clone()),
+        _ => None,
+    })
+}
+
+// A count of the cells that state what they are for reads presences
+// on whichever machine runs it, and the machine a person works at is
+// no worker: it is told each session whole, its mission in it. What
+// a worker is told of a mission may change and this may not, since
+// that machine's node writes each presence it hears and is held to
+// how much it writes.
+#[tokio::test(start_paused = true)]
+async fn an_end_that_is_no_worker_hears_a_session_whole_with_its_mission_as_it_was_said() {
+    let skiff = Memory::default();
+    skiff.start_here("far", far(), true);
+    let (_skiff_end, far_reading, mut far_writing) =
+        skiff_over(skiff.clone(), |connection| connection, None);
+    says(&mut far_writing, &opening("kestrel")).await;
+    let mut lines = BufReader::new(far_reading).lines();
+
+    let heard = heard_until(&mut lines, |frame| presence_of(frame, "far")).await;
+
+    assert_eq!(
+        last_of(&heard, "far"),
+        Some(far()),
+        "an end that is no worker hears it whole"
+    );
+}
+
+// A worker is told most sessions as stubs, so a stub that says no
+// mission has a count of the cells that state what they are for,
+// read there, miss most of them.
+#[tokio::test(start_paused = true)]
+async fn a_worker_hears_a_sessions_mission_in_the_stub_it_is_told_of_it() {
+    // Tern's lane is in the hypha under the hub's and in none of
+    // far's: the hub's whole body is said once the lane is heard,
+    // behind far's stub.
+    let skiff = Memory::default();
+    skiff.start_here(
+        "hub",
+        json!({"session": "hub", "groups": ["#quest/a"], "doing": "starting lanes"}),
+        true,
+    );
+    skiff.start_here("far", far(), true);
+    let as_a_worker = |connection: Connection| Connection {
+        worker: true,
+        ..connection
+    };
+    let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), as_a_worker, None);
+    says(&mut far_writing, &opening("tern")).await;
+    let lane = json!({"session": "lane", "groups": ["#quest/a/b"]});
+    says(&mut far_writing, &[Frame::presence("lane", lane)]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+
+    let heard = heard_until(&mut lines, |frame| {
+        matches!(frame, Frame::Presence { session, body, .. }
+            if session == "hub" && body.get("doing").is_some())
+    })
+    .await;
+
+    assert_eq!(
+        last_of(&heard, "far"),
+        Some(json!({
+            "session": "far", "groups": ["#quest/z"], "worksOn": "z", "mission": mission(),
+        })),
+        "a worker hears it as a stub that says its mission"
+    );
+}
 
 #[tokio::test(start_paused = true)]
 async fn what_a_session_asks_its_person_crosses_inside_its_pace() {

@@ -3,11 +3,8 @@
 # in at (README.md says why): it asks that session's niri to start xdg-open on
 # the one address it is given, as a press in the launcher does, so the page
 # opens in the account's browser, in a scope of its own, with the session's
-# environment and none of whoever asked. An act hands its command no
-# environment, so the session's niri is found by its socket in the account's
-# runtime folder: the one whose process was started as the session's
-# (`--session`), never a niri nested in a window. A terminal of the session
-# names its niri in NIRI_SOCKET, and that one is asked.
+# environment and none of whoever asked. The session's niri is the one
+# desktop-session names.
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
 
@@ -41,30 +38,7 @@ if [ "$#" -ne 1 ] || [[ $1 != https://?* ]]; then
 fi
 address=$1
 
-socket=${NIRI_SOCKET:-}
-if [ -z "$socket" ]; then
-  runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-  # niri names its socket for its display and its own process.
-  for found in "$runtime"/niri.*.sock; do
-    [ -S "$found" ] || continue
-    pid=${found%.sock}
-    pid=${pid##*.}
-    case "$pid" in
-    '' | *[!0-9]*) continue ;;
-    *) ;;
-    esac
-    # The words its process was started with: a process that is gone, or
-    # another account's, has none to read and is no session's niri.
-    [ -r "/proc/$pid/cmdline" ] || continue
-    while IFS= read -r -d '' word; do
-      if [ "$word" = --session ]; then
-        socket=$found
-      fi
-    done < "/proc/$pid/cmdline"
-  done
-fi
-
-if [ -z "$socket" ]; then
+if ! socket=$(desktop-session 2> /dev/null); then
   echo "no one is signed in at this machine's desktop, so nothing was opened" >&2
   exit 69
 fi

@@ -17,9 +17,10 @@
 # unbuilt and says so, by both names, in the line it says a check left
 # to the net by, which `merge-net ready` says again with its yes. The
 # main that holds the merge builds it: the net builds there each check
-# a merge moved, and the set mycelium's keeper lays at each main that
-# moved the crate builds these too. A red there is the merge's writer's
-# to take back, by one revert of the merge.
+# a merge moved, and is all that does at each main. The set mycelium's
+# keeper lays builds these too, at the newest main that moved the
+# crate, which may hold several merges. A red there is the merge's
+# writer's to take back, by one revert of the merge.
 #
 # Not where the change can part one build of the tests from another. A
 # change that moves a manifest, a lock, Cargo's or the flake's, a build
