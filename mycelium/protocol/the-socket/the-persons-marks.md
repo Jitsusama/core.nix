@@ -256,9 +256,11 @@ to a session, for an act its row holds to their line
 (`typed_within_s`, The Socket), and nothing asks it of the node.
 It is laid in three ways and no other. For a steer the node took at
 its own socket, saw the person's own login say, laid `typed` on
-and proved the surface of, once that steer was written into an
+and proved the launcher asked, once that steer was written into an
 inbox here or answered as told by its link, and never at the check
-alone: for each session the steer was routed to, by the address the
+alone. No other surface's steer lays one, a page's among them, which
+writes words in the person's name and proves no key they pressed:
+for each session the steer was routed to, by the address the
 node lists that session under and the machine it stands on, never by
 a word the steer says. And for a `Typed` at its own socket that it
 marked `fenced`, by the address it lists that session under. And

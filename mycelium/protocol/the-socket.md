@@ -13715,8 +13715,9 @@ but the address of the session that asks. The node holds a line of
 the person's to a session in three ways and no other, each seen by
 itself or taken from a program it proved. One is a steer it took at
 its own socket, saw the person's
-own login say, laid `typed` on and proved the surface of (The
-Person's Marks), once that steer was written into an inbox here or
+own login say, laid `typed` on and proved the launcher asked (The
+Person's Marks), and of no other surface, a page among them, once
+that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
 it holds it for each session the steer was routed to, by the address
 the session is listed under and that machine. The other is a line a
@@ -13754,15 +13755,15 @@ refused as `<machine> runs <name> only for a session the person sent
 a line to, and its node was told no session's address for this ask,
 so nothing is run: ask it from a session's own tools`. A session
 the node holds no line to is refused as `<machine> runs <name> only
-within <seconds> s of the person's line to <address> from there,
-and its node saw none since it started at <HH:MM:SS>Z. Tell the
-person's steward what it would do, or ask again once the person
-writes to <address> from there`, the time said as an act held
-apart says one; and one whose newest line is older, as `<machine>
-runs <name> only within <seconds> s of the person's line to <address>
-from there, and the newest its node saw was <seconds> s ago. Tell
-the person's steward what it would do, or ask again once the person
-writes to <address> from there`. The seconds end early as the person
+within <seconds> s of the person's line to <address>; its node,
+started <HH:MM:SS>Z, saw none. Tell their steward what it would do,
+or ask once they write to <address> from there`, the node's start
+said as its day alone where that is not today, as `28 Feb`, and
+with its year where that is another; and one whose newest line is
+older, as `<machine> runs <name> only within <seconds> s of the
+person's line to <address>; the newest its node saw was <seconds>
+s ago. Tell their steward what it would do, or ask once they write
+to <address> from there`. The seconds end early as the person
 goes away, where the node is told the file that says whether they
 are at its machine (`mycelium node --here-mark FILE`). It reads that
 file as each such act is asked, by one look that waits on nothing,
@@ -13781,7 +13782,10 @@ one on a machine the person never sits at, and a file that isn't
 there, can't be read, reads empty or holds any other word leave the
 act held by its seconds alone, and what a made machine keeps of its
 maker's word is not read. None of the three names a command
-for the person: a session can't make them write. What it doesn't
+for the person: a session can't make them write. Each of the five
+is under 240 characters at a machine's name of 34 letters and an
+act's of 24, with seconds of five digits and an address of six
+letters. What it doesn't
 hold. Once the file says `here` again, a line from before the person
 went away lets its session ask for what is left of its seconds. A
 key the person types in a window joined to a session on
@@ -13789,8 +13793,8 @@ another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where
 either lacks, such a session is vouched only by a line sent it from
-a surface this machine proves. The proof of a surface, of a pi and
-of that program
+the launcher, as this machine proves. The proof of a surface, of a
+pi and of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

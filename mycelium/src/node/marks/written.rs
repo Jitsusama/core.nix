@@ -10,11 +10,14 @@
 //! as fenced away from its pi (`own.rs`): unfenced, a command could
 //! have been the pi. And where the node told a session a steer it
 //! took at its own socket, saw the person's own login say, proved
-//! the surface of and laid `typed` on, once that steer was written
-//! into an inbox here or answered as told by the link that took it
-//! ([`Shared::steer_told`]). And where the program this machine
-//! declares as handing the person's keys on said that keys went to
-//! a cell this node lists (`keyed.rs`). A steer the node tells on the word of a
+//! the launcher asked and laid `typed` on, once that steer was
+//! written into an inbox here or answered as told by the link that
+//! took it ([`Shared::steer_told`]). Only a surface of [`TAKES_KEYS`]
+//! counts, a closed list: a page writes words in the person's name
+//! and proves no key they pressed, and a surface this build doesn't
+//! know lays nothing. And where the program this machine declares
+//! as handing the person's keys on said that keys went to a cell
+//! this node lists (`keyed.rs`). A steer the node tells on the word of a
 //! link's end is a carry, which never bears `typed`, so no time is
 //! laid on another node's word; a line typed at a worker socket is
 //! marked unfenced always, so none is laid there either.
@@ -46,6 +49,10 @@ use super::super::{Shared, sessions_going_by};
 use super::{MOST, Marks};
 use crate::steer::Steer;
 use crate::store::Store;
+
+/// The surfaces whose typed line is a key the person pressed. A
+/// surface joins it only by a change that names it here.
+const TAKES_KEYS: [&str; 1] = ["launcher"];
 
 /// One session the person wrote to, as this node saw it.
 #[derive(Debug)]
@@ -138,8 +145,9 @@ impl<S: Store> Shared<S> {
     /// as the steer was routed, where it is their own typed line as
     /// this node proved one: it saw their login say it (`checked`),
     /// laid `typed` on it, which it lays on the person's bare words
-    /// alone and never on a carry told on a link's word, and `proved`
-    /// the surface that asked. It is called only once the steer is in
+    /// alone and never on a carry told on a link's word, and proved
+    /// that `surface`, one of [`TAKES_KEYS`], asked. It is called only
+    /// once the steer is in
     /// an inbox here or its link answered it told, so one refused
     /// keeps nothing. The sessions are read again here and not handed
     /// in: a time is kept by the address a session is listed under,
@@ -149,10 +157,11 @@ impl<S: Store> Shared<S> {
         steer: &Steer,
         machine: &str,
         unopened: Option<io::Error>,
-        (person, proved): (bool, bool),
+        (person, surface): (bool, Option<&str>),
     ) {
         self.keep_told(steer, machine, unopened, person);
-        if proved && steer.checked && steer.asked_as().1 {
+        let keys = surface.is_some_and(|surface| TAKES_KEYS.contains(&surface));
+        if keys && steer.checked && steer.asked_as().1 {
             let all = self.lock().state.sessions();
             let told = sessions_going_by(&all, &steer.address);
             for session in told.iter().filter(|one| one.machine == machine) {
