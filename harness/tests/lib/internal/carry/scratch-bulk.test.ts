@@ -67,7 +67,8 @@ describe("the folder a scratch's parts are kept in, right in a scratch", () => {
 		linked(join(at.scratch, "bulk"), "osprey", elsewhere);
 
 		expect((await packed(at))?.stayed).toEqual([
-			{ path: "bulk/", why: OTHERS, needed: true },
+			// The part's seven bytes; the link is an entry and holds none.
+			{ path: "bulk/", why: OTHERS, needed: true, bytes: 7, entries: 3 },
 		]);
 	});
 });

@@ -55,7 +55,7 @@ describe("what a carry leaves of a scratch, as its done file says it", () => {
 			files: 1,
 			stayed: [{ path: ".env", why: "a hidden name", needed: true, bytes: 10 }],
 			stayedNeeded: 1,
-			stayedBytes: 10,
+			stayedNeededBytes: 10,
 		});
 	});
 
@@ -83,7 +83,7 @@ describe("what a carry leaves of a scratch, as its done file says it", () => {
 				entries: 7,
 			},
 		]);
-		expect(said).toMatchObject({ stayedNeeded: 1, stayedBytes: 726 });
+		expect(said).toMatchObject({ stayedNeeded: 1, stayedNeededBytes: 726 });
 	});
 
 	// A folder with more entries than are left stays whole, as one
@@ -108,25 +108,10 @@ describe("what a carry leaves of a scratch, as its done file says it", () => {
 			},
 			{ path: ".big-hidden", why: "a hidden name", needed: true, bytes: 4000 },
 		]);
-		expect(said).toMatchObject({ stayedNeeded: 2, stayedBytes: 4400 });
-		expect(said, "each was weighed").not.toHaveProperty("stayedUnweighed");
-	});
-
-	it("says the bytes of a file left out for the archive's bytes, and of one past the largest", async () => {
-		const at = places();
-		wrote(at.scratch, "huge.bin", "h".repeat(5000));
-		wrote(at.scratch, "large.bin", "l".repeat(3000));
-		wrote(at.scratch, "mid.bin", "m".repeat(2000));
-		const bounds = { archiveBytes: 5120, fileBytes: 4096, entries: 64 };
-
-		expect(await packed(at, bounds)).toMatchObject({
-			files: 1,
-			stayed: [
-				{ path: "huge.bin", why: "larger than 4096 bytes", bytes: 5000 },
-				{ path: "large.bin", why: "past 5120 bytes in all", bytes: 3000 },
-			],
-			stayedBytes: 8000,
-		});
+		expect(said).toMatchObject({ stayedNeeded: 2, stayedNeededBytes: 4400 });
+		expect(said, "each was weighed").not.toHaveProperty(
+			"stayedNeededUnweighed",
+		);
 	});
 
 	it("says no total where nothing needed stays, or what stays holds nothing", async () => {
@@ -140,7 +125,7 @@ describe("what a carry leaves of a scratch, as its done file says it", () => {
 			{ path: ".empty", why: "a hidden name", needed: true, bytes: 0 },
 			{ path: "labs/target/", why: "build output", needed: false, bytes: 300 },
 		]);
-		expect(said, "none above nothing").not.toHaveProperty("stayedBytes");
+		expect(said, "none above nothing").not.toHaveProperty("stayedNeededBytes");
 	});
 });
 
@@ -156,7 +141,7 @@ describe("weighing what stays", () => {
 			{ path: ".small/", why: WHY.hidden },
 		];
 
-		expect(await weighStayed(at.scratch, stayed, { most: 3 })).toEqual([
+		expect(await weighStayed(at, stayed, { most: 3 })).toEqual([
 			{ path: ".vast/", why: "a hidden name" },
 			{ path: ".small/", why: "a hidden name", bytes: 7, entries: 1 },
 		]);
@@ -172,7 +157,7 @@ describe("weighing what stays", () => {
 		];
 		const past = { until: 10, now: () => 11 };
 
-		expect(await weighStayed(at.scratch, stayed, past)).toEqual([
+		expect(await weighStayed(at, stayed, past)).toEqual([
 			{ path: ".kept/", why: "a hidden name" },
 			{ path: ".env", why: "a hidden name", bytes: 3 },
 		]);
@@ -191,7 +176,41 @@ describe("weighing what stays", () => {
 			{ path: "gone.txt", why: WHY.moved },
 		];
 
-		expect(await weighStayed(at.scratch, stayed)).toEqual(stayed);
+		expect(await weighStayed(at, stayed)).toEqual(stayed);
+	});
+
+	// A session's list may hold a line that is no path, which stays
+	// as it was written: it names nothing in the scratch to weigh.
+	it("weighs nothing outside the scratch, by a path that climbs or starts at the root", async () => {
+		const at = places();
+		wrote(at.into, "outside.txt", "out of it\n");
+		wrote(at.scratch, "in/side.txt", "in\n");
+		const stayed = [
+			{ path: "../staging/outside.txt", why: "no path" },
+			{ path: "in/../../staging/", why: "no path" },
+			{ path: join(at.into, "outside.txt"), why: "no path" },
+			{ path: "in//side.txt", why: "no path" },
+		];
+
+		expect(await weighStayed(at, stayed)).toEqual(stayed);
+	});
+
+	it("weighs what stays of the hypha's folder apart, named from the root, and nothing beside it", async () => {
+		const at = places();
+		const apart = join(at.into, "apart");
+		wrote(apart, ".kept/one", "k".repeat(6));
+		wrote(at.into, "apart-not/.kept", "n".repeat(4));
+		const stayed = [
+			{ path: `${apart}/.kept/`, why: WHY.hidden },
+			{ path: `${apart}-not/.kept`, why: WHY.hidden },
+			{ path: `${apart}/../apart-not/.kept`, why: WHY.hidden },
+		];
+
+		expect(await weighStayed({ ...at, apart }, stayed)).toEqual([
+			{ path: `${apart}/.kept/`, why: "a hidden name", bytes: 6, entries: 1 },
+			{ path: `${apart}-not/.kept`, why: "a hidden name" },
+			{ path: `${apart}/../apart-not/.kept`, why: "a hidden name" },
+		]);
 	});
 });
 
@@ -248,23 +267,28 @@ describe("the order a record names what stayed in", () => {
 		const said = packedSaid([...dots, hidden("s59/snap/repo/.git/", 734)]);
 
 		expect(said.stayed[0]).toMatchObject({ path: "s59/snap/repo/.git/" });
-		expect(said).toMatchObject({ more: 7, stayedNeeded: 71, stayedBytes: 804 });
+		expect(said).toMatchObject({
+			more: 7,
+			stayedNeeded: 71,
+			stayedNeededBytes: 804,
+		});
 	});
 });
 
 describe("the totals a packing says of what it left", () => {
-	it("counts the needed it didn't weigh, and sums only the needed it did", () => {
+	it("counts the needed folders it didn't weigh, and sums only the needed it did", () => {
 		const said = packedSaid([
 			{ path: "a/", why: "past 4 entries in all" },
 			{ path: ".env", why: WHY.hidden, bytes: 30 },
+			{ path: "to-it", why: WHY.link },
 			{ path: "tmp/", why: WHY.tmp, needed: false, bytes: 5000 },
 			{ path: "cache/", why: WHY.cache, needed: false },
 		]);
 
 		expect(said).toMatchObject({
-			stayedNeeded: 2,
-			stayedBytes: 30,
-			stayedUnweighed: 1,
+			stayedNeeded: 3,
+			stayedNeededBytes: 30,
+			stayedNeededUnweighed: 1,
 		});
 	});
 
@@ -280,8 +304,8 @@ describe("the totals a packing says of what it left", () => {
 				{ path: "b", why: "w", needed: true, bytes: -1, entries: "many" },
 			],
 			stayedNeeded: 2,
-			stayedBytes: 7,
-			stayedUnweighed: 1,
+			stayedNeededBytes: 7,
+			stayedNeededUnweighed: 1,
 		};
 
 		expect(packedSaidIn(scratch)).toEqual({
@@ -290,11 +314,15 @@ describe("the totals a packing says of what it left", () => {
 				{ path: "b", why: "w", needed: true },
 			],
 			stayedNeeded: 2,
-			stayedBytes: 7,
-			stayedUnweighed: 1,
+			stayedNeededBytes: 7,
+			stayedNeededUnweighed: 1,
 		});
 		expect(
-			packedSaidIn({ ...scratch, stayedBytes: "lots", stayedUnweighed: 1.5 }),
+			packedSaidIn({
+				...scratch,
+				stayedNeededBytes: "lots",
+				stayedNeededUnweighed: 1.5,
+			}),
 		).toEqual({
 			stayed: [
 				{ path: "a/", why: "w", needed: true, bytes: 7, entries: 3 },

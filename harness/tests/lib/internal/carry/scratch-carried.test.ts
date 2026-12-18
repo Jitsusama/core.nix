@@ -49,7 +49,8 @@ function left(): string {
 
 /** What a done file says stayed where {@link left}'s scratch was packed. */
 const HIDDEN = {
-	stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+	stayed: [{ path: ".env", why: "a hidden name", needed: true, bytes: 8 }],
+	stayedNeededBytes: 8,
 };
 
 /** What an arrival is told of {@link left}'s scratch, laid whole. */
@@ -106,7 +107,7 @@ describe("a quest's scratch, going with a carried session", () => {
 			file: ARCHIVE,
 			files: 1,
 			bytes: 4,
-			stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			...HIDDEN,
 			stayedNeeded: 1,
 		});
 		expect(heldIn(join(from, ARCHIVE))).toEqual({
@@ -127,7 +128,7 @@ describe("a quest's scratch, going with a carried session", () => {
 			file: ARCHIVE,
 			files: 1,
 			bytes: 4,
-			stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			...HIDDEN,
 			stayedNeeded: 1,
 		});
 		expect(existsSync(join(from, ARCHIVE)), "the archive").toBe(true);
@@ -489,6 +490,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 			path: ".a\\x0ab\\\\c",
 			why: "a hidden name",
 			needed: true,
+			bytes: 4,
 		});
 		expect(packedIn(told[0])?.stayed).toEqual(packed);
 	});
