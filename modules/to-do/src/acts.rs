@@ -26,7 +26,9 @@
 //! stay, whether or not the to-do has turned ready since; where its
 //! session gives no address and name, only a put-off is taken. An act
 //! that names nobody is on the folder's, as the shell asks of what it
-//! lists itself, and goes in the file whatever is told under its key.
+//! lists itself, and goes in the file whatever is told under its key;
+//! his done there is owed that to-do's session too, and kept here
+//! for it, marked as the folder's (acts/home.rs).
 //! The loop is woken to tell a word kept here, as a write of the file
 //! wakes it.
 //!
@@ -68,8 +70,9 @@ pub type Wake = Box<dyn Fn() + Send + Sync>;
 /// saying of the to-do it was given on, and what settled.json would
 /// keep of it; how that to-do was `known` done then, where it said;
 /// `since` when its session said it waited, where he gave this word
-/// in this run of the daemon; and whether it is a done `borne` on to
-/// a saying he never pressed (acts/borne.rs).
+/// in this run of the daemon; whether it is a done `borne` on to
+/// a saying he never pressed (acts/borne.rs); and whether it is his
+/// done on a to-do of this machine's folder (`home`, acts/home.rs).
 struct Far {
     raised: u64,
     field: &'static str,
@@ -78,6 +81,7 @@ struct Far {
     known: Option<String>,
     since: Option<String>,
     borne: bool,
+    home: bool,
 }
 
 impl Far {
@@ -329,24 +333,27 @@ impl Acts {
         let awaited = awaited.unwrap_or_default();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let dones = far.iter().filter(|(_, word)| word.field == "done");
-        let answered = dones.map(|((key, of), word)| {
-            let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
-            let rests = owed.iter().find(its).map(|(_, rests)| *rests);
-            let awaits = |(done, _): &&(Done, String)| (&done.key, &done.of) == (key, of);
-            let id = awaited.iter().find(awaits).map(|(_, id)| id.clone());
-            Answered {
-                key: key.clone(),
-                of: of.clone(),
-                raised: word.raised,
-                said: word.said.clone(),
-                at: word.at,
-                owed: rests.is_some(),
-                rests: rests.unwrap_or(false),
-                id,
-                known: word.known.clone(),
-                borne: word.borne,
-            }
-        });
+        // The folder's is kept in the file of his word, never here.
+        let answered = dones
+            .filter(|(_, word)| !word.home)
+            .map(|((key, of), word)| {
+                let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
+                let rests = owed.iter().find(its).map(|(_, rests)| *rests);
+                let awaits = |(done, _): &&(Done, String)| (&done.key, &done.of) == (key, of);
+                let id = awaited.iter().find(awaits).map(|(_, id)| id.clone());
+                Answered {
+                    key: key.clone(),
+                    of: of.clone(),
+                    raised: word.raised,
+                    said: word.said.clone(),
+                    at: word.at,
+                    owed: rests.is_some(),
+                    rests: rests.unwrap_or(false),
+                    id,
+                    known: word.known.clone(),
+                    borne: word.borne,
+                }
+            });
         answered.collect()
     }
 
@@ -366,6 +373,7 @@ impl Acts {
                 known: one.known.clone(),
                 since: None,
                 borne: one.borne,
+                home: false,
             };
             let done = word.done(&one.key, &one.of);
             far.insert((one.key.clone(), one.of.clone()), word);
@@ -389,18 +397,20 @@ impl Acts {
 
     /// Makes `records` ready to tell and takes them as told: each to-do
     /// of `afar` marked as one said elsewhere ([`marked`]), each giving
-    /// the ask that clears it or takes his word on it back, one whose
+    /// the ask that clears it or takes his word on it back, his done on
+    /// one of the folder's owed its session (acts/home.rs), one whose
     /// done is owed and late, rests or awaits its session's word saying
     /// so, and all of them kept for the acts to come.
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         back::offered(records, afar);
         self.owners(records, afar);
-        self.owing(records, afar);
+        let all = self.homing(records, afar);
+        self.owing(records, &all);
         self.rested(records, afar);
         self.awaited(records, afar);
         self.turning(records);
-        self.told(records, afar);
+        self.told(records, afar, &all);
     }
 
     /// Marks each record whose done is owed its session and late with
@@ -427,14 +437,14 @@ impl Acts {
             let key = record["key"]
                 .as_str()
                 .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+            let (Some(key), Some(of)) = (key, home::of(record)) else {
                 continue;
             };
             let passed = |says: &&Sayer| !says.gone || !passed::unheld(&holds, key);
             let Some(says) = afar.get(key).filter(|says| says.of == of).filter(passed) else {
                 continue;
             };
-            let at = (key.to_owned(), of.to_owned());
+            let at = (key.to_owned(), of);
             let word = far.get(&at).filter(|word| word.field == "done");
             let answered = word.filter(|word| {
                 says.raised == word.raised && steady(&says.said) == steady(&word.said)
@@ -483,8 +493,9 @@ impl Acts {
     }
 
     /// Takes the records told, keeping the to-dos of them, and `afar`,
-    /// which of their keys sessions on other machines say, with who.
-    fn told(&self, records: &[Value], afar: &Afar) {
+    /// which of their keys sessions on other machines say, with who;
+    /// `all` says the folder's too, whose sessions a done is owed.
+    fn told(&self, records: &[Value], afar: &Afar, all: &Afar) {
         let to_dos = records
             .iter()
             .filter_map(|record| {
@@ -501,7 +512,7 @@ impl Acts {
             // act holds the two, so no act of his lands between what is
             // let go here and what is forgotten of it.
             let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
-            let says = |done: &Done| afar.get(&done.key).filter(|says| says.of == done.of);
+            let says = |done: &Done| all.get(&done.key).filter(|says| says.of == done.of);
             let unsent = sends.keep(|done| {
                 let word = far.get(&(done.key.clone(), done.of.clone()));
                 says(done).zip(word).is_some_and(|(says, word)| {
@@ -513,8 +524,13 @@ impl Acts {
             // said again after would be told done with nothing sent and
             // no row to come back.
             for done in unsent {
-                sends.say(&sends::unsent(&done));
-                far.remove(&(done.key, done.of));
+                let word = far.remove(&(done.key.clone(), done.of.clone()));
+                let home = word.is_some_and(|word| word.home);
+                sends.say(&if home {
+                    home::unsent(&done)
+                } else {
+                    sends::unsent(&done)
+                });
             }
             // A session that has ended takes nothing: what is owed it
             // rests, sent nowhere and still his word, as a done given
@@ -697,6 +713,7 @@ impl Acts {
             known: says.known.clone(),
             since: Some(says.since.clone()),
             borne: false,
+            home: false,
         };
         let owed = (field == "done").then(|| word.done(item, &says.of));
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -783,9 +800,11 @@ fn now_ms() -> u64 {
 mod back;
 mod borne;
 mod clear;
+mod home;
 mod owner;
 mod passed;
 mod turned;
+pub use home::with_folders;
 pub use passed::Holds;
 pub use turned::{Turned, receipts};
 

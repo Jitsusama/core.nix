@@ -898,9 +898,16 @@ impl Daemon {
         // and each done that stands is kept beside its to-do.
         // One that still rests is owed the session that has its
         // to-do's hypha loaded and says no such to-do (acts/passed.rs).
-        acts.inherit(&afar);
-        acts.bear(&afar);
-        acts.pass_on(&afar, self.far.holds());
+        // His done on the folder's is owed its session too, so each
+        // is weighed among the to-dos of both (acts/home.rs); one
+        // borne on is moved in the file, which is then read again.
+        let all = acts::with_folders(&afar, &self.todos);
+        acts.inherit(&all);
+        if acts.bear(&all) {
+            let (looks, settled) = (&self.paths.looks, &self.paths.settled);
+            self.beside.read(looks.as_deref(), settled.as_deref());
+        }
+        acts.pass_on(&all, self.far.holds());
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
@@ -941,7 +948,7 @@ impl Daemon {
         {
             self.counted = Some(at);
             let now = u64::try_from(now_ms()).unwrap_or_default();
-            for line in (acts.resting(&afar, now).into_iter()).chain(acts.awaiting(now)) {
+            for line in (acts.resting(&all, now).into_iter()).chain(acts.awaiting(now)) {
                 eprintln!("{line}");
             }
         }

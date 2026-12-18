@@ -32,7 +32,7 @@ use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
-use super::{Acts, Afar, Answered, now_ms, passed};
+use super::{Acts, Afar, Answered, home, now_ms, passed};
 use crate::looked::iso;
 use crate::owed::Done;
 use crate::stream::{asks_otherwise, done_word, said};
@@ -172,14 +172,17 @@ impl Acts {
         let item = {
             let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
             let record = told.to_dos.get(&format!("to-do:{}", done.key));
-            let its = record.filter(|record| record["of"] == done.of.as_str());
+            let its = record.filter(|record| home::of(record).as_ref() == Some(&done.of));
             its.map(|record| record["item"].clone())
         };
         let at = (done.key.clone(), done.of.clone());
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let his = far.get(&at).filter(|word| word.field == "done");
         let stands = his.is_some_and(|word| word.at == done.at && word.raised == done.raised);
-        let Some(item) = item.filter(|_| stands) else {
+        // The folder's is his word in the file, which must let it go
+        // for its row to stand again (acts/home.rs).
+        let home = his.is_some_and(|word| word.home);
+        let Some(item) = item.filter(|_| stands && (!home || self.unhomed(&done))) else {
             drop(far);
             sends.say(&turned_back(&done, 1, why));
             (self.wake)();
@@ -230,7 +233,7 @@ impl Acts {
             let key = format!("to-do:{}", one.key);
             let its = |record: &&mut Value| record["key"] == key.as_str();
             let record = records.iter_mut().find(its);
-            let record = record.filter(|record| record["of"] == one.of.as_str());
+            let record = record.filter(|record| home::of(record).as_ref() == Some(&one.of));
             let Some(record) = record.filter(|record| one.stands(&record["item"])) else {
                 return false;
             };

@@ -163,6 +163,45 @@ pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Resul
         .map_err(|error| refused("refused", error.to_string()))
 }
 
+/// Whether the file's words `word` hold Joel's done on the to-do
+/// `item` as he gave it at `at`.
+fn done_at(word: &Map<String, Value>, item: &str, at: u64) -> bool {
+    let done = word.get("done").and_then(|done| done.get(item));
+    done.and_then(Value::as_u64) == Some(at)
+}
+
+/// Moves Joel's done on the to-do `item`, given at `at`, to what that
+/// to-do says `now`, so it holds under the raising said now
+/// (acts/home.rs); says whether it did. Where the file holds another
+/// done for it by now, or none, nothing is written.
+pub fn moved(path: &Path, item: &str, now: Saying, at: u64) -> Result<bool, Refused> {
+    let word = read(path)?;
+    if !done_at(&word, item, at) {
+        return Ok(false);
+    }
+    settle(path, "done", item, now, at).map(|()| true)
+}
+
+/// Drops Joel's done on the to-do `item`, given at `at`, and what was
+/// kept beside it, as its session turns that done back
+/// (acts/home.rs); says whether it did. Where the file holds another
+/// done for it by now, or none, nothing is written.
+pub fn undone(path: &Path, item: &str, at: u64) -> Result<bool, Refused> {
+    let mut word = read(path)?;
+    if !done_at(&word, item, at) {
+        return Ok(false);
+    }
+    for field in ["done", "doneOn"] {
+        if let Some(kept) = word.get_mut(field).and_then(Value::as_object_mut) {
+            kept.remove(item);
+        }
+    }
+    let written = written(path, &Value::Object(word).to_string());
+    written
+        .map(|()| true)
+        .map_err(|error| refused("refused", error.to_string()))
+}
+
 /// Writes `text` whole beside `path`, then renames it into place.
 pub fn written(path: &Path, text: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
@@ -263,6 +302,49 @@ mod tests {
             settle(&path, "forget", "Q:a", saying("[]"), 5).map_err(|refused| refused.code),
             Err("bad-act"),
             "an act no to-do takes"
+        );
+    }
+
+    #[test]
+    fn his_done_is_moved_to_a_raising_or_dropped_only_as_he_gave_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settled.json");
+        let now = |raised| Saying {
+            said: r#"["A"]"#,
+            done: Some("person"),
+            raised: Some(raised),
+        };
+        settle(&path, "done", "Q:a", now("nine"), 5).expect("his done");
+        settle(&path, "done", "Q:z", saying("[]"), 6).expect("another's");
+        let other = (moved(&path, "Q:a", now("ten"), 4), undone(&path, "Q:a", 4));
+        assert_eq!(
+            (
+                other.0.ok(),
+                other.1.ok(),
+                &read(&path)["doneOn"]["Q:a"]["raised"]
+            ),
+            (Some(false), Some(false), &json!("nine")),
+            "a done given at another moment than the one named is another done of his: \
+             it is neither moved nor dropped"
+        );
+        assert_eq!(
+            (moved(&path, "Q:a", now("ten"), 5).ok(), read(&path)),
+            (
+                Some(true),
+                json!({"done": {"Q:a": 5, "Q:z": 6}, "doneOn": {
+                    "Q:a": {"at": 5, "said": "[\"A\"]", "done": "person", "raised": "ten"},
+                    "Q:z": {"at": 6, "said": "[]", "raised": null}}, "notNow": {}})
+            ),
+            "moved, it holds for the raising said now, given when he gave it"
+        );
+        assert_eq!(
+            (undone(&path, "Q:a", 5).ok(), read(&path)),
+            (
+                Some(true),
+                json!({"done": {"Q:z": 6}, "notNow": {},
+                    "doneOn": {"Q:z": {"at": 6, "said": "[]", "raised": null}}})
+            ),
+            "dropped, it leaves the file with what was kept beside it, and no other's"
         );
     }
 }

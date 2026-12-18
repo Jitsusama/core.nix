@@ -199,7 +199,9 @@ error ([`src/acts.rs`][acts]).
 - With no `of`, the act is on the folder's to-do and is kept in
   `mission/settled.json`, whatever the key is told as at that moment.
   Where a session on another machine says that key just then, the
-  journal is told, once a run.
+  journal is told, once a run. His done there is owed the session
+  that says the to-do too
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 - With `of` and `said`, as the record's ask gives both, the act is on
   the to-do that one says, as it says it now. A put-off is kept in the
   daemon's memory alone until the daemon starts again, and a done
@@ -238,7 +240,10 @@ the word:
 - `cleared` is his clear: `said`, `done`, `at` and `raised`, the same.
 
 A to-do raised anew since his word waits on him again, and its record's
-`joel` says `anew`. One that asks otherwise under the same raising
+`joel` says `anew`, but for a done no session is known to have taken
+([His Done on the Folder's](#his-done-on-the-folders)); beside `anew`
+it says `untold` where nobody could be told that done. One that asks
+otherwise under the same raising
 waits on him again too, and `joel` says `"current": false` and, as
 `changed`, what of its ask reads otherwise. Why it waits and how long
 it takes are not of its ask, so rewording those brings nothing back. A
@@ -717,15 +722,71 @@ and says that it `stands though` a session says that to-do.
 
 What it does not do:
 
-- A to-do of the folder's is unchanged: marked done, it waits on him
-  again once its `raisedAt` is another, since nothing tells its session
-  his done.
+- A to-do of the folder's whose session nobody can tell is unchanged:
+  marked done, it waits on him again once its `raisedAt` is another
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 - A done its session turned back stands turned back, also where it
   was turned back for crossing the saying said now on its way and that
   word was heard before the saying.
 - When a to-do was raised is not kept through a start of the daemon,
   so a done handed over before the start is not borne on after it.
 - The row that returns says nothing of why.
+
+## His Done on the Folder's
+
+His done on a to-do of this machine's folder is kept in
+`mission/settled.json`, which no harness reads: the session that said
+the to-do never heard it, went on waiting, and where it raised the
+to-do again the row came back for a thing he had done. So that done is
+owed the session that says the to-do, and stands through a raising
+until a session took it (DM2UB0, 2026-12-18: the two together, never
+the second without the first; [`src/acts/home.rs`][home]).
+
+- Sent as a far one's is ([Retries](#retries)): the node is asked to
+  steer the session by its address with his answer to the saying it
+  says now, again while refused; it rests while that session has
+  ended, with its row done, and goes to the session that has the
+  to-do's hypha loaded once one does.
+- Owed by what the to-dos tell, never by the act: each to-do of the
+  folder's told done by his word, whose session gives an address and
+  a name, is owed that done for the saying it says now unless one is
+  owed it already. So a done given before the daemon started, or
+  before it told any session one, is owed as its to-do is next told.
+- While no session is known to have taken it, the to-do said again
+  asking the same stays done, as a far one does
+  ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)):
+  the file is moved to the raising said now before his word is read,
+  so the row never shows, the done is sent for that saying, and the
+  journal is told the same `stands though` line.
+- A minute unsent, its record bears `owed` and its row stays done.
+- One its session turns back leaves the file, so its row stands again
+  with `turnedBack`, and a done there sends it anew.
+- One the file holds no longer, or holds as given at another moment,
+  is sent no more. One still owed whose to-do left the folder is told
+  the journal, in a line that opens `the done given on "<hypha>:<id>"
+  is sent to the session` and ends on what stands in the file.
+- Where nobody can be told, the daemon following no node or the
+  to-do's session giving no address and name, nothing changes: a new
+  raising brings the row back, and its record's `joel` says `untold`
+  beside `anew`. A done that stood there would hide a session saying
+  again what it can't know he did.
+
+What it does not do:
+
+- A session on a harness older than the one that takes a done from its
+  own machine's node turns the done back, so its row stands again
+  saying why, or says nothing of it.
+- What a session took is not kept through a start of the daemon, so
+  each done that stands on a to-do still listed is sent once more
+  after one.
+- No more are owed at once than the sender holds, 64; a done past
+  that is owed at a later telling. A far done given while the sender
+  is full lets the one given longest ago go, which may be the
+  folder's: that one is owed again as its to-do is next told.
+- One handed over, with no word of its session's yet, whose to-do is
+  raised at another time waits on him again, and the send still
+  awaits its session's word: turned back then, the done leaves the
+  file as any turned back does.
 
 ## Taken or Turned Back
 
@@ -786,6 +847,7 @@ What it does not do:
 [daemons]: ../../docs/daemons.md
 [turned]: src/acts/turned.rs
 [borne]: src/acts/borne.rs
+[home]: src/acts/home.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
