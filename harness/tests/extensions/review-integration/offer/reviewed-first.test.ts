@@ -183,7 +183,7 @@ describe("holding a change until our own council has read it", () => {
 			"proposed",
 		);
 
-		expect(said).toContain("can't be read");
+		expect(said).toContain("holds its base and not its head");
 		expect(said).not.toContain("Run review_ask council");
 	});
 
@@ -1407,7 +1407,7 @@ describe("holding a change until our own council has read it", () => {
 			"marked ready",
 		);
 
-		expect(said).toContain("can't be read");
+		expect(said).toContain("holds its base and not its head");
 		expect(said).not.toContain("No council of ours");
 	});
 

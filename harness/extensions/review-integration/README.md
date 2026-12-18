@@ -1509,12 +1509,42 @@ is judged before the checkout is. The host is asked only once a
 council held on the change is on the ledgers, since nothing it
 lists could let the change through otherwise, and the refusal
 says how many commits it listed, never that the change holds no
-commit a council read. Nothing is fetched or written. Where the
+commit a council read. Asking the host fetches and writes
+nothing. Where the
 host has no such reading, can't be asked or lists none, the
-refusal is the checkout's own, push the branch or pass `repo`,
-and says the host was asked and what came of it. On 8 December a
+refusal is the checkout's own, which says the host was asked and
+what came of it, and ends on the way for the end the checkout
+lacks. On 8 December a
 move to ready the person had asked for was refused this way from
 a folder that held none of the change's commits.
+
+### A Base the Checkout Names Otherwise
+
+The gate reads a range's base by the first name the checkout has
+(`range-ends.ts`): origin's, the name as given, origin's as a
+prefetch keeps it, the one the remote the head was pushed to
+views or a prefetch keeps of it, then the one other remote's, as
+the work tool judges a tree's trunk. Two other remotes' name no
+one base, a name past the second is read only where the head
+shares its history, and a base named under a remote other than
+origin is read under no other name. Where no name is there and
+the checkout holds the head, the remote the head was pushed to is
+asked which commit the base is at, and that one branch is fetched
+where the checkout lacks the commit. Each of the two is stopped
+at the trunk fetch's 60 seconds and runs behind the turn the
+`work` section's fetch rule names for the checkout. The fetch
+asks no depth and writes no setting, no FETCH_HEAD and no ref
+past the tracking ref that remote's own refspec keeps, and the
+base is read at the commit the remote said. A stand-in can be
+behind the remote's own, as a local branch nobody pulls can: the
+range then holds trunk's commits above it, told from the change's
+own as in every range. A range still unread is said by the end the
+checkout lacks, the base, the head or both, and ends on the way
+for that end: a fetch of the base, a fetch or push of the head,
+or `repo` naming a checkout that has them. On one cloud machine
+five sessions in a day were told "Push the branch" of a branch
+already pushed, in a tree that held main only as another remote
+views it.
 
 ### A Round's Tree Is Given Back
 
