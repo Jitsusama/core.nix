@@ -35,16 +35,17 @@ import "Expect.js" as Expect
 ShellRoot {
     id: root
 
-    // A name written with marks that shape: a heart, the selector that
-    // makes it an emoji and the joiner to a flame, then a word whose
-    // letters a non-joiner keeps apart.
+    // A name written with marks that shape: a man, a woman and a girl
+    // joined as one emoji of three parts; a heart, the selector that makes
+    // it an emoji and the joiner to a flame; then a word whose letters a
+    // non-joiner keeps apart.
+    readonly property string joined: "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 "
+        + "\u2764\ufe0f\u200d\ud83d\udd25 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
     // One with such marks where nothing is drawn before them to shape: at
     // its start, after a space, a mark left out and a line end, and after
     // another of them.
     readonly property string lone:
         "\u200dA \ufe0fB\u200b\u200dC\n\u200cD\u200d\u200dE\ufe0f\ufe0f\u200c"
-    readonly property string joined:
-        "\u2764\ufe0f\u200d\ud83d\udd25 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"
 
     // A session as Sessions.qml lists one: its own address, those it
     // goes by, its title and its machine.
@@ -118,7 +119,8 @@ ShellRoot {
             + "the line are left out, so the sign is one line whose own words stand",
             asked("ALSO33", "12"), ["shown", lined("Mend the Hull", "12 bytes")]);
         Expect.same("a joiner and a selector stay in a name where a character is drawn "
-            + "before them to shape",
+            + "before them to shape, so an emoji of three joined parts, one of a "
+            + "selector then the joiner, and a word with a non-joiner draw whole",
             numbered(asked("JOIN55", "12")),
             numbered(["shown", lined(root.joined, "12 bytes")]));
         Expect.same("one with nothing to shape, at a name's start, after a space or a line "
