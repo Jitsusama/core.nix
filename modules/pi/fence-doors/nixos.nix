@@ -52,8 +52,23 @@ let
     && builtins.match "/run/user(/.*)?" folder == null;
   # A name within the runtime folder as the harness takes one: parts
   # joined by single slashes, each begun by a letter or a digit, so
-  # never absolute, never `..` and never hidden.
-  within = name: lib.all named (lib.splitString "/" name);
+  # never absolute, never `..` and never hidden. Each part's shape is
+  # read from the harness's own line for it, so the two can't part, and
+  # a harness that words the line otherwise fails the build here.
+  part =
+    let
+      line = lib.findFirst (lib.hasPrefix "const PART = /^") null (
+        lib.splitString "\n" (
+          builtins.readFile ../../../harness/lib/internal/fence/fence-machine-through.ts
+        )
+      );
+      shape = if line == null then null else builtins.match "const PART = /\\^(.*)\\$/u;" line;
+    in
+    if shape == null then
+      throw "fence-machine-through.ts no longer says a part's shape as `const PART = /^...$/u;`"
+    else
+      builtins.head shape;
+  within = name: lib.all (one: builtins.match part one != null) (lib.splitString "/" name);
 in
 {
   options.jitsusama.pi.fenceThrough = lib.mkOption {
