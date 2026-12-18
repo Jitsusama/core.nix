@@ -29,6 +29,7 @@ mod kept_moved;
 mod keys;
 mod links;
 mod machines;
+mod marks;
 mod named;
 mod older;
 mod overdue;

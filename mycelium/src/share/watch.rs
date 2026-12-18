@@ -29,9 +29,14 @@
 //! nothing as watched, has each quest walked once in fifteen looks, and has
 //! one quest ask the watcher again as often, until the stream starts.
 //!
+//! On a Mac the records' store is put to the watcher once, whole, and no
+//! record of it, since its stream holds descriptors open by the path
+//! ([`covered`]).
+//!
 //! Long because its tests sit beside it: each case drives a watch through
 //! looks and forgets with a counting watcher, and they share its helpers.
 
+mod covered;
 mod rest;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -46,6 +51,7 @@ use notify::{EventKind, RecursiveMode, Watcher};
 
 use super::tree::{Place, Shared, crosses};
 use crate::watching::Answer;
+use covered::{Covered, Heard, Hears};
 
 /// A quest's scratch folder, by the quest's id and the folder's name.
 pub type Folder = (String, String);
@@ -69,6 +75,8 @@ pub struct Watch {
     watched: BTreeSet<Folder>,
     /// The records watched, by their quests' ids.
     records_watched: BTreeSet<String>,
+    /// How the records' store is heard by one root, where it is.
+    covered: Option<Covered>,
     /// The folders the watcher may hold though they aren't watched: one
     /// heard gone or made anew, or one a batch failed to start. Each is
     /// given back when its quest is forgotten, unless watched again first.
@@ -187,20 +195,12 @@ impl Root {
     }
 }
 
-/// What the watcher heard.
-enum Heard {
-    /// Something changed at this path.
-    At(PathBuf),
-    /// The watch failed or overflowed, so anything may have changed.
-    Anything,
-}
-
 impl Watch {
     /// A watch of the quests' scratch folders in `scratch` and their
     /// records in `records`, watching none until a look names them.
     #[must_use]
     pub fn new(scratch: PathBuf, records: PathBuf) -> Self {
-        Self::watched_by(scratch, records, |hears| {
+        Self::watched_by(scratch, records, covered::HERE, |hears| {
             let watcher = crate::watching::watcher(hears)?;
             Ok(super::remade::Remade::boxed(watcher))
         })
@@ -218,21 +218,23 @@ impl Watch {
         records: PathBuf,
         counting: impl Watcher + Send + 'static,
     ) -> Self {
-        Self::watched_by(scratch, records, |_| {
+        Self::watched_by(scratch, records, false, |_| {
             let watcher: Box<dyn Watcher + Send> = Box::new(counting);
             Ok(watcher)
         })
     }
 
     /// A watch of `scratch` and `records` by the watcher `make` makes,
-    /// telling what it hears to `hears`.
+    /// telling what it hears to `hears`, the records by `one_root` or not.
     fn watched_by(
         scratch: PathBuf,
         records: PathBuf,
+        one_root: bool,
         make: impl FnOnce(Hears) -> notify::Result<Box<dyn Watcher + Send>>,
     ) -> Self {
         let (sender, heard) = mpsc::channel();
-        let watcher = make(Hears(sender))
+        let covered = one_root.then(|| Covered::of(&records));
+        let watcher = make(Hears::telling(sender, covered.as_ref()))
             .inspect_err(|error| {
                 said!(
                     "shared scratch folders that are there are walked at every look, \
@@ -246,6 +248,7 @@ impl Watch {
             watcher,
             watched: BTreeSet::new(),
             records_watched: BTreeSet::new(),
+            covered,
             stale: BTreeSet::new(),
             records_stale: BTreeSet::new(),
             absent: BTreeSet::new(),
@@ -439,6 +442,7 @@ impl Watch {
     fn deafen(&mut self, why: &notify::Error) {
         self.stale.append(&mut self.watched);
         self.records_stale.append(&mut self.records_watched);
+        self.unroot();
         // What comes and goes while nothing is heard is walked while
         // it is there, so its going is walked once the stream runs.
         self.absent.clear();
@@ -464,8 +468,8 @@ impl Watch {
             .filter(|folder| ours(folder))
             .map(|folder| self.folder_path(folder))
             .collect();
-        let held = self.records_watched.remove(id);
-        if self.records_stale.remove(id) || held {
+        let (held, under) = (self.records_watched.remove(id), self.let_go(id));
+        if (self.records_stale.remove(id) || held) && !under {
             gone.push(self.records.path.join(id));
         }
         if let Some(watcher) = self.watcher.as_mut() {
@@ -609,13 +613,14 @@ impl Watch {
             .collect();
         let there = |id: &&str| self.records.path.join(id).exists();
         let records: Vec<&str> = records.iter().copied().filter(there).collect();
+        let (under, records) = self.under_the_root(records);
         // A path watched again replaces what the watcher held for it.
         // Records go first: where the watcher runs out partway, what
         // it holds is the records.
-        let mut new: Vec<(PathBuf, RecursiveMode)> = records
-            .iter()
-            .map(|id| (self.records.path.join(id), RecursiveMode::Recursive))
-            .collect();
+        let mut new = self.root_to_ask(&under);
+        let rooting = !new.is_empty();
+        let own = |id: &&str| (self.records.path.join(id), RecursiveMode::Recursive);
+        new.extend(records.iter().map(own));
         for folder in &folders {
             new.push((self.folder_path(folder), RecursiveMode::Recursive));
         }
@@ -625,7 +630,9 @@ impl Watch {
         let (answers, unstarted) = crate::watching::answer_why(watcher.as_mut(), &[], &new);
         let runs = answers.contains(&Answer::Watched);
         let mut answers = answers.into_iter();
-        for (id, answer) in records.into_iter().zip(answers.by_ref()) {
+        let root = self.root_answered(rooting.then(|| answers.next()).flatten());
+        let rooted = under.into_iter().map(|id| (id, root));
+        for (id, answer) in rooted.chain(records.into_iter().zip(answers.by_ref())) {
             keep(
                 answer,
                 id.to_owned(),
@@ -652,11 +659,8 @@ impl Watch {
     /// gone, or made again, is no longer watched, and is watched again at
     /// its next walk.
     fn take_heard(&mut self) {
-        let early = std::mem::take(&mut self.early);
-        for heard in early
-            .into_iter()
-            .chain(std::iter::from_fn(|| self.heard.try_recv().ok()))
-        {
+        let mut early = std::mem::take(&mut self.early).into_iter();
+        while let Some(heard) = early.next().or_else(|| self.heard.try_recv().ok()) {
             match heard {
                 Heard::Anything => {
                     // Every folder is walked, one not there too.
@@ -669,6 +673,9 @@ impl Watch {
                     self.records_heard.extend(heard.map(|id| (id, self.beats)));
                 }
                 Heard::At(path) => {
+                    if self.root_gone(&path) {
+                        continue;
+                    }
                     if let Some((folder, whole)) = self
                         .scratch
                         .names_of(&path)
@@ -713,27 +720,6 @@ fn keep<T: Ord>(answer: Answer, path: T, watched: &mut BTreeSet<T>, stale: &mut 
         }
         Answer::Refused => {
             stale.remove(&path);
-        }
-    }
-}
-
-/// What a watcher tells a [`Watch`].
-struct Hears(mpsc::Sender<Heard>);
-
-impl notify::EventHandler for Hears {
-    fn handle_event(&mut self, event: notify::Result<notify::Event>) {
-        let heard = match event {
-            Err(_) => vec![Heard::Anything],
-            Ok(event) if event.need_rescan() => vec![Heard::Anything],
-            // A file opened or read holds nothing new; a look's own reads
-            // would otherwise bring another look.
-            Ok(event) if !alters(event.kind) => Vec::new(),
-            Ok(event) => event.paths.into_iter().map(Heard::At).collect(),
-        };
-        for heard in heard {
-            // Nobody hears once the link has gone; the watcher goes with
-            // it.
-            let _ = self.0.send(heard);
         }
     }
 }
@@ -790,6 +776,8 @@ mod tests {
 
     use super::*;
     use crate::watching::counting::Counting;
+
+    mod under_one_root;
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
 
@@ -929,7 +917,7 @@ mod tests {
         watch.forget(QUEST);
         assert_eq!(watch.record_heard_at(QUEST), None, "forgotten");
         // A watch with no watcher watches nothing.
-        let mut unwatched = Watch::watched_by(scratch, records, |_| {
+        let mut unwatched = Watch::watched_by(scratch, records, false, |_| {
             Err(notify::Error::generic("no watcher to be had"))
         });
         unwatched.to_look_at(QUEST, &none);
@@ -1008,7 +996,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
         fs::create_dir_all(scratch.join(QUEST).join("notes")).expect("made");
-        let mut watch = Watch::watched_by(scratch, records, |_| {
+        let mut watch = Watch::watched_by(scratch, records, false, |_| {
             Err(notify::Error::generic("no watcher to be had"))
         });
         let both = shared(&["notes", "not-yet"]);
@@ -1029,7 +1017,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
         let before = crate::lines::said().len();
-        let _watch = Watch::watched_by(scratch, records, |_| {
+        let _watch = Watch::watched_by(scratch, records, false, |_| {
             Err(notify::Error::generic("no watcher to be had"))
         });
         let said = crate::lines::said();

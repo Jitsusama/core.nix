@@ -1,0 +1,185 @@
+// A planted shell file for every-read-after-a-reload-waits-for-it: each line
+// marked NAMED holds a read the rule must name, and nothing else here may be
+// named. It isn't named .qml, so the rule doesn't count it among core's own,
+// and nothing runs it.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+Scope {
+    id: root
+
+    property bool waits: true
+
+    // Waits for its first load alone.
+    FileView {
+        id: plain
+        path: "/run/plain"
+        blockLoading: true
+    }
+
+    // Waits on every read.
+    FileView {
+        id: waiting
+        path: "/run/waiting"
+        blockAllReads: true
+    }
+
+    // Starts no load at its reload, so there is none to wait for.
+    FileView {
+        id: lazy
+        path: "/run/lazy"
+        preload: false
+    }
+
+    // Says it waits by something other than the word.
+    FileView {
+        id: bound
+        path: "/run/bound"
+        blockAllReads: root.waits
+    }
+
+    function asValue() {
+        plain.reload();
+        return root.judge(plain.text(), Date.now()); // NAMED
+    }
+
+    function asArgument(pending) {
+        const now = Date.now();
+        plain.reload();
+        const asked = pending.map(one => one.id);
+        const due = root.judge(asked, plain.text(), now); // NAMED
+        return due.length > 0 ? plain.data() : null; // NAMED
+    }
+
+    function handed(view) {
+        view.reload();
+        return view.text(); // NAMED
+    }
+
+    function waitedOnNothing() {
+        lazy.reload();
+        lazy.waitForJob();
+        return lazy.text(); // NAMED
+    }
+
+    function waitedTooSoon() {
+        plain.waitForJob();
+        plain.reload();
+        return plain.text().trim(); // NAMED
+    }
+
+    function byAPath() {
+        root.plain.reload();
+        if (root.waits) {
+            root.use(root.plain?.text()); // NAMED
+        }
+    }
+
+    function acrossLines() {
+        bound.reload();
+        const said =
+            bound.text(); // NAMED
+        return `said ${bound.text()} of ${"plain.reload()"}`; // NAMED
+    }
+
+    property var later: () => {
+        plain.reload();
+        return plain.text(); // NAMED
+    }
+
+    // A pattern's quote and brace, and a template's braces, open nothing.
+    function pastAPattern(words) {
+        const clean = words.replace(/["'{]/g, "").replace(/\//g, `${words.length > 1 ? "}" : "{"}`);
+        plain.reload();
+        return clean + plain.text(); // NAMED
+    }
+
+    FileView {
+        path: "/run/unnamed"
+        watchChanges: true
+        onFileChanged: {
+            reload();
+            root.use(text()); // NAMED
+        }
+    }
+
+    // What may stand.
+
+    function everyReadWaits() {
+        waiting.reload();
+        return waiting.text();
+    }
+
+    function waitedFor(view) {
+        plain.reload();
+        plain.waitForJob();
+        view.reload();
+        view.waitForJob();
+        return plain.text() + view.text();
+    }
+
+    // The answer dropped: the read only starts the load.
+    function startsALoad() {
+        lazy.reload();
+        lazy.text();
+        if (root.waits)
+            plain.text();
+        else
+            plain.data()
+    }
+
+    function readFirst() {
+        const before = plain.text();
+        plain.reload();
+        return before;
+    }
+
+    function another() {
+        plain.reload();
+        return waiting.text() + lazy.text();
+    }
+
+    function reloads() {
+        plain.reload();
+    }
+    function reads() {
+        return plain.text();
+    }
+
+    // An arrow made after the reload runs later, which the rule doesn't follow.
+    function readLater() {
+        plain.reload();
+        Qt.callLater(() => {
+            root.use(plain.text());
+        });
+    }
+
+    // plain.reload(); return plain.text();
+    readonly property string words: "plain.reload(); plain.text()"
+
+    FileView {
+        id: heard
+        path: "/run/heard"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.use(heard.text())
+    }
+
+    FileView {
+        path: "/run/level"
+        watchChanges: true
+        blockAllReads: true
+        onFileChanged: {
+            reload();
+            root.use(parseFloat(text()));
+        }
+    }
+
+    function judge(...given) {
+        return given;
+    }
+    function use(given) {
+        return given;
+    }
+}

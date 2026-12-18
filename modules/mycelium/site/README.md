@@ -838,7 +838,8 @@ from no log of the page's (`past.ts`, `talked.ts`):
   message in the ten minutes drawn is filled, as at work, every other
   hollow, and none is ringed as needing him. The foot still counts who
   needs him and which looks wait as of now, since those are his to act
-  on now, and `n` comes back to now to open the next.
+  on now, and `n` comes back to now to open the next, in the map and in
+  the outline.
 - **Not a receptor's feedings,** nor his looks and talks, which are of
   now alone.
 
@@ -901,8 +902,29 @@ drawn (`opened.ts` reads the moment's web). It offers no act, since
 what a cell is asked to do it does now: a reading of then says it is
 one (`past.ts`), and Talk, a pick and every steer wait for now. Playing
 the day with a cell open keeps it open, saying each moment in turn,
-until a moment it wasn't there shuts it. The outline is of now: turning
-to it comes back first.
+until a moment it wasn't there shuts it.
+
+The outline lists the moment shown, as the map draws it (`outline.ts`).
+A screen reader reads the map through the outline alone, so an outline
+kept to now would leave the day unread to whoever reads that way. Turning
+to it keeps the moment, and the brackets and braces play the day in it:
+
+- **The cells that were there, folded as they stood then:** at work
+  those that said something in the ten minutes shown, waiting the rest,
+  and the receptors. A cell that has ended since is a row by its address.
+- **Nothing the node keeps of now alone:** no row of a cell that needs
+  him, since none stands so in a reading of then, no machine in trouble,
+  no Balance and no Spent today. An outline of now with a troubled
+  machine and one of this morning without it differ by what the node
+  keeps, not by what was so.
+- **The moment is said where the map says it,** in the title's turn and
+  at the foot. The scale stays hidden over the outline: the edge it
+  stands in is where the rows' marks and the cursor's sprig are.
+- **Escape and minus come back to now** as on the map, as the last
+  layer each steps out of: after a row open, a name being found and the
+  network held. The left arrow steps out as Escape does.
+- **A row opens as a cell does on the map at that moment:** how it
+  stood then, and no act.
 
 ## The Outline
 

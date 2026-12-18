@@ -49,6 +49,13 @@ interface Day {
   readonly landed: (at: string) => readonly Landing[] | null;
 }
 
+/**
+ * The record of a cell that has ended since, of which the day's talk keeps its address
+ * alone: that is its title too, so it is named by it and not by where it runs, which
+ * would name every one of them alike.
+ */
+const endedCell = (name: string): Fields => ({ kind: "cell", type: "session", name, title: name });
+
 /** `record` as it is drawn of then: nothing of how it stands now, at work only where it `spoke`. */
 function asThen(record: Fields, spoke: boolean): Fields {
   const kept = Object.fromEntries(
@@ -84,7 +91,7 @@ function cellsAt(now: Pick<Now, "cells">, spans: readonly Span[], at: number): F
   }
   for (const [name, { from, to }] of lived) {
     if (!living.has(name) && ADDRESS.test(name) && from < at && at <= to) {
-      cells.push(asThen({ kind: "cell", type: "session", name }, spoke.has(name)));
+      cells.push(asThen(endedCell(name), spoke.has(name)));
     }
   }
   return cells;
@@ -127,11 +134,7 @@ function endedOf(now: Pick<Now, "cells">, spans: readonly Span[]): Map<string, L
  * each of its marks once, so none moves as the day is played.
  */
 function wholeDayOf(now: Now, day: Day): Now {
-  const ended = [...endedOf(now, day.spans).keys()].map((name) => ({
-    kind: "cell",
-    type: "session",
-    name,
-  }));
+  const ended = [...endedOf(now, day.spans).keys()].map(endedCell);
   return {
     ...now,
     cells: [...now.cells, ...ended],
