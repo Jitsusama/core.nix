@@ -2386,7 +2386,10 @@ finds itself doing one of those asks for the row instead.
   of his: one that names a `want` goes by that id, his wherever an ask
   of his under that address bears it and the rehearsal's only where
   its ask alone does, and one that names none is his wherever an ask
-  of his is served under that address. The drawer of a rehearsal's
+  of his is served under that address, but from a program that is no
+  surface of his while a rehearsal's ask stands there too: that one
+  is refused (`refused`) and sent to neither, since nothing it says
+  tells whose it is. The drawer of a rehearsal's
   session says nothing of what it asks. What rehearsals ask is kept in
   `wants-rehearsed.json`, beside the file of his asks and never in it
   (`wants/rehearsed.rs`).

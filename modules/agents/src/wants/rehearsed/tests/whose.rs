@@ -46,17 +46,16 @@ fn taken(asks: &Asks, said: &Value) -> bool {
 }
 
 /// With an ask of his and a rehearsal's under one address, an answer
-/// goes by the want it names: his own id, an id neither bears, and no
-/// id at all are each his road's, with no proof asked of the
-/// connection, and only the rehearsal's id is the rehearsal's. Told
-/// apart by the address alone, each of the three was held to a hand
-/// and his press refused.
+/// goes by the want it names: his own id and an id neither bears are
+/// each his road's, with no proof asked of the connection, and only
+/// the rehearsal's id is the rehearsal's. Told apart by the address
+/// alone, each was held to a hand and his press refused.
 #[test]
 fn beside_an_ask_of_his_an_answer_goes_by_the_want_it_names() {
     let asks = standing(&[unheard(skiffs())], &[his_since(EARLIER)]);
     let (told, heard) = mpsc::channel();
     let his = format!("question@{EARLIER}");
-    for want in [Some(his.as_str()), Some("approval@never"), Some(""), None] {
+    for want in [Some(his.as_str()), Some("approval@never")] {
         assert_eq!(
             answered(&asks, &naming(want), (None, &told, 0), unasked),
             None,
@@ -82,6 +81,66 @@ fn beside_an_ask_of_his_an_answer_goes_by_the_want_it_names() {
         (told.iter().any(rehearsed), told.iter().any(kept)),
         (true, false),
         "as (the loop was told to keep it as a rehearsal's, as the person's)"
+    );
+}
+
+/// A surface of his, as each proof says of its connection: the shell.
+fn the_shells() -> [Result<(), String>; 3] {
+    [
+        Ok(()),
+        Err(asker::NOT_THE_SITES.to_owned()),
+        Err(asker::UNPROVED.to_owned()),
+    ]
+}
+
+/// A connection no proof can say anything of.
+fn untold() -> [Result<(), String>; 3] {
+    a_hands().map(|_| Err("its peer is gone".to_owned()))
+}
+
+/// With both under one address, an answer that names no want is his
+/// from a surface of his, and from a connection nothing shows to be
+/// none of his, since no answer of his is refused; from a program
+/// proved no surface it is refused, sent to neither and saying how to
+/// answer, and the journal says so in a rehearsal's words. It was
+/// passed to his road: a driver that forgot its want's id had its
+/// words delivered to a real session as his answer, which nothing
+/// undoes (a ruling of 2026-12-18).
+#[test]
+fn beside_an_ask_of_his_a_programs_answer_naming_no_want_is_refused() {
+    let asks = standing(&[unheard(skiffs())], &[his_since(EARLIER)]);
+    let (told, heard) = mpsc::channel();
+    for want in [None, Some("")] {
+        for by in [the_shells, untold] {
+            assert_eq!(
+                answered(&asks, &naming(want), (None, &told, 0), by),
+                None,
+                "an answer naming {want:?} that may be his was kept from his road"
+            );
+        }
+        let now = u128::try_from(NOON).expect("a time");
+        let (answer, lines) = answered(&asks, &naming(want), (None, &told, now), a_hands)
+            .expect("a program's answer naming no want was passed to his road");
+        assert_eq!(
+            answer,
+            json!({"error": {"code": "refused", "message":
+                "a rehearsal's want and a want of the person's both stand under SKIFF, and \
+                 this answer from a program names neither, so it wasn't sent: answer it \
+                 naming its want"}}),
+            "naming {want:?}"
+        );
+        assert_eq!(
+            lines,
+            [format!(
+                "agents: a rehearsal's want of SKIFF stood beside a want of the person's, \
+                 and a program's answer naming neither was refused, sent to neither{ENDS}"
+            )],
+            "naming {want:?}"
+        );
+    }
+    assert!(
+        heard.try_iter().next().is_none(),
+        "the loop was told of an answer sent to neither"
     );
 }
 

@@ -29,8 +29,10 @@
 //! An answer names a session by its address, and sessions of one
 //! hypha share one, so an ask of his may stand under the address a
 //! rehearsal's is held under. No answer of his is refused or taken
-//! for a rehearsal standing beside it (`Asks::takes`): an answer is a
-//! rehearsal's only where it can be none of his.
+//! for a rehearsal standing beside it (`Asks::whose`): an answer is a
+//! rehearsal's only where it can be none of his. One that names no
+//! want while both stand, from a program that is no surface of his,
+//! is refused and sent to neither.
 //!
 //! Where the two words of a rehearsal disagree, all its session asks
 //! is his as any want is, and the journal says the disagreement once
@@ -46,6 +48,9 @@
 //!   of his, sent while no ask of his stands under its address, is
 //!   taken as the rehearsal's, where it was refused as answering
 //!   nothing: a program that names its want never meets it.
+//! - A program's answer that names no want is refused while both
+//!   stand under its address, though it was meant for what he is
+//!   asked: it is sent again naming its want.
 
 use std::collections::{BTreeSet, HashMap};
 use std::os::unix::net::UnixStream;
@@ -301,24 +306,45 @@ impl Asks {
         Self { theirs, his }
     }
 
-    /// Whether the answer `said` to `address`, in capitals, is to what
-    /// a rehearsal asks. One that names a want goes by its id: his
+    /// Whose the answer `said` to `address`, in capitals, is. One that
+    /// names a want goes by its id: his
     /// wherever an ask of his under that address offers it, the same
     /// id on both being his, and the rehearsal's only where its ask
     /// alone does. One that names none is his wherever an ask of his
     /// is held under that address, served or kept, and the
-    /// rehearsal's only where none is. A press of his on a row of his
-    /// own was refused as a rehearsal's while both stood, by the
-    /// address alone (a reading of the head that first kept them
-    /// apart, 2026-12-18).
-    fn takes(&self, said: &Value, address: &str) -> bool {
-        match said["want"].as_str().filter(|named| !named.is_empty()) {
-            Some(named) => {
-                !offers(&self.his, address, named) && offers(&self.theirs, address, named)
-            }
-            None => self.theirs.asks_under(address) && !self.his.asks_under(address),
+    /// rehearsal's only where none is: with both held there it is
+    /// his from a surface of his and nobody's from a program
+    /// (`answered`). A press of his on a row of his own was refused
+    /// as a rehearsal's while both stood, by the address alone (a
+    /// reading of the head that first kept them apart, 2026-12-18).
+    fn whose(&self, said: &Value, address: &str) -> Whose {
+        let Some(named) = said["want"].as_str().filter(|named| !named.is_empty()) else {
+            let held = |wants: &Wants| wants.asks_under(address);
+            return match (held(&self.theirs), held(&self.his)) {
+                (false, _) => Whose::His,
+                (true, false) => Whose::Theirs,
+                (true, true) => Whose::Unsaid,
+            };
+        };
+        let offer = |wants| offers(wants, address, named);
+        if offer(&self.theirs) && !offer(&self.his) {
+            Whose::Theirs
+        } else {
+            Whose::His
         }
     }
+}
+
+/// Whose an answer is, by the want it names and the asks held under
+/// its address.
+enum Whose {
+    /// The person's, on the road his answers take.
+    His,
+    /// A rehearsal's, from a hand alone.
+    Theirs,
+    /// Told by nothing it says: it names no want, and a rehearsal's
+    /// ask and an ask of his both stand under its address.
+    Unsaid,
 }
 
 /// Whether an ask `wants` hold under `address`, in capitals, offers
@@ -340,8 +366,14 @@ fn offers(wants: &Wants, address: &str, named: &str) -> bool {
 /// the node at `node` naming no surface, the loop `told` what it is
 /// to keep. The journal says each in one line, bounded as a
 /// rehearsal's lines are: that a hand answered and no key of his,
-/// and what became of it. None for any other ask, and for an answer
-/// that is his to answer (`Asks::takes`).
+/// and what became of it. An answer that says nothing of whose it is
+/// (`Whose::Unsaid`) is refused where what asked is a hand, sent to
+/// neither, and the journal says so: passed to his road, a program's
+/// words reached a real session as his answer, which nothing undoes
+/// (a ruling of 2026-12-18). None for any other ask, and for an
+/// answer that is his to answer (`Asks::whose`), as one saying
+/// nothing of whose it is that no proof shows to be a hand's is: no
+/// answer of his is refused.
 pub fn answer(
     presses: &Presses,
     said: &Value,
@@ -369,21 +401,33 @@ fn answered(
         return None;
     }
     let address = asked_by("answer", &said["address"]).ok()?;
-    if !asks.takes(said, &address) {
+    let whose = asks.whose(said, &address);
+    if matches!(whose, Whose::His) {
         return None;
     }
     let wants = &asks.theirs;
     let at = i64::try_from(now).unwrap_or(0);
     let date = clock::text_of(at);
-    let (answer, how) = if let Err(why) = a_hand(by()) {
-        // It ends on what does answer one, as each refusal of an
-        // answer of his ends on the way that works.
+    let refused = |message: String| json!({"error": {"code": "refused", "message": message}});
+    let hand = a_hand(by());
+    // Each refusal ends on what does answer one, as each refusal of
+    // an answer of his ends on the way that works.
+    let (answer, how) = if matches!(whose, Whose::Unsaid) {
+        hand.ok()?;
+        let message = format!(
+            "a rehearsal's want and a want of the person's both stand under {address}, and \
+             this answer from a program names neither, so it wasn't sent: answer it naming \
+             its want"
+        );
+        let how = "stood beside a want of the person's, and a program's answer naming \
+                   neither was refused, sent to neither";
+        (refused(message), how.to_owned())
+    } else if let Err(why) = hand {
         let message = format!(
             "a rehearsal's want is answered by a hand alone, and {why}, so it wasn't sent: \
              answer it from a program that is no launcher, page or portal of the person's"
         );
-        let refused = json!({"error": {"code": "refused", "message": message}});
-        (refused, format!("was answered and refused: {why}"))
+        (refused(message), format!("was answered and refused: {why}"))
     } else {
         let on = (now, None);
         let answer = rehearsal::during(|| pressed::answer(wants, said, node, on, told))?;

@@ -332,3 +332,23 @@ fn a_programs_answer_beside_a_rehearsal_goes_by_the_want_it_names() {
         );
     }
 }
+
+/// With both standing under one address, an answer that names no
+/// want, from a program that is no surface, is refused on the
+/// daemon's socket and the loop told nothing: passed to his road, a
+/// driver's words reached a real session as his answer.
+#[test]
+fn a_programs_answer_naming_no_want_beside_both_is_sent_to_neither() {
+    let by = (Some(NO_SHELL), NO_SITES, NO_PORTAL);
+    let stood = stood_by("rehearsed-beside-nameless", by, his_at_skiffs());
+    let held = [skiffs(true)];
+    let _ = stood.rehearsals.hold_rehearsed(held.iter(), &[], NOON);
+    let answered = asked_alone(&stood.socket, &answer());
+    let _ = std::fs::remove_dir_all(&stood.folder);
+    assert_eq!(answered["error"]["code"], "refused", "{answered}");
+    assert_eq!(
+        told_of(&stood.heard),
+        (vec![], false),
+        "as (what the loop was told of a rehearsal, whether of his)"
+    );
+}
