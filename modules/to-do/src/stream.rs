@@ -63,11 +63,13 @@ const ASKS: [(&str, usize); 4] = [("title", 0), ("steps", 7), ("at", 8), ("deadl
 /// Joel's word on each to-do, as the shell keeps it in settled.json:
 /// `done`, by identity, when he said it; `notNow`, by identity, what the
 /// item said when he put it off, how it was known done where it said,
-/// and when. `elsewhere` is the keys sessions on other machines say,
-/// where his word is the daemon's own (`beside`).
+/// when, and the raising it was given on; `doneOn`, by identity, the
+/// same of a done (settle.rs). `elsewhere` is the keys sessions on
+/// other machines say, where his word is the daemon's own (`beside`).
 #[derive(Debug, Default)]
 pub struct Settled {
     done: Map<String, Value>,
+    done_on: Map<String, Value>,
     not_now: Map<String, Value>,
     elsewhere: BTreeSet<String>,
 }
@@ -100,6 +102,7 @@ impl Settled {
         };
         Settled {
             done: told(&self.done, &far.done),
+            done_on: told(&self.done_on, &far.done_on),
             not_now: told(&self.not_now, &far.not_now),
             elsewhere: afar.keys().cloned().collect(),
         }
@@ -114,6 +117,7 @@ pub fn settled(text: &str) -> Option<Settled> {
         let field = |name: &str| said.get(name).and_then(Value::as_object).cloned();
         Settled {
             done: field("done").unwrap_or_default(),
+            done_on: field("doneOn").unwrap_or_default(),
             not_now: field("notNow").unwrap_or_default(),
             elsewhere: BTreeSet::new(),
         }
@@ -425,33 +429,66 @@ enum Word {
     Open,
 }
 
-/// Joel's word on one to-do as it is told, and how it stands. His done
-/// holds whatever the to-do says after, until its owner settles it and
-/// raises it anew, which is an ask he has never seen: told so (`anew`)
-/// only of the folder's, since one said elsewhere says when it was
-/// raised by another machine's clock, and is brought back by the saying
-/// his done was given on (acts.rs). His put-off holds while the to-do
-/// asks the same (`current`), and says what of its ask reads otherwise
-/// (`changed`) once it doesn't. The later of the two is his word.
+/// Whether `item` says another raising than the one `word` was given
+/// on; none where `word` keeps no raising, as one kept before a word
+/// kept its raising. One that said no raising then and says one now is
+/// raised anew.
+fn raised_since(word: &Value, item: &Value) -> Option<bool> {
+    let was = word.get("raised")?;
+    Some(item.get("raisedAt").unwrap_or(&Value::Null) != was)
+}
+
+/// Joel's word on one to-do as it is told, and how it stands. His word
+/// holds under the raising it was given on while the to-do asks the
+/// same, in whatever words it says the rest: raised anew, it is an ask
+/// he has never seen and waits again saying so (`anew`); asking
+/// otherwise, it waits again saying what of its ask reads otherwise
+/// (`changed`), and his word is `current` no longer. A done kept
+/// before what its to-do asked was kept beside it holds whatever the
+/// to-do says after, until it is raised after that done; a put-off kept
+/// before its raising was kept holds through any raising. Told so only
+/// of the folder's: one said elsewhere says when it was raised by
+/// another machine's clock, and is brought back by the saying his word
+/// was given on (acts.rs). The later of his two words is his word.
 fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
+    let folders = !settled.elsewhere.contains(&todo.key);
     let done = settled.done.get(&todo.key);
     let since = done.and_then(Value::as_i64);
-    let anew = !settled.elsewhere.contains(&todo.key)
-        && since
+    let given = |word: &&Value| word.get("at").and_then(Value::as_i64);
+    let on = settled.done_on.get(&todo.key);
+    let on = on.filter(|on| folders && since.is_some() && given(on) == since);
+    let raised_after = || {
+        since
             .zip(raised_at(&todo.item))
-            .is_some_and(|(done, raised)| raised > done);
+            .is_some_and(|(at, up)| up > at)
+    };
+    let anew = folders
+        && on
+            .and_then(|on| raised_since(on, &todo.item))
+            .unwrap_or_else(raised_after);
     if let Some(at) = done.filter(|_| !anew) {
-        return (Some(json!({"said": "done", "at": at})), Word::Done);
+        let changed = on.and_then(|on| asks_otherwise(on, &todo.item));
+        let Some(changed) = changed.filter(|changed| !changed.is_empty()) else {
+            return (Some(json!({"said": "done", "at": at})), Word::Done);
+        };
+        let word = json!({"said": "done", "at": at, "current": false, "changed": changed});
+        return (Some(word), Word::Open);
     }
-    let put = settled.not_now.get(&todo.key).filter(|put| {
-        let given = put.get("at").and_then(Value::as_i64);
-        !(anew && given.zip(since).is_some_and(|(put, done)| done > put))
-    });
+    let put = settled
+        .not_now
+        .get(&todo.key)
+        .filter(|put| !(anew && given(put).zip(since).is_some_and(|(put, done)| done > put)));
     let Some(put) = put else {
         let word = done.map(|at| json!({"said": "done", "at": at, "anew": true}));
         return (word, Word::Open);
     };
     let at = put.get("at").cloned().unwrap_or(Value::Null);
+    if folders && raised_since(put, &todo.item) == Some(true) {
+        return (
+            Some(json!({"said": "not now", "at": at, "anew": true})),
+            Word::Open,
+        );
+    }
     let changed = asks_otherwise(put, &todo.item);
     if changed.as_ref().is_some_and(Vec::is_empty) {
         let word = json!({"said": "not now", "at": at, "current": true});

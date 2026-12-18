@@ -1,8 +1,13 @@
 //! Joel's word on a to-do, kept in `mission/settled.json` as the shell
 //! kept it (Waiting.js's `settle`): `done`, by identity, when he said it,
 //! in milliseconds; `notNow`, by identity, what the item said when he put
-//! it off, whole, how it was known done where it said, and when, so it
-//! comes back once it asks something else of him (stream.rs's `joel`).
+//! it off, whole, how it was known done where it said, when, and the
+//! raising it was given on, so it comes back once it asks something else
+//! of him or is raised anew (stream.rs's `joel`); and `doneOn`, by
+//! identity, the same of a done, under the moment `done` holds for it.
+//! `done` stays a moment alone, as every reader of it takes it, so what
+//! is kept beside it is lost on nobody who doesn't read it, and one
+//! under another moment than `done`'s is of an older done and unread.
 //! The daemon writes it as Mark It Done and Put It Off ask it to, so the
 //! shell writes no file for them (Y2YBTS, 2026-11-10), and reads the file
 //! afresh first, since the orchestrator may clear what Joel said. It's
@@ -75,15 +80,19 @@ pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Resul
             word.insert(each.to_owned(), json!({}));
         }
     }
-    let mut said = if field == "done" {
-        json!(at)
-    } else {
-        json!({"said": now.said, "at": at})
-    };
-    if let Some(done) = now.done.filter(|_| field != "done") {
+    let mut said = json!({"said": now.said, "at": at, "raised": now.raised});
+    if let Some(done) = now.done {
         said["done"] = json!(done);
     }
-    word[field][item] = said;
+    if field == "done" {
+        if !word.get("doneOn").is_some_and(Value::is_object) {
+            word.insert("doneOn".to_owned(), json!({}));
+        }
+        word["doneOn"][item] = said;
+        word[field][item] = json!(at);
+    } else {
+        word[field][item] = said;
+    }
     written(path, &Value::Object(word).to_string())
         .map_err(|error| refused("refused", error.to_string()))
 }
