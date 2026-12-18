@@ -168,6 +168,8 @@ PanelWindow {
     // The window it waits on the keys to rest in.
     property var waitingOn: null
     property var stepped: null
+    // The walk or move that step was taken of (Shown.borne).
+    property var steppedOf: null
     // Its pose and the way it faces, set only as they change, so
     // its cells are laid again a few times a walk rather than on
     // every frame, which dropped five of a walk's frames on a
@@ -1489,14 +1491,16 @@ PanelWindow {
         byHand = false;
         heldShortOn = null;
         stepped = null;
+        steppedOf = null;
         pose = "";
         drawing = "";
     }
 
     // A step of a walk or a move, `now` (Paths.frame), taken: its pose,
     // the way it faces and turns, and its place, each set only as it
-    // changes.
-    function took(now: var): void {
+    // changes; `of` is the walk or move it's a step of.
+    function took(now: var, of: var): void {
+        steppedOf = of;
         if (now.facing !== facing)
             facing = now.facing;
         if ((now.pose ?? "") !== pose)
@@ -2198,7 +2202,7 @@ PanelWindow {
                 window.sits();
                 return;
             }
-            window.took(now);
+            window.took(now, window.going);
         }
     }
 
@@ -2221,7 +2225,7 @@ PanelWindow {
                 return;
             }
             if (!now.done)
-                window.took(now);
+                window.took(now, window.moving);
         }
     }
 
@@ -2347,9 +2351,7 @@ PanelWindow {
             // Her own window moved with her on it and she's on the ride
             // that opens her walk to her seat there, at its place each
             // frame: the row beside her goes with it (the ledge's rides()).
-            borne: window.going !== null && window.going.kind === undefined
-                && (window.stepped === null ? window.going.beats[0]?.name === "rides"
-                    : window.stepped.beat === "rides"),
+            borne: Shown.borne(window.going, window.stepped, window.steppedOf),
             sliding: window.sliding,
             back: window.rodeBack
         })

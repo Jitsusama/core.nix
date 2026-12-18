@@ -279,8 +279,8 @@ pub(crate) mod tests {
 
     use test_pace::Timed;
 
-    use super::super::tests::mend;
-    use super::super::{UNPLACED, by_either};
+    use super::super::UNPLACED;
+    use super::super::tests::{by_either, mend};
     use super::*;
     use crate::cells::tests::work;
     use crate::journal::tests::{gone, listening, next};

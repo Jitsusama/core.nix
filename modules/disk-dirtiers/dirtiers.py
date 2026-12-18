@@ -91,8 +91,12 @@ WORKER = "kworker/"
 # How many bits of a device's number are the lesser half, as the kernel packs the two.
 MINOR_BITS = 20
 # How many dirtiers the file names, most pages first; the rest are summed. Each of the
-# index's lists names as many.
+# index's lists names as many, but for the syncs by folder.
 NAMED = 40
+# How many folders the syncs by folder name. A folder is named only to be looked up by its
+# number, and a writer's syncs fall a few to a folder over many: on a laptop forty rows
+# named 359 of a count's 599 syncs and left the other 240 in 161 rows, no folder known.
+FOLDERS_NAMED = 250
 # The file's shape, for whoever reads it.
 VERSION = 1
 
@@ -169,13 +173,15 @@ def sender(command: str) -> str:
     return WORKER.removesuffix("/") if command.startswith(WORKER) else command
 
 
-def most_first(summed: Counter[tuple[object, ...]], of: tuple[str, ...], unit: str) -> object:
-    """Say one of the index's counts: its sum, its first NAMED most first, the rest summed.
+def most_first(
+    summed: Counter[tuple[object, ...]], of: tuple[str, ...], unit: str, rows: int = NAMED
+) -> object:
+    """Say one of the index's counts: its sum, its first `rows` most first, the rest summed.
 
     Each row names what it is a count `of`, in that order, and its count under `unit`.
     """
     most = sorted(summed.items(), key=lambda held: (-held[1], [str(part) for part in held[0]]))
-    named, rest = most[:NAMED], most[NAMED:]
+    named, rest = most[:rows], most[rows:]
     return {
         unit: sum(summed.values()),
         "most": [{**dict(zip(of, key, strict=True)), unit: count} for key, count in named],
@@ -235,7 +241,9 @@ def indexed(said: str, names: dict[int, str]) -> dict[str, object]:
         "again": most_first(again, ("tree", "node"), "blocks"),
         "extents": most_first(extents, ("cgroup",), "extents"),
         "syncs": most_first(syncs, ("cgroup", "command"), "syncs"),
-        "folders": most_first(folders, ("tree", "folder", "cgroup", "command"), "syncs"),
+        "folders": most_first(
+            folders, ("tree", "folder", "cgroup", "command"), "syncs", FOLDERS_NAMED
+        ),
         "sent": most_first(sent, ("device", "root", "synced", "command"), "blocks"),
         "unread": unread,
     }

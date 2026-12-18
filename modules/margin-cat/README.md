@@ -708,7 +708,11 @@ their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Taken back
+floor. A fall is for ground truly gone: a window closed. Her screen
+says `borne` in the turn it plans the ride, also where she was on a
+walk already (`Shown.borne`, by the plan's first beat until a frame
+steps it): said a turn late, the ledge heard the tiles moved first
+and the row fell as she rode. Taken back
 into a column it rides in the same, since her screen keeps the tiles
 that last held her window while niri parks its tile (a real niri,
 2026-12-18: letters and puppy as far out from her before, through and

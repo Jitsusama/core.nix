@@ -5,7 +5,7 @@ use super::{Asked, Prices, answer};
 use crate::budgets::Budgets;
 use crate::estimate::Ratios;
 use crate::history::History;
-use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+use crate::logs::{Event, Kind, Tokens, Turn};
 use crate::time::DAY;
 use serde_json::{Value, json};
 
@@ -16,22 +16,8 @@ const SESSION: &str = "01a1271f-aaaa";
 /// list, on the provider `p`, its log naming no budget.
 fn turn_at(seconds: f64, total: f64) -> Turn {
     Turn {
-        session: SESSION.into(),
-        at: NOW - seconds,
         model: "opus".into(),
-        provider: "p".into(),
-        kind: Kind::Agent,
-        tokens: Tokens::default(),
-        cost: Cost {
-            total,
-            ..Cost::default()
-        },
-        quest: None,
-        budget: None,
-        gap: None,
-        rebuilt: 0.0,
-        rebuilt_cost: 0.0,
-        cause: None,
+        ..crate::collection::over_tests::turn_of(SESSION, NOW - seconds, total)
     }
 }
 

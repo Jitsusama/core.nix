@@ -15,7 +15,12 @@
 # mutant on its lines so though an earlier run's lists are kept in its
 # folder, and one whose mutant timed out by exiting 3; stops, keeping
 # its results and the checkout as it was, when a crate's tests change a
-# file, before the next crate; and passes a change with no Rust.
+# file, before the next crate; and passes a change with no Rust. A file
+# no commit holds that the commit's list names is made in the clone
+# alone, by a stand-in nix asked there, for the crate's tests to read,
+# and one the commit holds is left its own; the tests' temporary folder
+# is a short one, gone after, under a caller's too long for a socket;
+# and a file nix can't make ends the run before any crate is judged.
 #
 #   bash red-here-test.sh RED-HERE
 set -euo pipefail
@@ -287,6 +292,86 @@ RED_HERE_OUT=$here/kept run HEAD~1
 [[ $status == 0 ]] || fail "red-here exited $status, not 0, on a change with no mutant"
 grep -qxF "pick: no mutant on the lines the change touches" "$said" ||
   fail "red-here didn't say the crate has no mutant on the change's lines"
+
+# A stand-in nix, which makes the words only where it's asked from a tree
+# holding what they're made of, as the clone does, and says where that was.
+mkdir -p "$here/bin"
+printf '%s\n' 'made of words' > "$here/words.json"
+cat > "$here/bin/nix" << EOF
+#!$BASH
+printf '%s\n' "\$PWD" > "$here/asked"
+if [[ "\$*" == 'eval --impure --raw --expr (import ./words.nix).file' && -e words.nix ]]; then
+  printf '%s' "$here/words.json"
+else
+  printf '%s\n' "error: the stand-in nix can't evaluate \$*" >&2
+  exit 1
+fi
+EOF
+chmod +x "$here/bin/nix"
+
+# The crate's tests read a file no commit holds, which the commit's list
+# says how to make, and bind a socket in their temporary folder, under a
+# caller's whose own path is past what a socket's may be. The list names
+# a file the commit holds too, which nix is never asked for.
+mkdir -p tools/red-here
+printf '%s\n' '{ file = ./words.json; }' > words.nix
+printf '%s\n' '# What red-here makes in its clone.' '' \
+  'made/words.json (import ./words.nix).file' \
+  'pick/Cargo.toml (import ./never.nix).file' > tools/red-here/made.txt
+cat >> pick/src/lib.rs << 'EOF'
+
+pub fn worded() -> &'static str {
+    include_str!("../../made/words.json").trim()
+}
+
+#[cfg(test)]
+mod made {
+    #[test]
+    fn reads_the_words_and_listens() {
+        assert_eq!(super::worded(), "made of words", "the words weren't the made ones");
+        let folder = std::env::temp_dir();
+        if let Some(notes) = std::env::var_os("RED_HERE_TEST_NOTES") {
+            std::fs::write(notes, folder.display().to_string()).expect("the folder is noted");
+        }
+        let socket = folder.join(format!("stand-in-{}.sock", std::process::id()));
+        std::os::unix::net::UnixListener::bind(&socket).expect("the stand-in listens");
+        let _ = std::fs::remove_file(socket);
+    }
+}
+EOF
+git add -A
+git commit -qm 'words no commit holds, and a socket'
+long=$here/$(printf 'a-long-folder-%.0s' 1 2 3 4 5 6 7 8 9)
+mkdir -p "$long"
+RED_HERE_TEST_NOTES=$here/noted TMPDIR=$long PATH=$here/bin:$PATH run HEAD~1
+[[ $status == 0 ]] ||
+  fail "red-here exited $status, not 0, where the tests read a made file and bind a socket"
+grep -qE '^pick: [1-9][0-9]* caught, 0 missed' "$said" ||
+  fail "red-here didn't judge the crate whose tests read a file it makes"
+asked=$(< "$here/asked")
+[[ $asked == "$HOME"/.cache/red-here/run.*/tree ]] ||
+  fail "red-here asked nix for the file in $asked, not at the top of its clone"
+[[ ! -e made ]] || fail "red-here made the file in the checkout, not in its clone alone"
+left=$(git status --porcelain --untracked-files=normal)
+[[ -z $left ]] || fail "red-here left the checkout changed after making a file: $left"
+noted=$(< "$here/noted")
+[[ $noted != "$long"* ]] ||
+  fail "red-here's tests kept the caller's temporary folder, too long for a socket"
+[[ ! -e $noted ]] || fail "red-here left its tests' temporary folder behind: $noted"
+
+# A file nix can't make ends the run, before the crate's own hour.
+printf '%s\n' 'made/other.json (import ./other.nix).file' >> tools/red-here/made.txt
+git commit -qam 'a file nix cannot make'
+PATH=$here/bin:$PATH run HEAD~2
+[[ $status == 69 ]] || fail "red-here exited $status, not 69, where nix can't make a file"
+grep -qF "can't make made/other.json" "$said" ||
+  fail "red-here didn't name the file it couldn't make"
+grep -qF "the stand-in nix can't evaluate" "$said" ||
+  fail "red-here didn't say why nix couldn't make the file"
+if grep -qE '^pick:' "$said"; then
+  fail "red-here judged a crate without a file its commit's list names"
+fi
+git reset -q --hard HEAD~1
 
 printf '%s\n' 'notes' > notes.txt
 git add notes.txt

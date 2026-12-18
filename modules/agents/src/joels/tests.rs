@@ -62,20 +62,20 @@ fn a_session_elsewhere_stays_joined_through_its_machines_redial_and_no_longer() 
 fn an_action_is_joels_only_while_he_can_do_it_now() {
     let presence = json!({"wants": {"kind": "action"}, "owns": ["QEST-A"], "addresses": ["P"]});
     assert!(
-        asks_joel(Some(&presence), &can(&["QEST-A"])),
+        asks_joel(Some(&presence), false, &can(&["QEST-A"])),
         "its quest has his item"
     );
     assert!(
-        asks_joel(Some(&presence), &can(&["P"])),
+        asks_joel(Some(&presence), false, &can(&["P"])),
         "the session itself has"
     );
     assert!(
-        !asks_joel(Some(&presence), &can(&["QEST-B"])),
+        !asks_joel(Some(&presence), false, &can(&["QEST-B"])),
         "another's isn't his"
     );
     let odd = json!({"wants": {"kind": "action"}, "addresses": ["A-B"]});
     assert!(
-        !asks_joel(Some(&odd), &can(&["A-B"])),
+        !asks_joel(Some(&odd), false, &can(&["A-B"])),
         "nor one for a name that's no address"
     );
 }
@@ -118,7 +118,7 @@ fn said_elsewhere(quest: &str, sayer: &str, owner: &str) -> Value {
 /// it's never the session that said a to-do elsewhere.
 fn waits(can: &JoelCan, owns: &[&str], addresses: &[&str]) -> bool {
     let presence = json!({"wants": {"kind": "action"}, "owns": owns, "addresses": addresses});
-    asks_joel(Some(&presence), can)
+    asks_joel(Some(&presence), false, can)
 }
 
 /// Whether a session wanting an action, that has `quest` loaded,
@@ -127,7 +127,7 @@ fn waits(can: &JoelCan, owns: &[&str], addresses: &[&str]) -> bool {
 fn waits_on(can: &JoelCan, quest: &str) -> bool {
     let presence = json!({"wants": {"kind": "action"}, "addresses": ["P"],
         "questInfo": {"id": quest}});
-    asks_joel(Some(&presence), can)
+    asks_joel(Some(&presence), false, can)
 }
 
 /// Whether the session pi knows by `id`, wanting an action, owning
@@ -136,7 +136,7 @@ fn waits_on(can: &JoelCan, quest: &str) -> bool {
 fn waits_as(can: &JoelCan, id: &str, addresses: &[&str]) -> bool {
     let presence = json!({"wants": {"kind": "action"}, "session": id,
         "addresses": addresses});
-    asks_joel(Some(&presence), can)
+    asks_joel(Some(&presence), false, can)
 }
 
 #[test]
@@ -268,7 +268,7 @@ fn a_quest_kept_elsewhere_counts_by_the_quest_a_session_reads_as_loaded() {
             "the case itself: whether {presence} reads as having {quest} loaded"
         );
         assert_eq!(
-            asks_joel(Some(presence), &can),
+            asks_joel(Some(presence), false, &can),
             wanted,
             "a quest its keeper says a to-do on elsewhere counts for a session exactly \
              where that session reads as having it loaded, which {presence} was weighed \
@@ -429,7 +429,7 @@ fn a_to_do_said_elsewhere_counts_by_the_id_of_the_session_that_said_it_whatever_
             "the case itself: the id pi knows the session of {presence} by"
         );
         assert_eq!(
-            asks_joel(Some(presence), &can),
+            asks_joel(Some(presence), false, &can),
             wanted,
             "a to-do the session s-skiff1 says elsewhere counts for the session of \
              that id and no other that lists its address, and one of the folder's \
@@ -453,7 +453,7 @@ fn a_to_do_said_elsewhere_by_its_quests_keeper_counts_for_each_session_with_the_
         if let Some(loaded) = loaded {
             presence["questInfo"] = json!({"id": loaded});
         }
-        asks_joel(Some(&presence), can)
+        asks_joel(Some(&presence), false, can)
     };
     let asks = |id: &str, loaded: Option<&str>| asked(&far, id, loaded);
     assert!(
@@ -665,7 +665,7 @@ fn a_question_is_joels_whoever_carries_its_session() {
     let asked = |orchestrator: Value| {
         let presence = json!({"wants": {"kind": "question"}, "addresses": ["P"],
             "orchestratedBy": orchestrator});
-        asks_joel(Some(&presence), &can(&[]))
+        asks_joel(Some(&presence), false, &can(&[]))
     };
     assert!(asked(Value::Null), "an orchestrator's own");
     assert!(asked(json!("P")), "one orchestrating itself");
@@ -678,14 +678,23 @@ fn a_question_is_joels_whoever_carries_its_session() {
 #[test]
 fn a_yes_or_a_stuck_run_is_always_joels_and_no_want_never() {
     let yes = json!({"wants": {"kind": "approval"}, "orchestratedBy": "O"});
-    assert!(asks_joel(Some(&yes), &can(&[])), "a yes is always Joel's");
-    let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
-    assert!(asks_joel(Some(&stuck), &can(&[])), "as is a run stuck");
     assert!(
-        !asks_joel(Some(&json!({"wants": null})), &can(&[])),
+        asks_joel(Some(&yes), false, &can(&[])),
+        "a yes is always Joel's"
+    );
+    let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
+    assert!(
+        asks_joel(Some(&stuck), false, &can(&[])),
+        "as is a run stuck"
+    );
+    assert!(
+        !asks_joel(Some(&json!({"wants": null})), false, &can(&[])),
         "no want asks nothing"
     );
-    assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
+    assert!(
+        !asks_joel(None, false, &can(&["P"])),
+        "no record asks nothing"
+    );
 }
 
 #[test]
@@ -717,17 +726,57 @@ fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
         "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
     let leading = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
     assert!(
-        !asks_joel(Some(&leading), &can(&["P", "QEST-A"])),
+        !asks_joel(Some(&leading), false, &can(&["P", "QEST-A"])),
         "an orchestrator's own, with something he can do now, still isn't asked here"
     );
     let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
     assert!(
-        !asks_joel(Some(&led), &can(&["P"])),
+        !asks_joel(Some(&led), false, &can(&["P"])),
         "nor is one another leads, with something of its own he can do now"
     );
     let unknown = json!({"wants": {"kind": "secret_ask"}, "addresses": ["P"]});
     assert!(
-        asks_joel(Some(&unknown), &can(&[])),
+        asks_joel(Some(&unknown), false, &can(&[])),
         "a kind named nowhere here, this one misspelt, is still his"
+    );
+}
+
+/// What a rehearsal asks is none of his: one whose row says the word,
+/// its want saying it too, asks him nothing, so its row never stands
+/// as needing him (a rehearsal's row stood 58 seconds on his list,
+/// 2026-12-17). Where only one of the two says it, or both say it of
+/// a yes, it is his as ever: a disagreement shows the row.
+#[test]
+fn what_a_rehearsal_asks_is_not_his_and_a_disagreement_is() {
+    let question = json!({"kind": "question", "said": "Which tide?"});
+    let mut marked = question.clone();
+    marked["rehearsal"] = json!(true);
+    let mut yes = marked.clone();
+    yes["kind"] = json!("approval");
+    let asks = |wants: &Value, started: bool| {
+        let presence = json!({"wants": wants, "addresses": ["P"]});
+        let mut row = json!({"standing": "running", "presence": presence});
+        if started {
+            row["rehearsal"] = json!(true);
+        }
+        let by_the_row = Session(&row).asks(&can(&[]));
+        assert_eq!(
+            asks_joel(row.get("presence"), started, &can(&[])),
+            by_the_row,
+            "a session's row and its presence are judged apart"
+        );
+        by_the_row
+    };
+    assert!(!asks(&marked, true), "a rehearsal's ask is his");
+    assert_eq!(
+        [
+            asks(&question, false),
+            asks(&question, true),
+            asks(&marked, false),
+            asks(&yes, true)
+        ],
+        [true; 4],
+        "an ask of his, or one the two words disagree over, isn't his, as (no word, the \
+         row's alone, the want's alone, both of a yes)"
     );
 }

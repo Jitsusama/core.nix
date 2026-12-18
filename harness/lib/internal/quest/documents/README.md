@@ -11,6 +11,11 @@ pointer, the harness's own log beside it, and a search of one another
 machine keeps, asked of a node file by file), the list a node answers
 of what a far hypha attaches, and the lines the person
 typed that a hypha holds whole beside the Journey's files, with the
-state its cell sets against each, and the unticked lines a hypha a cell
+state its cell sets against each, the unticked lines a hypha a cell
 asked for leaves at its seal, put whole to that cell
-(`unticked-at-seal.ts`).
+(`unticked-at-seal.ts`), and what a hypha's primary plan leaves
+unchecked, none where that plan is sporulated, or aborted and stood
+in for by something delivered (`plan-drift.ts`), with what a close
+says of that plan: the first such item, named to a session refused a
+conclude for them, and that the plan was aborted, in the seal's own
+record (`plan-at-close.ts`).

@@ -122,7 +122,7 @@ import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
 import { besideApprovals } from "./approval-stands.ts";
-import { endsAsks, standingAsks, standsText } from "./asks-stand.ts";
+import { endsAsks, endsHere, standingAsks, standsText } from "./asks-stand.ts";
 import {
 	askedNotice,
 	carryOnText,
@@ -131,7 +131,6 @@ import {
 	lastLine,
 	QUIET_MS,
 	shouldWait,
-	takeBackSaid,
 } from "./carry-on.ts";
 import {
 	absenceEnded,
@@ -834,7 +833,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (!isAway()) {
 			if (settledAborted(event)) return stops.here(ctx, ran, whole);
 			// Before a bare wait is sent back, whose answer may be long coming.
-			takeBackSaid(pi, ran.lastText, wanting, carrying);
+			endsHere(pi, ran.lastText, wanting, carrying);
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
 			// An ask sent back to be settled first is not said to them, and

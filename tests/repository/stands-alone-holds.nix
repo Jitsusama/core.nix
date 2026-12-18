@@ -29,9 +29,19 @@
 # slashes isn't one where a file's address in a home folder puts them
 # there. A line stands-alone-waits already counts, by one of
 # its eight spellings, is that list's and isn't counted here, so no line is
-# owed twice. The repository's bare name as a capitalised word waits on a
-# reading of its lines: it is the commonest of them, and a word of plain
-# English too.
+# owed twice.
+#
+# The repository's bare name as a capitalised word is the commonest of
+# them and a word of plain English too, so it is read apart, as the
+# fourteenth: on a line none of the thirteen is on, since such a line is
+# under a row of theirs already, and with rows of its own, in
+# stands-alone-holds-bare-waiting/, set at what each folder said as the
+# name came to be read, so no row of the thirteen rose for it. It isn't
+# read in a Rust file. There the word is a type or a trait of the crates'
+# tests, the stand-in a test hands a program for the machine around it,
+# on about 310 lines: a type's name and not the repository's. Nor is it
+# the second word of a program's first greeting, or of the web skill's
+# heading for a site that is a world of its own.
 #
 # This file names the patterns, so the script reads past it, with the
 # other stands-alone files; stands-alone-holds-test.sh shows the script
@@ -58,14 +68,34 @@ let
   counted = "(?i:${lib.concatMapStringsSep "|" (word: "\\Q${word}\\E") leaving})";
   # A name as it's looked for: on a line none of those spellings is on.
   patterns = map (name: "^(?!.*${counted}).*(?:${name})") names;
-  held = (import ../rules/waiting.nix { inherit lib; }).counts ./stands-alone-holds-waiting;
-  rows = pkgs.writeText "stands-alone-holds-rows" (
-    lib.concatStrings (lib.mapAttrsToList (folder: count: "${folder}:${toString count}\n") held)
-  );
+  # The fourteenth, as it's looked for: where none of those spellings and
+  # none of the thirteen is on the line.
+  # It is a word of its own wherever a letter, a digit or an underscore
+  # isn't beside it, so a mark before or after it lets no line by, but
+  # the two colons of a path to a type.
+  bare = "(?<![A-Za-z0-9_])(?<!Hello )(?<!Hello, )World(?![A-Za-z0-9_]|::| of Its Own)";
+  apart = "^(?!.*${counted})(?!.*(?:${lib.concatStringsSep "|" names})).*(?:${bare})";
+  # A list's rows as the script reads them: a folder and its count a line.
+  rowsOf =
+    name: list:
+    pkgs.writeText name (
+      lib.concatStrings (
+        lib.mapAttrsToList (folder: count: "${folder}:${toString count}\n") (
+          (import ../rules/waiting.nix { inherit lib; }).counts list
+        )
+      )
+    );
+  tree = import ../rules/as-stored.nix ../..;
 in
 pkgs.runCommandLocal "stands-alone-holds" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
   ${lib.getExe pkgs.bash} ${./stands-alone-holds-test.sh} ${./stands-alone-holds.sh}
-  ${lib.getExe pkgs.bash} ${./stands-alone-holds.sh} ${import ../rules/as-stored.nix ../..} \
-    ${pkgs.writeText "stands-alone-holds-names" (lib.concatLines patterns)} ${rows}
+  ${lib.getExe pkgs.bash} ${./stands-alone-holds.sh} ${tree} \
+    ${pkgs.writeText "stands-alone-holds-names" (lib.concatLines patterns)} \
+    ${rowsOf "stands-alone-holds-rows" ./stands-alone-holds-waiting}
+  ${lib.getExe pkgs.bash} ${./stands-alone-holds.sh} ${tree} \
+    ${pkgs.writeText "stands-alone-holds-bare-name" (apart + "\n")} \
+    ${rowsOf "stands-alone-holds-bare-rows" ./stands-alone-holds-bare-waiting} \
+    tests/repository/stands-alone-holds-bare-waiting/ \
+    'A line that means the ordinary word says it in lower case.' '*.rs'
   touch $out
 ''

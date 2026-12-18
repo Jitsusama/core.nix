@@ -14,6 +14,13 @@
 //! one scratch it may write. It is told no session: none of that id
 //! stands here.
 //!
+//! A word in no fence, on a machine whose sessions run as an account
+//! of their own, goes through the words that machine declares for a
+//! run in no fence, which drop it to that account and leave it the
+//! machine's own processes to read. It is told no temporary folder
+//! and starts at the root, outside every scratch: such a word may
+//! take a scratch whole, and a folder it stood in would stay.
+//!
 //! The word's own arguments are a fixed list its caller builds from
 //! names it has bounded, so nothing an asker says is read as an
 //! option. Nothing bounds how long it runs: its caller waits for its
@@ -30,10 +37,9 @@ use crate::run;
 use crate::store::Store;
 use crate::wire::{By, Ran};
 
-/// The most of what a fixed word writes to its standard output that
-/// is kept: its answer is one line, and a program that writes more
-/// has the rest read and let go.
-const OUT_MOST: usize = 64 * 1024;
+/// The most of what a fixed word that answers one line writes to its
+/// standard output that is kept ([`Word::keeps`]).
+pub(super) const OUT_MOST: usize = 64 * 1024;
 
 /// The most characters of one line a fixed word says beside its
 /// answer that the log says.
@@ -49,19 +55,28 @@ pub(in crate::node) struct Word<'a> {
     /// The hypha whose scratch it works in.
     pub quest: &'a str,
     /// The machine whose node asks it, which that hypha is shared
-    /// with; or none for a word run for a session that stands on
-    /// this machine, whose hypha is held as one asked here. That the
-    /// session stands here is its caller's to have read: nothing
-    /// here looks at a session.
+    /// with; or none for a word whose hypha is held as one asked
+    /// here: one run for a session that stands on this machine, or
+    /// one whose caller holds what it touches to this node's own
+    /// record. Either is its caller's to have read: nothing here
+    /// looks at a session.
     pub from: Option<&'a str>,
     /// The word's own name, as `ahead`, and the session it is run
     /// for, which the log names its lines by.
     pub named: (&'a str, &'a str),
+    /// What it is fed on its standard input, whole, and then that
+    /// input's end; where none, it reads nothing there.
+    pub stdin: Option<Vec<u8>>,
+    /// The most of what it writes to its standard output that is
+    /// kept: a program that writes more has the rest read and let
+    /// go.
+    pub keeps: usize,
 }
 
 /// How a fixed word ended: the code it exited with, 128 and the
 /// signal's number where a signal ended it, and what it wrote to its
-/// standard output, [`OUT_MOST`] bytes of it at the most.
+/// standard output, as much of it as its word keeps at the most
+/// ([`Word::keeps`]).
 pub(in crate::node) struct Ended {
     /// What it exited with.
     pub code: i32,
@@ -109,9 +124,12 @@ impl<S: Store> Shared<S> {
     /// Its temporary folder is the `tmp` of the hypha's scratch here,
     /// which is had only for a hypha shared with the machine that
     /// asks, or one asked here where no machine does
-    /// ([`counts_here`]).
+    /// ([`counts_here`]), and none for a word in no fence
+    /// ([`Self::scratch_for`]). It is fed what its word says
+    /// ([`Word::stdin`]), past any profile its shell reads
+    /// ([`run::fed::words`]).
     pub(in crate::node) async fn runs_fixed(&self, word: Word<'_>) -> Result<Ended, Unrun> {
-        let by = if word.fence == Kind::None {
+        let by = if word.fence == Kind::None && !self.starts_apart {
             By::Person
         } else {
             By::Agent(word.fence)
@@ -124,6 +142,7 @@ impl<S: Store> Shared<S> {
         let temporary = self.scratch_for(by, word.quest, word.from).await?;
         let folder = match &temporary {
             Some(temporary) => temporary.clone(),
+            None if by != By::Person => PathBuf::from("/"),
             None => std::env::home_dir()
                 .ok_or_else(|| Unrun::Unstarted("this machine has no home to run in".into()))?,
         };
@@ -133,23 +152,20 @@ impl<S: Store> Shared<S> {
         );
         let mut command = vec![program.display().to_string()];
         command.extend(word.words);
-        let words = run::words(
-            launcher,
-            &self.realm,
-            self.kit(),
-            command,
-            run::Shell::Login,
-        );
+        let command = (command, word.stdin.is_some());
+        let shell = run::Shell::Login;
+        let words = run::fed::words(launcher, &self.realm, self.kit(), command, shell);
         let (ran, mut said) = mpsc::channel(run::BACKLOG);
-        let told = (None, temporary);
-        let running = tokio::spawn(run::here_without(words, folder, told, by, &[], true, ran));
+        let (told, fed) = ((None, temporary), word.stdin.map(feeds));
+        let ways = (&[][..], true);
+        let running = tokio::spawn(run::fed::here(words, folder, told, by, ways, fed, ran));
         let (mut out, mut beside) = (Vec::new(), Vec::new());
         let mut ended = None;
         while let Some(piece) = said.recv().await {
             match piece {
                 Ran::Out(piece) => {
                     let piece = run::bytes(&piece).unwrap_or_default();
-                    let more = OUT_MOST.saturating_sub(out.len());
+                    let more = word.keeps.saturating_sub(out.len());
                     out.extend(piece.into_iter().take(more));
                 }
                 Ran::Err(piece) => {
@@ -173,10 +189,11 @@ impl<S: Store> Shared<S> {
     }
 
     /// The temporary folder a word run as `by` for `quest` is told:
-    /// the `tmp` of that hypha's scratch for an agent's, made where
-    /// it isn't yet, and none for the person's, which keeps the
-    /// node's own. Either way only for a hypha shared here with
-    /// `from`, or one asked here where that is none.
+    /// the `tmp` of that hypha's scratch for an agent's in a fence,
+    /// made where it isn't yet, and none for the person's, which
+    /// keeps the node's own, or for one in no fence. Either way only
+    /// for a hypha shared here with `from`, or one asked here where
+    /// that is none.
     async fn scratch_for(
         &self,
         by: By,
@@ -187,7 +204,7 @@ impl<S: Store> Shared<S> {
         let (quest, from) = (quest.to_owned(), from.map(str::to_owned));
         let told = tokio::task::spawn_blocking(move || {
             let far = from.as_deref().map(|far| (far, false));
-            if by == By::Person {
+            if matches!(by, By::Person | By::Agent(Kind::None)) {
                 return counts_here(shares.as_deref(), far, &quest)
                     .map(|()| None)
                     .map_err(Untold::Quest);
@@ -202,6 +219,19 @@ impl<S: Store> Shared<S> {
             ))),
         }
     }
+}
+
+/// What feeds a run `whole` and then says its input ended, the
+/// feeding begun apart: it ends once the run took both or let go.
+fn feeds(whole: Vec<u8>) -> run::fed::Pieces {
+    let (goes, pieces) = run::fed::pieces();
+    tokio::spawn(async move {
+        if goes.send(Some(whole)).await.is_ok() {
+            // A run that ended before its input did hears no end.
+            let _ = goes.send(None).await;
+        }
+    });
+    pieces
 }
 
 /// Says in the log each whole line of `beside`, what the fixed word

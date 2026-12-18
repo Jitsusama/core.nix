@@ -377,9 +377,8 @@ to a pick is not listed as answering you):
   is not the reply's own. As a reply's last line, `Needs you: nothing`
   is its word that nothing of it waits on you, and takes back a
   question an earlier reply left standing, as `Done:` and `Waiting:`
-  do, away or not; but for a `Done:` or `Waiting:` at the end of a
-  reply to a peer while you are away, which takes it back only where
-  it says so
+  do at the end of a reply to a line of yours; at the end of a reply
+  to a peer, away or not, either takes it back only where it says so
   ([below](#a-question-stands-through-a-reply-to-a-peer)). On 9 December a seat's question was answered
   through a peer and its row stood on your list, since a session you
   are not away from is taught neither ending. It is read narrowly,
@@ -427,8 +426,8 @@ to a pick is not listed as answering you):
     back a question ninety minutes old and asked it again twelve
     minutes on, as new. A run that ends `Done:` or `Waiting:`
     takes a question back as `Needs you: nothing` does, and is
-    remembered the same way; in a reply to a peer while you are
-    away, only where its line says `no longer asked`.
+    remembered the same way; in a reply to a peer, away or not,
+    only where its line says `no longer asked`.
   - The two are one where their words are the same, case and
     marks aside; or where they open with the same whole words,
     through forty characters or through the whole of the shorter
@@ -967,9 +966,11 @@ one a move waits for are left alone, and so, while you are away, is a
 rests on the job that will wake it. Anything you type withdraws a send-back not yet
 said and starts afresh; one already said is still answered by the run
 that reads it. `PI_JOB_WAIT=off` turns it off. With you here, a
-reply so sent back that ends `Needs you: nothing`, `Done:` or
-`Waiting:` takes its question back before it is, not when the answer
-comes; while you are away it is taken back as that answer is judged.
+reply so sent back that takes its question back, by `Needs you:
+nothing` or a `Done:` or `Waiting:` that does
+([below](#a-question-stands-through-a-reply-to-a-peer)), takes it
+back before it is sent back, not when the answer comes; while you
+are away it is taken back as that answer is judged.
 
 ## When a Run Is Stopped After Its Last Reply
 
@@ -1213,16 +1214,17 @@ with a block standing rests where it ends unmarked.
 
 ## A Question Stands Through a Reply to a Peer
 
-A question a session asked you had the same leak. While you are away
-a `Done:` or `Waiting:` at the end of any run took it back as saying
-nothing is left for you, whoever began the run, so a reply to a peer
-that said nothing of the question took it off your list. An ask
-leaves your list by your act, or by its session taking it back in
-words that say so of that ask (ruled 18 December 2026).
+A question a session asked you had the same leak. A `Done:` or
+`Waiting:` at the end of any run took it back as saying nothing is
+left for you, whoever began the run, so a reply to a peer that said
+nothing of the question took it off your list. An ask leaves your
+list by your act, or by its session taking it back in words that say
+so of that ask (ruled 18 December 2026). The ruling names the run,
+not where you are, so it holds away and here.
 
-So while you are away a question that stands is held through every
-run no line of yours began (`question-stands.ts`; `asks-stand.ts`
-reads it beside the block as a run settles and as one starts):
+So a question that stands is held through every run no line of yours
+began (`question-stands.ts`; `asks-stand.ts` reads it beside the
+block as a run settles and as one starts):
 
 - **a `Done:` or `Waiting:` line takes it back only where that line
   says `no longer asked`.** The words are read on the reply's last
@@ -1243,17 +1245,27 @@ any does. The question stands either way, and what is sent back
 names it.
 
 A run your own words began is judged as before: it answers you, so
-its `Done:` or `Waiting:` takes the question back. With you here
-nothing changes.
+its `Done:` or `Waiting:` takes the question back.
+
+With you here the hold is read from the question itself. A line of
+yours written to it marks it, and the reply to that line settles it
+as before (`here.ts`): so every run that settles with no such mark
+on the question holds it, a run stopped once its last reply was
+whole among them. That is narrower than a run your words began in
+one case: a line of yours written before the question stood, or to
+an ask since gone, is no line to it, and the reply to that line
+holds the question too. An unmarked reply is sent back to nobody
+with you here, as before.
 
 The session is told as it needs it: while a question of its own
 stands in your absence its context says the question's line and the
 rule above beside the block's (`told.ts`), the away tool teaches the
 rule in a line of its own, and a send-back names the question. Each
 run a question stood through leaves an `away-question-stood` entry
-in the session's log, with the question's line and how the run ended
-(`unmarked`, `done` or `waiting`), so the rows a `Done:` or
-`Waiting:` kept without a word of the question can be counted.
+in the session's log, with the question's line, how the run ended
+(`unmarked`, `done` or `waiting`) and `here` where you were at your
+keys, so the rows a `Done:` or `Waiting:` kept without a word of the
+question can be counted.
 
 Known wrong: a `Done:` or `Waiting:` that means the question is
 answered and doesn't say the words keeps a row that asks you

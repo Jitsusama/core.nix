@@ -40,7 +40,7 @@ let
   prompt = pkgs.writeText "prompt.zsh" (header + builtins.readFile ./prompt.zsh);
 
   # Answers what the prompt asks of a repository as gitstatusd would, but
-  # reads World, whose refs and index gitstatusd's libgit2 can't.
+  # reads a heavy checkout, whose refs and index gitstatusd's libgit2 can't.
   engine = pkgs.callPackage ../git-engine/package.nix { };
 
   # gitstatus's plugin, starting no program it needn't: the machine it runs

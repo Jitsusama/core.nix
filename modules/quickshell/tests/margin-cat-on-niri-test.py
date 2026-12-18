@@ -126,6 +126,10 @@ BYTE, RGB, RGBA = 8, 2, 6
 # top one begins (MarginCatLetters.js's FAN).
 FIRST, SEAT, LAIN, SQUARE = 14, 74, 78, 32
 FAN = 5
+# The nearest her middle, in those pixels, the puppy's drawing may begin as it follows her walk
+# along a top: where it halts once she has sat, and two more (MarginCatMail.js's OVER; the
+# rule plans it no nearer than 60, MarginCatFollows.js's lacks).
+HEEL = 46
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
@@ -2389,6 +2393,31 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
     ]
 
 
+def at_her_heel(shell: Shell, since: int) -> list[str]:
+    """Give each report since then where the puppy, following her walk, was too near her.
+
+    It runs after her along the tops and never catches her up: while her report tells a walk
+    and its own gesture is the following, its drawing begins no nearer her middle than HEEL,
+    on either side of her. Nearer is the puppy at her side or under her before she has sat
+    (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen"; brought to her
+    heel on 2026-12-18, it follows 125 to 138 behind her on a real niri). For a walk both
+    make along tops at one level: on a way round by the floor it runs under her.
+    """
+    said, _ = shell.said_since(since)
+    near = []
+    for report in said:
+        at = placed(report[len(SITS) :]) if report.startswith(SITS) else None
+        if at is None or not at.get("walk") or at["ledge"]["beat"] != "follows":
+            continue
+        puppy = at["ledge"]["puppy"]
+        if puppy is None:
+            continue
+        out = abs(puppy["x"] - at["x"]) * SQUARE / at["size"] - SQUARE / 2
+        if out < HEEL:
+            near.append(f"{out:.0f} out from her: {report}")
+    return near
+
+
 def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: int) -> None:
     """Send the keys to the other window so niri scrolls hers along with her sat on it.
 
@@ -2718,7 +2747,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     goes round by the screen's edge for and never hops (rounds_a_stack), and a move
     down a workspace and back, each ending with the pile where it begins and the puppy at
     rest at its seat. A second letter comes while she walks between the two tops, the pile
-    packed and the puppy on its way after her, and both lie at every seat from there on. A
+    packed and the puppy on its way after her, never nearer her than its halt till she has
+    sat (at_her_heel), and both lie at every seat from there on. A
     TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
     journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
     part on any such line. And from the first letter lying to the end, a change of window
@@ -2748,6 +2778,10 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
         shell.as_account("notify-send --urgency=critical 'Sam' 'are you there?'")
     heard(shell, asked_as_she_walks(2), since)
     laid_beside(shell, first, since, letters=2)
+    near = at_her_heel(shell, since)
+    assert not near, "the puppy following her walk came nearer her than its halt:\n" + "\n".join(
+        near
+    )
     # A row put under that top: her seat on it is a ride down with her window, so her own
     # climb is up to the row left above, and down again.
     since = shell.mark()
