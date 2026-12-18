@@ -1160,6 +1160,127 @@ def test_words_for_a_session_come_to_live_on_another_machine_stay_where_they_wer
         left_the_node("s-afield")
 
 
+def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_back_then_let_go(
+    shell: Shell,
+) -> None:
+    """Words the node refuses, for a session that then reads as living elsewhere, come back.
+
+    In the moment the node knows a session lives on another machine and its row here doesn't
+    say so yet, a talk is sent and refused in the node's words, which name no field: the words
+    sat kept and shown nowhere (#14822's third known wrong). Which of the shell and the agents
+    daemon the node tells first can't be held from here, so the node is made to refuse as it
+    does then, in words and for a session whose row reads near: its inbox is no folder. Once
+    its row says where it lives the words stand in the field they were typed in again, their
+    caret at their end, the foot says they're kept, and the journal says so and for whom,
+    never a word typed (DM2UB0's ruling, 2026-12-18). They are that session's draft, which
+    nothing ages: its row says words are kept for it, its page reads them and holds the one
+    act that lets them go, asked first. What is judged when, which sentence is said and what
+    the drafts keep are tests/heard-of.qml's and tests/drafts.qml's.
+    """
+    words = "sound the bar before the ebb"
+    lay("AFIELD", "Afield Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "AFIELD"
+    try:
+        assert "Talk" in into_page(shell, "Afield Quest")
+        shell.down_to("Talk")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["asking"])
+        shell.send_chars(words)
+        shell.launcher_until(lambda shown: shown["typed"] == words)
+        if inbox.is_dir():
+            inbox.rmdir()
+        inbox.write_text("")
+        refused_then_laid_back(shell, words)
+        shell.close_launcher()
+        # Kept for it, they are said on its row, first at its right, and read on its page.
+        found(shell, "afield quest", "Afield Quest")
+        shell.launcher_until(lambda shown: shown["selected"]["side"].startswith("words kept"))
+        shell.close_launcher()
+        rows = into_page(shell, "Afield Quest")
+        assert "Talk" not in rows, rows
+        assert rows[-2:] == ["Your Words", "Forget Your Words"], rows
+        shell.down_to("Your Words")
+        assert shell.showing()["selected"]["side"] == words, shell.showing()["selected"]
+        forgotten_once_asked(shell, words)
+    finally:
+        if inbox.is_file():
+            inbox.unlink()
+        (PRESENCE / "afield.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-afield")
+
+
+def foot_said(shown: Json) -> str:
+    """Give what the foot says as one line, its phrases' no-break spaces as plain ones."""
+    return " ".join(shown["saying"]).replace("\xa0", " ")
+
+
+def refused_then_laid_back(shell: Shell, words: str) -> None:
+    """Return `words` in AFIELD's Talk, refused by its node, then lay it as living on kestrel.
+
+    The refusal waits to be judged while its row reads near, the field empty as after any
+    Return; once the row says kestrel the words stand in it again, kept as its draft.
+    """
+    since = shell.mark()
+    with shell.told("refused AFIELD: judged again as its row changes"):
+        shell.send_key("ret")
+    assert shell.showing()["typed"] == "", shell.showing()
+    lay("AFIELD", "Afield Quest", {"state": "listening", "busy": False, "relayedFrom": "kestrel"})
+    kept = "your words are kept \u00b7 AFIELD lives on kestrel"
+    shell.launcher_until(lambda shown: shown["typed"] == words and kept in foot_said(shown))
+    shown = shell.showing()
+    assert (shown["asking"], shown["caret"]) == (True, len(words)), shown
+    assert "didn't open" not in foot_said(shown), shown
+    logged = launcher_on_niri.logged_since(shell, since)
+    assert (
+        "launcher: words of the person's for a session on another machine, AFIELD on "
+        '"kestrel", were refused by its node and laid back where typed (a talk)'
+    ) in logged, shell.tail()
+    worded = [one for one in logged.splitlines() if words in one and "report[" not in one]
+    assert not worded, f"the journal said the words typed: {worded}"
+    drafts_keep(words, [len(words)])
+
+
+def forgotten_once_asked(shell: Shell, words: str) -> None:
+    """Forget the words kept for AFIELD from its page: an ending, asked in words of its own.
+
+    Return writes the line Forget Your Words is, a second asks whose words go, and a third
+    lets them go: its rows leave the page, the drafts keep none and the journal says how many.
+    """
+    shell.down_to("Forget Your Words")
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (shown["command"] or {}).get("line") == "forget" and not shown["linedFresh"]
+    )
+    assert drafted_carets(words) == [len(words)], "the first Return forgot them"
+    since = shell.mark()
+    with shell.told("ask ready"):
+        shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["takesAnswer"])
+    asking = shell.showing()
+    assert asking["question"] == "Forget Your Words for Afield Quest?", asking
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: "your words for Afield Quest are gone" in foot_said(shown))
+    shell.launcher_until(lambda shown: "Your Words" not in shown["rows"])
+    assert "Forget Your Words" not in shell.showing()["rows"], shell.showing()
+    drafts_keep(words, [])
+    assert (
+        "launcher: words of the person's kept for a session on another machine, AFIELD "
+        'on "kestrel", were deleted at the person\'s own key (1 pieces)'
+    ) in launcher_on_niri.logged_since(shell, since), shell.tail()
+
+
+def drafts_keep(words: str, carets: list[int]) -> None:
+    """Wait until the shell's drafts file keeps `words` with just these carets, none for gone.
+
+    The file is written a moment after what it keeps changes, so it's read until it says so.
+    """
+    deadline = time.monotonic() + 10
+    while (kept := drafted_carets(words)) != carets:
+        assert time.monotonic() < deadline, f"the drafts keep {words!r} at {kept}, not {carets}"
+        time.sleep(0.1)
+
+
 def drafted_carets(words: str) -> list[int]:
     """Each caret the shell's drafts file keeps with `words`, wherever in it they're kept."""
     carets: list[int] = []
