@@ -30,8 +30,9 @@ function menu(row) {
 // session this machine only hears of (`far`), which a clear can't reach
 // yet ("stub"); none served with answers, whose question a clear can't
 // close yet ("question"); and none that a panel in its session's window
-// holds, an approval or a secret asked for, which only that window
-// answers ("guard").
+// holds, an approval or a secret asked for, or a question its ask tool
+// holds there (`panel`, heldByPanel), which only that window answers
+// ("guard").
 function askRefusal(ask) {
     if (ask.far === true) {
         return "stub";
@@ -39,7 +40,28 @@ function askRefusal(ask) {
     if (ask.answers === true) {
         return "question";
     }
+    if (ask.panel === true) {
+        return "guard";
+    }
     return ask.shows === true || ask.kind === "question" || ask.kind === "blocked" ? "" : "guard";
+}
+
+// Whether a question served with no answers is one a panel holds in its
+// session's window, rather than one its session ended a reply on: pi's
+// harness says both as a question, and a panel holds its run open, so
+// the machine's line of a clearing would wait behind it unread while
+// its row stood nowhere (a council, 2026-12-18). It is a panel where
+// its session is mid-run (`presence.busy`) and the ask began (`since`)
+// no earlier than that run did (`presence.since`): one that stood
+// before the run is a reply's, which stands through its session's
+// later runs. Where either says no time, a run under way says panel.
+function heldByPanel(presence, kind, since) {
+    if (kind !== "question" || presence?.busy !== true) {
+        return false;
+    }
+    const ran = Date.parse(String(presence.since ?? ""));
+    const asked = Date.parse(String(since ?? ""));
+    return !(Number.isFinite(ran) && Number.isFinite(asked) && asked < ran);
 }
 
 // Which refusal one row gives, by its name among the words (frame.json's
@@ -71,11 +93,13 @@ function refusal(trail, row, ends) {
 // the rows stepped into, outermost first, `ends` whether a row has an
 // ending of its own, and `words` the operators' words (frame.json). A
 // refusal that names the way on by the row's Return says the word that
-// row's Return goes by (`unendedVerb`), never a fixed one.
+// row's Return goes by (`unendedVerb`), never a fixed one, and names no
+// Return where the row has none, as one riding its machine's redial.
 function said(trail, rows, ends, words) {
     const which = rows.length === 1 ? refusal(trail, rows[0], ends) : "";
-    return (words.unended?.[which] ?? words.nothing)
-        .replace("{verb}", String(rows[0]?.unendedVerb ?? ""));
+    const verb = String(rows[0]?.unendedVerb ?? "");
+    const line = words.unended?.[which] ?? words.nothing;
+    return verb === "" ? line.replace("\u21b5 {verb} \u00b7 ", "") : line.replace("{verb}", verb);
 }
 
 // What the foot says once dd has cleared what u can bring back, until

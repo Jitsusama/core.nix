@@ -19,10 +19,15 @@
   and the daemon's sum and none of its words, leaves what needs him for those cleared and
   never those saved, rings nothing, stays out as its session asks the same under another
   name and needs him again, said back as one he cleared, once it asks something new, his u
-  putting the record back as it was, its session awake and in reach told once as the
+  putting back what the record held of that name alone, so two of one session's are taken
+  back one by one, one the daemon holds for its hour yet saying nothing of having changed
+  once it lets go, one he saved cleared from Later by bringing it back alone and saved
+  again by his u, and a clear of a name its session asks no more writing nothing, its
+  session awake and in reach told once as the
   machine's own line by no going there of his, one listed no more owed still, the daemon
-  asked for its hour alone and never to save it, and an ask Agents' row held carried in
-  as cleared, the names of no ask given back; and two
+  asked for its hour alone and never to save it, and an ask Agents' row held carried into
+  those saved for later, none cleared and its session owed no telling, the names of no ask
+  given back; and two
   asks put off a moment apart are written one at a time, the second following the first
   with no wait on the disk and no write let go unheard, and the next shell starts with both,
   read before anything asks; and an ask he put off that the daemon says is put off no longer

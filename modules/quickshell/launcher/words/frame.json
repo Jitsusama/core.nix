@@ -476,6 +476,7 @@
         "menu": "dd clears an entry, not a menu \u00b7 \u21b5 in",
         "kept": "History keeps this \u00b7 \u21b5 open",
         "act": "dd clears the entry, from its own line \u00b7 - up",
+        "saved": "it's already kept for later \u00b7 ss brings it back",
         "guard": "only its window answers this \u00b7 \u21b5 {verb} \u00b7 ss saves it for later",
         "stub": "a clear can't reach its machine from here yet \u00b7 \u21b5 {verb} \u00b7 ss saves it for later",
         "question": "a clear can't close its question from here yet \u00b7 \u21b5 {verb} \u00b7 ss saves it for later",

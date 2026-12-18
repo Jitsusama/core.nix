@@ -72,8 +72,8 @@
   of its own saved by its name, a menu, History's entry and an act inside an entry each saying why
   nothing is saved there, and a save the agents daemon is too full to keep saying so; and
   Agents there says no ending for d and that dd clears an entry, not a menu, read with
-  none of the rows it holds made, the asks an earlier d on it took out carried into the
-  record of asks cleared and leaving its own, a to-do it kept staying out and a record of
+  none of the rows it holds made, the asks an earlier d on it took out handed over to be
+  carried into those saved and leaving its own, a to-do it kept staying out and a record of
   asks alone kept no more, and To Look At goes on d by Clear It alone, lasting on a foot
   short of room, what it holds off For You's rows, its counts and the tray's alike at
   every step, a link through it putting back what it leads to, the row back holding only
@@ -82,11 +82,17 @@
   History, muted, as cleared by him and when, the foot saying its session is told as this
   closes, told nothing while the launcher is open and none where u brings it back before
   it closes, told once as the machine's own line and no word of his once it has, one whose
-  session asks something new back in Needs You saying it changed since he cleared it, one
+  session asks something new back in Needs You saying it changed since he cleared it, its
+  entry in History giving dd nothing to end and ss nothing to save, one
   whose session is parked saying it is told once it's back, sent nothing while it rests
-  and told as it is awake again, one he saved for later cleared from there and u putting
-  it back in Later, and a look a session raised that only shows cleared the same, its
-  session told as the launcher closes;
+  and told once it is read as owed and awake, one he saved for later cleared from there
+  and u putting it back in Later, a question asked in the run its session is still on
+  cleared by no dd, its window alone answering it, with no Return named while it rides
+  its machine's redial and in Later said kept already, where one that stood before that
+  run is cleared, one a session this machine only hears of asks cleared by no dd either,
+  and a look a session raised that only shows cleared the same, by its own want's name,
+  its session told as the launcher closes, where one that neither shows nor offers a
+  choice is not;
   a look or a session's to-do taken out back alone once it says something
   else under its id and out again saying what it did, one kept out before names said what
   it says out whatever it says until the looks are read whole, and a to-do so kept that

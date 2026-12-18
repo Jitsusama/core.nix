@@ -4000,27 +4000,45 @@ What each studio round settled, newest first, with the reason.
   rings for nothing, counts in nothing and is not in Later. It
   comes back by itself only once what it asks is new, by the
   daemon's sum of it, and says "changed since you cleared it" with
-  its title at its side. dd on an ask in Later clears it from
+  its title at its side. A clear outlasts its session asking other
+  things, so the same asked again after stays out. dd on an ask in
+  Later clears it from
   there. Three asks are not cleared from here yet, and each says so
   on the foot with the keys that do act, the entry standing: one a
   panel in its session's window holds, a call or a secret asked
-  for, "only its window answers this"; one that offers answers, "a
+  for, or a question asked in the run its session is still on,
+  which its ask tool holds there, "only its window answers this";
+  one that offers answers, "a
   clear can't close its question from here yet"; and one whose
   session this machine only hears of, "a clear can't reach its
   machine from here yet", each ending on ↵ with the word the
-  entry's own Return goes by and "ss saves it for later". Being at
+  entry's own Return goes by, or on no ↵ where the entry has none,
+  and "ss saves it for later". In Later each says instead "it's
+  already kept for later · ss brings it back". In History a cleared
+  ask is kept as every entry there is: dd and ss take nothing of
+  it. Being at
   a session reads nothing: an ask he saved was back in Needs You
   once his keys had stayed in its session's window, or twelve hours
   on, neither a thing he did to it, and it now stays in Later until
   its session asks something new or he brings it back. One kept
   with nothing it was weighed by, neither a mark nor a sum, is held
-  to its name alone. dd on Agents' own row is refused as on any
-  menu, "dd clears an entry, not a menu · ↵ in", and the asks that
-  row held as taken out by dd are carried into the record of asks
-  cleared as the shell starts. Known, and
-  left: a session is told by its address, so one that takes up its
-  hypha under another address is told nothing; and an ask cleared
-  before the shell heard its record is in History only once it has.
+  to its name alone until that name is served with the daemon's sum,
+  which it takes, so what it asks changing brings it back. dd on
+  Agents' own row is refused as on any menu, "dd clears an entry,
+  not a menu · ↵ in", and the asks that row held as taken out by dd
+  are carried into Later as saved as the shell starts, no session
+  told: that press meant out for now, and in Later he sees each and
+  can bring it back. Known, and wrong: a session is told by its
+  address, so one that takes up its hypha under another address is
+  told nothing, and the same thing it asks there is held to be no
+  ask he cleared and stands in Needs You as new. The cure is the
+  clear and its telling owed to the ask's hypha where its record
+  names one, as a kept answer is. Known, and left: the telling
+  gives its session a turn, and one that ends that turn asking the
+  same in other words is summed as new by the daemon and is back,
+  ringing. Known, and left: an ask the agents daemon has not named
+  yet gives dd nothing to end, and one cleared is in History only
+  once the shell has heard its record.
 
 - **dd clears every entry of For You that is no session's ask**
   (2026-12-18, Joel: "not all things react to a dd"). A to-do, a look,

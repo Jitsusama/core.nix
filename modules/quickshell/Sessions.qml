@@ -2290,9 +2290,12 @@ Singleton {
             wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
             withheld: named?.withheld, sum: named?.sum, answers: named?.answers },
             wantsClock()), address, known));
-        if (named !== null)
-            console.info(WantsSaved.savedSaid({ address: String(address).toUpperCase(),
-                since: String(named.since ?? "") }, savedAsks.length));
+        if (named === null)
+            return;
+        // Saved now, whatever was to be said of its leaving Later before.
+        delete savedWhy[`${String(address).toUpperCase()} ${named.wants ?? ""}`];
+        console.info(WantsSaved.savedSaid({ address: String(address).toUpperCase(),
+            since: String(named.since ?? "") }, savedAsks.length));
     }
     // Joel clears what a session asks him, with dd on its row: he
     // answers nothing, and it leaves what needs him for History until
@@ -2301,45 +2304,58 @@ Singleton {
     // his side at the press whether or not its machine is in reach. The
     // daemon is asked to hold it by its hour, asked again as each ends
     // (wantsRenew), and never to save it for later, so it takes no place
-    // among those; one he had saved is brought back there first, since
-    // an hour asked of one saved leaves it saved (wants.rs). Gives what
-    // the record held of its session and whether it stood saved, which
-    // wantUncleared puts back.
+    // among those. One he had saved is only brought back there: an hour
+    // asked before the daemon's records say it saved no more is read as
+    // a saving (wants.rs), so its hour is asked once they do, as any
+    // that ended is. Gives what the record held in the place of the one
+    // cleared (`entry`, null for nothing) and whether it stood saved,
+    // which wantUncleared puts back; null, with nothing written or owed,
+    // where no ask is served under that name, as one its session
+    // lowered at the press.
     function clearWant(address, known) {
         const where = String(address).toUpperCase();
         const name = String(known ?? "");
         const named = everyAsked(where).find(one => String(one.known ?? "") === name) ?? null;
-        const was = { record: wantsLeft[where],
-            saved: named?.putOff === true && named.cleared !== true };
-        if (name !== "")
-            wantsAgain = Object.assign({}, wantsAgain, { [name]: where });
-        if (was.saved) {
-            reopenKind.ask({ ask: "not-now", address: String(address), known: name, back: true });
-            savedWhy[`${where} ${named.wants ?? ""}`] = "cleared";
-        }
-        wantsAsk(String(address), name, undefined, true);
+        if (name === "" || named === null)
+            return null;
+        const saved = named.putOff === true && named.cleared !== true;
         // One held under the name it was put off by leaves for the one
         // cleared, which is kept under the name it stands by now.
-        const held = named === null ? ""
-            : WantsLeft.leftAs(wantsLeft, where, named, wantRecords[where]);
+        const held = WantsLeft.leftAs(wantsLeft, where, named, wantRecords[where]);
+        const was = { saved, entry: WantsSaved.each(wantsLeft[where])
+            .find(entry => held !== "" && WantsSaved.named(entry, held)) ?? null };
+        if (saved) {
+            wantsAgain = WantsLeft.unheard(wantsAgain, where, name);
+            reopenKind.ask({ ask: "not-now", address: String(address), known: name, back: true });
+            savedWhy[`${where} ${named.wants ?? ""}`] = "cleared";
+        } else {
+            wantsAgain = Object.assign({}, wantsAgain, { [name]: where });
+            wantsAsk(String(address), name, undefined, true);
+        }
         const kept = WantsLeft.left(held === "" ? wantsLeft
             : WantsSaved.without(wantsLeft, where, held), where, { known: name,
-            wants: named?.wants ?? "", said: named?.said, whole: named?.whole,
-            withheld: named?.withheld, sum: named?.sum, answers: named?.answers },
+            wants: named.wants ?? "", said: named.said, whole: named.whole,
+            withheld: named.withheld, sum: named.sum, answers: named.answers },
             wantsClock());
         wantsLeave(WantsCleared.fitted(WantsCleared.clearing(kept, where, name),
             Object.keys(wantRecords)));
-        if (named !== null)
-            console.info(WantsCleared.clearedSaid({ address: where,
-                since: String(named.since ?? "") }));
+        console.info(WantsCleared.clearedSaid({ address: where,
+            since: String(named.since ?? "") }));
         return was;
     }
-    // His u takes a clearing back: the record holds of its session what
-    // it held before (`was`, clearWant's), so its session is owed no
-    // telling of it, the daemon lets its hold go, and one that stood
-    // saved is saved again. It needs him as it did and rings for
-    // nothing, being one he has had (wantHadByHim).
+    // His u takes a clearing back: the record holds, in the place of
+    // the one cleared, what it held there before (`was`, clearWant's),
+    // and whatever else he cleared of its session stays cleared, so a
+    // d that cleared two of one session's is undone one by one (a
+    // council, 2026-12-18). Its session is owed no telling of it, the
+    // daemon lets its hold go, and one that stood saved is saved again.
+    // It needs him as it did and rings for nothing, being one he has
+    // had (wantHadByHim). One the daemon holds for its hour yet reads
+    // as saved until it has let go, so the journal is told why it then
+    // leaves Later, and nothing says it changed (savedMoved).
     function wantUncleared(address, known, was) {
+        if (was === null || was === undefined)
+            return;
         const where = String(address).toUpperCase();
         const name = String(known ?? "");
         const one = everyAsked(where).find(ask => String(ask.known ?? "") === name) ?? null;
@@ -2347,38 +2363,38 @@ Singleton {
         if (one !== null) {
             wantHadByHim(where, one);
             clearsUndone[`${where} ${one.wants ?? ""}`] = true;
+            if (was.saved !== true)
+                savedWhy[`${where} ${one.wants ?? ""}`] = "uncleared";
             console.info(WantsCleared.undoneSaid({ address: where,
                 since: String(one.since ?? "") }));
         }
-        const next = Object.assign({}, wantsLeft);
-        delete next[where];
-        wantsLeave(was?.record === undefined ? next
-            : Object.assign(next, { [where]: was.record }));
-        if (was?.saved === true)
+        wantsLeave(WantsSaved.changed(wantsLeft, where, name, () => was.entry));
+        if (was.saved === true)
             wantsAsk(String(address), name);
     }
     // Whether a clearing of an ask of the session at `address` is told
     // as the launcher closes: its session is awake and in reach. One
-    // parked or out of reach is told once it is back (clearsTell).
+    // parked or out of reach is told once it is back (clearsTell). By
+    // what the node says of its machine, never by whether its want
+    // rides a redial out (notReached), which is none again a minute on.
     function clearTellsNow(address) {
         const where = String(address).toUpperCase();
         return running.some(one => String(one.address ?? "").toUpperCase() === where
-            && notReached(one) === 0);
+            && one.reachable !== false);
     }
     // The asks Agents' row held as he took it out of For You, by the
-    // names its record kept (`names`), carried into the record of asks
-    // cleared, each owed its telling as any clear is: dd on that row is
-    // refused now, and nothing he took out returns because the rule
-    // changed (WantsCleared.js's carriedIn). Gives the names that are no
-    // session's ask, which that row's record keeps.
+    // names its record kept (`names`), carried into Later as saved, its
+    // session told nothing: dd on that row is refused now, that press
+    // meant out for now, and nothing he took out returns because the
+    // rule changed (WantsSaved.js's carriedIn). Gives the names that are
+    // no session's ask, which that row's record keeps.
     function wantsCarry(names) {
-        const carried = WantsCleared.carriedIn(wantsLeft, names);
-        if (carried.count > 0) {
-            wantsLeave(WantsLeft.standing(WantsCleared.fitted(carried.record,
-                Object.keys(wantRecords)), wantRecords));
-            console.info(WantsCleared.carriedSaid(carried.count));
+        const carried = WantsSaved.carriedIn(wantsLeft, names);
+        if (carried.many > 0) {
+            wantsLeave(WantsLeft.standing(carried.record, wantRecords));
+            console.info(WantsSaved.carriedSaid(carried.many));
         }
-        return names.filter(name => !WantsCleared.isAsk(name));
+        return names.filter(name => !WantsSaved.isAsk(name));
     }
     // Each ask he put off that stands still, with its session,
     // { session, one }, those he cleared (`cleared`) or those he saved
@@ -2504,6 +2520,8 @@ Singleton {
     // session asks something that isn't it, which its row there says at
     // its side (wantReturned). Only what it asks being new brings one
     // back: neither his having been to its session nor the clock does.
+    // One whose clearing his u took back was never saved, and says
+    // nothing as the daemon lets its hour's hold go.
     function savedMoved() {
         const left = WantsSaved.gone(savedStood, savedStanding);
         const was = savedWas;
@@ -2520,7 +2538,7 @@ Singleton {
             const ask = was[key];
             const why = savedWhy[key] ?? "";
             delete savedWhy[key];
-            if (ask === undefined)
+            if (ask === undefined || why === "uncleared")
                 continue;
             const anew = (asksStanding[ask.address] ?? [])
                 .map(one => Date.parse(String(one.since ?? "")))
@@ -2623,10 +2641,12 @@ Singleton {
     }
     // Tells one session `words` of an ask of its own he put off, as
     // wantsTell and clearsTell each do: `telling` names it (`address`,
-    // `known`), the `key` its telling is kept under, `how` it stands
-    // ("tell" where the line may be put now, else why not) and `said`,
-    // the journal's line of each ending, written once a shell. Put, its
-    // ask is marked told; one going already is not put twice.
+    // `known`, and `cleared` where the line is of a clearing), the `key`
+    // its telling is kept under, `how` it stands ("tell" where the line
+    // may be put now, else why not) and `said`, the journal's line of
+    // each ending, written once a shell. Put, its ask is marked told
+    // where it is still what the line was of; one going already is not
+    // put twice.
     function tellOnce(telling, words) {
         const key = telling.key;
         const once = ending => {
@@ -2644,7 +2664,8 @@ Singleton {
         steerUnasked(telling.address, { text: words, from: "machine" }, put => {
             delete wantsTelling.going[key];
             if (put)
-                wantsLeave(WantsSaved.told(wantsLeft, telling.address, telling.known));
+                wantsLeave(WantsSaved.told(wantsLeft, telling.address, telling.known,
+                    telling.cleared === true));
             once(put ? "told" : "untold");
         });
     }
@@ -2672,11 +2693,11 @@ Singleton {
     function clearsTell(words) {
         const upper = list => list.map(one => String(one.address ?? "").toUpperCase());
         const lists = { awake: upper(running), parked: upper(parked),
-            unreached: upper(running.concat(parked).filter(one => notReached(one) > 0)) };
+            unreached: upper(running.concat(parked).filter(one => one.reachable === false)) };
         for (const owed of WantsCleared.owed(wantsLeft)) {
             const ask = { address: owed.address,
                 since: String(askHeldAs(owed.address, owed.known)?.since ?? "") };
-            tellOnce({ address: owed.address, known: owed.known,
+            tellOnce({ address: owed.address, known: owed.known, cleared: true,
                 key: `cleared ${owed.address} ${owed.known}`,
                 how: WantsCleared.telling(owed.address, lists),
                 said: ending => WantsCleared.toldSaid(ask, ending) }, words);

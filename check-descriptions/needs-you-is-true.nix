@@ -42,15 +42,20 @@
   very name of an ask he put off is shown to be it only where the daemon's sums of the two
   agree or either says none, a question or a call there that sums otherwise being a new ask
   that rings and lets the one put off go, each is read back from its file as written,
-  and an entry saying less than a whole one is read the way that hides least;
+  and an entry saying less than a whole one is read the way that hides least, one kept
+  saying neither a mark nor a sum taking the daemon's sum, and its kind where it says none,
+  as the ask under its own name is first heard with one, so that ask summed otherwise after
+  is a new one and the same under another name is it still;
   and an ask he cleared says so and is owed its telling, none saved for later, one he had
   saved cleared from there, told owed no more and cleared still, its session awake in reach
   told and one out of reach, parked or listed no more not, each said by why, stays out
   raised anew the same a week on, ringing nothing, and is let go for one that asks something
   new, is held by the daemon's hour and saved for no later, is kept through more savings and
   more sessions than are kept while its session is served, the oldest of those served no
-  more let go past five hundred, an ask Agents' row held carried in as what its name stood
-  for and no name that is no ask's, and the journal saying each, quoting what it was given;
+  more let go past five hundred, and the journal saying each, quoting what it was given;
+  and an ask Agents' row held is carried in as saved from his d, none cleared and owed no
+  telling, as what its name stood for and no name that is no ask's, taking the name and sum
+  of the ask it stands for once that is served, the journal saying how many;
   and a want whose machine is marked out of reach rides it out for a minute from the node's
   mark, or from the node's sight of the machine gone where that is later by under three
   minutes and earlier runs of the node saw it gone for under a minute, less what of that the

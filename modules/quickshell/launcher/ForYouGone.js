@@ -229,8 +229,8 @@ function holdsOnly(gone, key, names) {
 
 // The key Agents' row was kept out of For You by, while dd on it took
 // out what it held: its record keeps the names of what it held then,
-// and those of sessions' asks are carried out of it into the record of
-// asks cleared (heldWithout; Now.qml's heldCarried).
+// and those of sessions' asks are carried out of it into Later as
+// saved (heldWithout; Now.qml's heldCarried).
 function agentsKey() {
     return `${HELD}agent`;
 }
