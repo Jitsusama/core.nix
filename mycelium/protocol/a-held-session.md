@@ -530,8 +530,8 @@ connection that comes to it from the machine its node named as its
 stream to the holder. It says a join's own frames into that stream.
 `mycelium attach --back <token>` is what reaches that socket: it says
 first, on a line of its own, the machine whose link key asked it, as
-the key proved it, and then what comes in on its input goes to the
-window as it came, and what the window says goes out as it came. Any
+the key proved it, and after that what comes in on its input goes to
+the window as it came, and what the window says goes out as it came. Any
 machine whose key is pinned may ask that command, so the window takes
 the stream that names the machine its node asked and lets any other
 go unanswered, waiting on: a machine that learnt a token joins

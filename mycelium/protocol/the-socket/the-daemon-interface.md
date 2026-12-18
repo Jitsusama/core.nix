@@ -1433,7 +1433,7 @@ A window is joined back by `{"JoinBack": {"machine", "held",
 machine that waits by `token` (`<token>.back`, A Held Session), for the
 session held as `held` on `machine`. A machine whose link another
 machine dialled dials nothing itself, so its node asks `machine`
-once over the link that reaches it now (`JoinBack`, A Link), waiting
+once over the link that reaches it (`JoinBack`, A Link), waiting
 thirty seconds, and answers `{"JoiningBack": {"from"}}`, `from` the
 machine it asked and never a word that machine said: the window
 takes the stream of that machine alone. The stream types into a
@@ -1444,14 +1444,15 @@ and a token; its own machine, `<machine> is this machine, which joins
 what it holds itself`; a machine this node dials itself, `<machine>
 is dialled by this machine's own node`, which the window joins by the
 words `mycelium sessions` gives and is told nothing of; and one no
-link reaches now. What the machine asked refuses is passed on as it
+link reaches. What the machine asked refuses is passed on as it
 said it, and `<machine>'s link here is too old to carry an ask to
 join a window back` and `<machine>'s mycelium is too old to join a
 window back` are this node's own word of a build from before this.
 A window joined so asks again when its stream ends, waiting between
-two asks as a join does between two tries: a second, then twice as
-long each time up to thirty, each wait drawn from its half up, and a
-second again after a stream that held. It closes once the answer says
+two asks as a join does between two tries: a second, twice as long
+after that each time up to thirty, each wait drawn from its half up,
+and a second again after a stream that held. It closes once the answer
+says
 `reads no session held as`, straight after the answering machine's
 name, after five streams in a row that ended as they began, or after
 ten minutes with nothing joined. The crate keeps these words in
@@ -1481,7 +1482,7 @@ the node's dials, as a link's does (Retries). It answers
 `{"JoiningBack": {"from"}}` with its own name
 once both have started, carries thirty-two such streams at once and
 refuses one more, waits a minute for one command to go after the
-other has and then stops it, and says in its log how long each
+other has and stops it, and says in its log how long each
 lasted and what the window's way said as it ended.
 
 A machine's own sessions are asked of a node at its own socket by
