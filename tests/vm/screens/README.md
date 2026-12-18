@@ -7,10 +7,11 @@ opening comment. Each area is a check of its own on a machine of its own,
 
 - [`checks.nix`][checks]: the areas' checks, by name.
 - [`screens-come-and-go-vm-test.py`][come]: the shell's surfaces staying through
-  the screens going and coming back, a console switch and a sleep.
+  the screens going and coming back, a console switch and a sleep, and the
+  session coming back from the switch waking no idle seat.
 - [`screens-keep-places-vm-test.py`][places]: niri starting with the lid shut,
-  typing keeping the session awake, and sessions and workspaces going back where
-  they sat.
+  a program's typing keeping the session awake and waking none, and sessions
+  and workspaces going back where they sat.
 - [`screens-keep-the-launcher-vm-test.py`][launcher]: the launcher working on
   each of two screens as either or both go and come back, and through a sleep.
 - [`screens_session.py`][session]: the machine every area drives, and the steps

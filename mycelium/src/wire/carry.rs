@@ -150,9 +150,13 @@ pub enum Newer {
     /// ([`super::SettleLanded`]), which one from before the ask can't
     /// read; a link that doesn't say is handed none.
     SettlesLanded,
-    /// Whether the link carries such an ask that says `bind` as it
-    /// was said; one from before the word would hand on an ask to
-    /// lay, so a link that doesn't say is handed no hold.
+    /// Whether the link carries an ask of the moves the machine it
+    /// reaches holds ([`crate::moves::asked`]), which one from before
+    /// the ask can't read; a link that doesn't say is handed none.
+    Moves,
+    /// Whether the link carries an ask to lay a pass ahead that says
+    /// `bind` as it was said; one from before the word would hand on
+    /// an ask to lay, so a link that doesn't say is handed no hold.
     BindsAhead,
 }
 
@@ -160,7 +164,7 @@ pub enum Newer {
 /// writes them after its machine. An end from before a kind reads
 /// the line by these words, so a kind keeps its word, and a kind
 /// with no row here is one no link says and no node reads.
-const WORDS: [(Newer, &str); 31] = [
+const WORDS: [(Newer, &str); 32] = [
     (Newer::Reopening, "reopens"),
     (Newer::Hypha, "hyphae"),
     (Newer::Senses, "senses"),
@@ -191,6 +195,7 @@ const WORDS: [(Newer, &str); 31] = [
     (Newer::CarriesStarts, "carries_starts"),
     (Newer::LaysAhead, "lays_ahead"),
     (Newer::SettlesLanded, "settles_landed"),
+    (Newer::Moves, "moves"),
     (Newer::BindsAhead, "binds_ahead"),
 ];
 

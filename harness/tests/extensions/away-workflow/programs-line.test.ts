@@ -280,6 +280,33 @@ describe("the log of a question their line was written to", () => {
 		expect(session.logged(), "no ask was asked again").toEqual([]);
 	});
 
+	// The same day, 17:30:44Z, in a hosted conversation: a whole reply
+	// to their line ended, a continuation asked as it settled never ran,
+	// and the settling was read as wordless: the ask stood on.
+	it("has a reply to their line settle the ask though the settling ends again with nothing said", async () => {
+		await session.fire("session_start");
+		await session.reads("merge it now");
+		const at = readKept(SESSION)?.[0]?.writtenTo;
+		await session.fire("agent_end", {
+			messages: [
+				{
+					role: "assistant",
+					stopReason: "stop",
+					content: [{ type: "text", text: "Merged it, as you said." }],
+				},
+			],
+		});
+
+		await session.fire("agent_end", { messages: [] });
+		await session.fire("agent_settled");
+
+		expect(session.known().at(-1)).toBe("question ended");
+		expect(session.entries("away-ask-no-reply"), "it was a reply").toEqual([]);
+		expect(session.logged()).toMatchObject([
+			{ taken: { at, by: "word" }, cause: "unmarked" },
+		]);
+	});
+
 	// The same day, 18:40 to 18:55Z: a compaction stopped the reply to
 	// their line and carried the run on, and the reply it then ended
 	// on, with no ask in it, left the question on their list.

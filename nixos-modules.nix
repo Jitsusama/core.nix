@@ -94,7 +94,7 @@
   };
   name-service = ./modules/name-service/nixos.nix;
   sd-switch = ./modules/sd-switch/nixos.nix;
-  net = ./modules/net/nixos.nix;
+  net = moduleFrom ./modules/net/nixos.nix { inherit (self.nixosModules) pi-fence-doors; };
   netconsole = ./modules/netconsole/nixos.nix;
   network-revive = ./modules/network-revive/nixos.nix;
   nftables = ./modules/nftables/nixos.nix;

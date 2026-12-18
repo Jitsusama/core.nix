@@ -296,3 +296,46 @@ fn a_text_queued_again_unnamed_waits_behind_those_the_other_end_named() {
         "and is asked once each of them has had its turn"
     );
 }
+
+// The asks made together are said by name, whatever texts they are
+// of, so the other end reads its disk in that order and a quest of
+// few files is asked whole as it always was.
+#[test]
+fn a_quest_with_no_more_texts_waiting_than_are_asked_at_once_is_asked_for_them_by_name() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    talk(&mut near, &mut far);
+    let names: Vec<String> = texts().into_iter().take(ASKED_AT_ONCE).collect();
+    for name in &names {
+        skiff.write(name, "written on skiff\n");
+    }
+    brought_by(&osprey, &skiff);
+    let asked = asked_in(&asked_at_a_look(&mut near, &mut far));
+    let keys: Vec<String> = names.iter().map(|name| format!("record/{name}")).collect();
+    assert_eq!(
+        asked, keys,
+        "tern asks osprey for every text at once, the first by name first"
+    );
+}
+
+// Every text waits its turn on every link that named it, so an end
+// that stops sending leaves none unasked: the link that goes on
+// asks in its turn for each text the other never brought.
+#[test]
+fn a_quest_one_of_two_ends_stops_sending_is_laid_whole_by_the_end_that_goes_on() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut links, asked) = named_by_each((&osprey, &skiff, &tern), &[&skiff]);
+    let bodies = bodies_crossing(&mut links, asked, 1);
+    assert_eq!(
+        bodies,
+        TEXTS + ASKED_AT_ONCE,
+        "the control: skiff sends the one round asked of it, which never comes, and \
+         osprey sends every text"
+    );
+    let keys = text_keys();
+    assert_eq!(
+        (named_by(&tern, &keys), lacked_by_tern(&osprey)),
+        (named_by(&osprey, &keys), Vec::new()),
+        "tern holds every text, and a wait on osprey reads it so"
+    );
+}

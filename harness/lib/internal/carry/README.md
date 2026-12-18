@@ -20,6 +20,14 @@ one of them that lies where no arrival takes a tree and the place
 its carry names it at, `handed-name.ts` for what a tree's files
 and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
+`pack-parked.ts` for a session packed where it lies parked, by its
+node and with no pi started, so that it lands parked,
+`parked-along.ts` for what of its park goes beside its done file and
+what the done file says of it, `pack-parked-asked.ts` for the two
+words that ask the pack, `--parked` and `--hypha`, and
+`park-retired.ts` for the park it left here retired once it stands
+where it went, by `settle --retire`, the last program of its hold,
+which its node tells the park's moment with `--parked-at`,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
@@ -327,8 +335,9 @@ arrival would refuse of that session's trees (`lands.ts`,
 room and fence, and `stands-there.ts` for what an arrival and that
 ask both read of a tree's place before anything is written there),
 an ended hypha's scratch taken away where its node couldn't empty it
-(`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
-owner closed to itself),
+(`shed-ended.ts`, whose taking of a temporary folder that lies
+apart the machine's own sweep of those asks too, and `opened-own.ts`
+for a folder in it that its owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`),

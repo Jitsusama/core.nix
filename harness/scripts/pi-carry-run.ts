@@ -4,12 +4,15 @@
  * is the other half). Node runs it as it stands, stripping the types,
  * and it prints one JSON line for each thing it does:
  *
- *   node scripts/pi-carry.ts <quest> --to <machine>
+ *   node scripts/pi-carry.ts <quest> --to <machine> [--session <id> --parked [--hypha]]
+ *       (one parked session packed where it lies: lib/internal/carry/pack-parked.ts)
  *   node scripts/pi-carry.ts arrive <quest> --from <machine> --session <id>
  *       [--by <address>|node@<machine> --why <reason>]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
+ *   node scripts/pi-carry.ts settle <quest> --retire <id> [--parked-at <moment>]
+ *       (the park a packed session left here, retired: lib/internal/carry/park-retired.ts)
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
@@ -181,8 +184,10 @@ import {
 	UNTIL_SEEN,
 } from "../lib/internal/carry/older-logs.ts";
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
+import { parkedAsked } from "../lib/internal/carry/pack-parked-asked.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
-import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
+import { retireAsked } from "../lib/internal/carry/park-retired.ts";
+import { questHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
@@ -210,7 +215,6 @@ import { questsRootHere } from "../lib/internal/quest/workspace/record-of.ts";
 import { questWorkspacesRoot } from "../lib/internal/quest/workspace/workspace-root.ts";
 import { roomShared } from "../lib/internal/room/place.ts";
 import { rostersRead } from "../lib/internal/session/host-holds.ts";
-import { isParked } from "../lib/internal/session/park.ts";
 import { treeRecordDir } from "../lib/internal/work-records.ts";
 import { logHeld } from "../lib/memory/held-log.ts";
 import { memoryDbPath, openMemoryStore } from "../lib/memory/index.ts";
@@ -252,8 +256,14 @@ const {
 	whole: wholePass,
 	dropped,
 	landed,
+	parked: _parked,
+	hypha: _hypha,
+	retire: _retire,
 	...told
 } = asked.values;
+// First of all: a form that passed either word over would start the pi it was said to spare.
+const asParked = parkedAsked(asked.positionals, asked.values, refuse);
+retireAsked(asked.positionals, asked.values, process.pid);
 const values = {
 	...told,
 	landed: typeof landed === "string" ? landed : undefined,
@@ -753,12 +763,12 @@ const here = questHere(
 		aboveStays: aboveStaysHere(),
 	},
 	{
-		runs: runsHere,
-		parked: (session) => isParked(session),
+		runs: (record) => asParked.runs(record),
+		parked: (session) => asParked.held(session),
 		hosts: rostersRead,
 	},
 );
-const whole = await carryRest({
+const whole = await asParked.packs(carryRest)({
 	exec,
 	into: handoverOf(workspaces, quest, thisMachine()),
 	home,

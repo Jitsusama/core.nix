@@ -158,15 +158,17 @@ describe("an action that cannot honour a dry run", () => {
 		expect(snapshot()).toEqual(before);
 	});
 
-	it("refuses to conclude the loaded quest, which would seal it", async () => {
+	// Refused until sessions asked it five times in a day: now read and
+	// said (endings/a-dry-run-reads-ones-own-close.test.ts).
+	it("reads the loaded quest's conclude rather than sealing it", async () => {
 		const { run, questId, snapshot } = await world();
 		const before = snapshot();
 
-		const result = refused(
+		const result = succeeded(
 			await run({ action: "conclude", id: questId, dryRun: true }),
 		);
 
-		expect(result.guidance).toContain("dryRun");
+		expect(result.message).toContain("nothing was done");
 		expect(snapshot()).toEqual(before);
 	});
 

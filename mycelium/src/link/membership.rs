@@ -442,9 +442,13 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
-    /// Whether it reads such an ask that says `bind` as one to hold
-    /// a hypha for a pass, and lays none; an end from before the
-    /// word would lay, so none is asked of it.
+    /// Whether it hands its node an ask of the moves this machine holds
+    /// ([`Frame::Moves`](super::Frame::Moves)); an end from before it is asked none.
+    #[serde(default)]
+    pub moves: bool,
+    /// Whether it reads an ask to lay a pass ahead that says `bind`
+    /// as one to hold a hypha for a pass, and lays none; an end from
+    /// before the word would lay, so none is asked of it.
     #[serde(default)]
     pub binds_ahead: bool,
 }
@@ -586,6 +590,7 @@ impl Membership for Realm {
             joins_back: true,
             lays_ahead: true,
             settles_landed: true,
+            moves: true,
             binds_ahead: true,
         }
     }

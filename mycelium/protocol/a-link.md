@@ -50,7 +50,7 @@ The lines are:
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts", "lays_ahead",
-   "settles_landed", "binds_ahead"}}`,
+   "settles_landed", "moves", "binds_ahead"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -302,6 +302,10 @@ The lines are:
    (`SettleLanded`, frame 50), or refuses it saying why; an end
    from before it would skip the frame, and its asker would wait
    half an hour on an answer that never comes, so it is asked none.
+   `moves` says it hands its node an ask of the moves its machine
+   holds (`Moves`, frame 51), or refuses it saying why; an end from
+   before it would skip the frame, so it is asked none and its
+   asker is told so at once.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -5290,6 +5294,51 @@ The lines are:
     dropped it, since a taking begun runs to its end there whether
     or not its answer comes; the node that asked asks again by its
     own count.
+51. `{"Moves": {"ask", "hours"}}`: say the moves the other end's
+    machine holds a line of over the last `hours`, answered by
+    `Started` with `{"Moves": {"by", "line", "moves",
+    "left_out"}}`, what that machine's node answers (`MovesFor`,
+    The Socket), or an error saying why none is said. It changes
+    nothing there, and neither end keeps, counts or reads anything
+    for it between asks. A worker machine's node sends it to the
+    machine that made it when a session there asks for the hour's
+    moves ([A Worker Machine Asks for the Hour's
+    Moves](carrying-a-quest.md#a-worker-machine-asks-for-the-hours-moves)),
+    and at no other time. The lines name each machine of the realm
+    and each session moved, so an end hands the ask to its node
+    only for a worker machine it dialled, as a worker's run is
+    taken: `HERE says the moves it holds only to a machine it
+    made, over the link it dialled to it, which this one isn't; ask
+    on HERE itself`. It names as `from` the machine its link
+    proved and never a word of the frame, so only where something
+    proved which machine the other end is: `HERE says the moves it
+    holds only over a link something proved the other end of,
+    which this one isn't; ask on HERE itself`. `hours` is from 1 to
+    336 and any other is refused whole, `HERE says the moves of 1
+    to 336 hours, and was asked for N: ask for hours within that`.
+    An end with no node beside it answers `HERE runs beside no node
+    to ask of the moves it holds`. One ask is with the node at a
+    time over a link, since the other end chooses how often it
+    asks: `HERE answers one ask of the moves it holds at a time
+    over a link, and one is with its node; ask again`. The node has
+    thirty seconds, past which `HERE's node took an ask of the moves
+    it holds and answered nothing in 30 s, so none is said; ask
+    again`; an answer of more than 131,072 bytes as JSON is passed
+    on to nobody, `HERE's answer of the moves it holds is past what
+    a link answers in one line, so none of it is said; ask of fewer
+    hours`; and a node from before the ask is said as an end from
+    before it is, below. The log says `OTHER asked of the moves
+    this machine holds, refused: WHY; said once a reason while this
+    link stands`, each of the five reasons once a link, and says
+    nothing of an ask it handed on. An end sends it only to one
+    saying `moves`; where the other end didn't say it, the ask is
+    answered at the asking end, `OTHER runs a node from before this
+    ask, so it was asked nothing of the moves it holds`, and
+    nothing crosses. The answer is waited on thirty seconds. The
+    ask is made once: it is put to no second link where the first
+    dropped it, since its asker reads a silence as nothing read and
+    says what its own machine holds. It crosses no link with the
+    machine that keeps copies.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

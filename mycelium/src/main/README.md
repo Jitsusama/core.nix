@@ -183,7 +183,9 @@ than fewer, longer ones.
   where a session has no node socket of its own.
 - `timed.rs`: what `mycelium timings` takes and prints: how long
   the acts this machine kept took or, asked for the moves, one line
-  of them and a line a move.
+  of them and a line a move, read from this machine's folders or,
+  for a session on a worker machine, asked of its node at the
+  worker socket.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.

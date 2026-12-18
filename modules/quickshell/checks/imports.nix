@@ -458,6 +458,7 @@
     "launcher/Order.js"
     "launcher/PlaceRow.js"
     "launcher/Presented.js"
+    "launcher/RowsCounted.js"
     "launcher/SessionRow.js"
     "launcher/Showing.js"
     "launcher/Sprouting.js"

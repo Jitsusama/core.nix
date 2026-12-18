@@ -1,0 +1,499 @@
+A program's input keeps the seat awake and wakes nobody
+
+niri told every listener the seat had resumed for a virtual keyboard's
+key (virtual-keys-are-activity.patch), for a virtual pointer's event,
+for the lock let go by its client and for the session made active again
+after a sleep or a switch of terminals, as for a key or a mouse of the
+person's. So a program typing or pointing with nobody at the machine, a
+lock client ending or replaced at an update, and a wake by a timer or
+the network each read as him coming back: at 15:13:30Z on 18 December
+2026 a shell was told so nine hours after he left, and wrote that he
+was there.
+
+All four now go through Niri::keep_awake, which asks smithay's idle
+notifier (smithay-keeps-awake.patch) to begin again the wait of each
+listener not yet told the seat is idle, and to tell none it resumed. So
+dictation typing through wtype still keeps the screen from locking
+mid-sentence, and a listener told the seat is idle hears that it resumed
+only from a device's event: an unlock the person types has come as his
+keys already, and his lid, power key or key after a sleep come as events
+of their own. The unlock and the session's return still light the
+screens themselves. With every screen off a program's input keeps
+nobody awake, as the virtual keyboard's never did, and a virtual
+pointer's no longer lights them. A burst of it begins the waits again
+once a turn of the loop, and not at all in a turn the person's input
+already did. It adds no setting.
+
+What it leaves wrong: an unlock by a fingerprint alone reaches niri as
+no device's event, so listeners told the seat is idle stay told so
+until his first key, touch or move of the pointer; and where libinput
+misses the lid's switch after a wake, a wake by the lid alone is the
+same.
+
+niri's tests hold it as it builds (src/tests/idle.rs), with a client of
+their own listening on the seat and pointing through a virtual pointer:
+no such input, nor the lock let go, tells an idle listener it resumed,
+each keeps one that isn't from being told it's idle, and none does with
+the screens off. That a virtual keyboard's key reaches keep_awake is
+shown on a machine, in vm-screens-keep-places, since the tests' build
+has no client half of that protocol, and the session's return in
+vm-screens-come-and-go, since only the tty backend has one. Ours, made
+on the rest.
+
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index add7ea4..314a7c0 100644
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -764,8 +764,10 @@ impl Tty {
+ 
+                 self.refresh_ipc_outputs(niri);
+ 
+-                niri.notify_activity();
+                 niri.monitors_active = true;
++                // The session comes back at a timer's or the network's waking as at the person's,
++                // whose lid, power key or key come as events of their own.
++                niri.keep_awake();
+                 self.set_monitors_active(true);
+                 niri.queue_redraw_all();
+             }
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 6312d67..51c6b94 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -378,8 +378,10 @@ delegate_keyboard_shortcuts_inhibit!(State);
+ // past process_input_event(), so typing through one, as wtype does, never
+ // counted as activity and the session went idle under it. The keyboard's
+ // requests are dispatched here rather than by
+-// delegate_virtual_keyboard_manager!(), to count each key as activity, as
+-// a real key counts while the monitors are on, before smithay handles it.
++// delegate_virtual_keyboard_manager!(), so each key, while a screen is lit
++// and before smithay handles it, keeps awake whoever hasn't been told the
++// seat went idle. It's a program's key, so it tells nobody the person came
++// back (Niri::keep_awake).
+ delegate_global_dispatch!(State: [ZwpVirtualKeyboardManagerV1: VirtualKeyboardManagerGlobalData] => VirtualKeyboardManagerState);
+ delegate_dispatch!(State: [ZwpVirtualKeyboardManagerV1: ()] => VirtualKeyboardManagerState);
+ 
+@@ -393,10 +395,8 @@ impl Dispatch<ZwpVirtualKeyboardV1, VirtualKeyboardUserData<State>> for State {
+         dh: &DisplayHandle,
+         data_init: &mut DataInit<'_, Self>,
+     ) {
+-        if matches!(request, zwp_virtual_keyboard_v1::Request::Key { .. })
+-            && state.niri.monitors_active
+-        {
+-            state.niri.notify_activity();
++        if matches!(request, zwp_virtual_keyboard_v1::Request::Key { .. }) {
++            state.niri.keep_awake();
+         }
+ 
+         <VirtualKeyboardManagerState as Dispatch<
+@@ -617,7 +617,9 @@ impl SessionLockHandler for State {
+     fn unlock(&mut self) {
+         self.niri.unlock();
+         self.niri.activate_monitors(&mut self.backend);
+-        self.niri.notify_activity();
++        // The program holding the lock let it go, which shows nobody there: an unlock the person
++        // typed came as his keys already, and a lock client that ends or is replaced is none.
++        self.niri.keep_awake();
+     }
+ 
+     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 4f0226a..8245c09 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -1,4 +1,4 @@
+-use std::any::Any;
++use std::any::{Any, TypeId};
+ use std::cmp::min;
+ use std::collections::hash_map::Entry;
+ use std::collections::HashSet;
+@@ -50,6 +50,7 @@ use crate::dbus::freedesktop_a11y::KbMonBlock;
+ use crate::layout::scrolling::ScrollDirection;
+ use crate::layout::{ActivateWindow, LayoutElement as _};
+ use crate::niri::{CastTarget, PointerVisibility, State, WindowOpening};
++use crate::protocols::virtual_pointer::VirtualPointerInputBackend;
+ use crate::ui::mru::{WindowMru, WindowMruUi};
+ use crate::ui::screenshot_ui::ScreenshotUi;
+ use crate::utils::spawning::{spawn, spawn_sh};
+@@ -125,7 +126,12 @@ impl State {
+         // Make sure some logic like workspace clean-up has a chance to run before doing actions.
+         self.niri.advance_animations();
+ 
+-        if self.niri.is_any_output_lit() {
++        // A virtual pointer's events are a program's, so they keep awake whoever is and wake
++        // nothing, as a virtual keyboard's keys do: no screen that's off, and no listener
++        // told the seat went idle.
++        if TypeId::of::<I>() == TypeId::of::<VirtualPointerInputBackend>() {
++            self.niri.keep_awake();
++        } else if self.niri.is_any_output_lit() {
+             // Notify the idle-notifier of activity.
+             if should_notify_activity(&event) {
+                 self.niri.notify_activity();
+diff --git a/src/niri.rs b/src/niri.rs
+index 0bafe98..aa487d4 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -429,6 +429,9 @@ pub struct Niri {
+     /// Used for limiting the notify to once per iteration, so that it's not spammed with high
+     /// resolution mice.
+     pub notified_activity_this_iteration: bool,
++    /// Whether a program's input kept the seat's listeners awake this event loop iteration, so
++    /// a burst of it restarts their timers once.
++    pub kept_awake_this_iteration: bool,
+     pub pointer_inside_hot_corner: bool,
+     pub tablet_cursor_location: Option<Point<f64, Logical>>,
+     pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
+@@ -932,6 +935,7 @@ impl State {
+         self.niri.clock.clear();
+         self.niri.pointer_inactivity_timer_got_reset = false;
+         self.niri.notified_activity_this_iteration = false;
++        self.niri.kept_awake_this_iteration = false;
+     }
+ 
+     // We monitor both libinput and logind: libinput is always there (including without DBus), but
+@@ -2869,6 +2873,7 @@ impl Niri {
+             pointer_inactivity_timer: None,
+             pointer_inactivity_timer_got_reset: false,
+             notified_activity_this_iteration: false,
++            kept_awake_this_iteration: false,
+             pointer_inside_hot_corner: false,
+             tablet_cursor_location: None,
+             gesture_swipe_3f_cumulative: None,
+@@ -7056,6 +7061,27 @@ impl Niri {
+         self.notified_activity_this_iteration = true;
+     }
+ 
++    /// Takes input a program made, as a virtual keyboard's key or a virtual pointer's move, and
++    /// what a program does that the person might have, as letting the lock go: it keeps each
++    /// idle listener that hasn't been told the seat went idle from being told so, and tells none
++    /// the person came back, since nothing a program does shows he's there.
++    pub fn keep_awake(&mut self) {
++        // Activity this iteration restarted every timer already.
++        if self.kept_awake_this_iteration || self.notified_activity_this_iteration {
++            return;
++        }
++
++        let _span = tracy_client::span!("Niri::keep_awake");
++
++        // With every screen off it keeps nobody awake, as the person's input doesn't then; his
++        // lights a screen instead, which a program's never does.
++        if self.is_any_output_lit() {
++            self.idle_notifier_state.keep_awake(&self.seat);
++        }
++
++        self.kept_awake_this_iteration = true;
++    }
++
+     pub fn close_mru(&mut self, close_request: MruCloseRequest) -> Option<Window> {
+         if !self.window_mru_ui.is_open() {
+             return None;
+diff --git a/src/tests/idle.rs b/src/tests/idle.rs
+new file mode 100644
+index 0000000..1a04fa8
+--- /dev/null
++++ b/src/tests/idle.rs
+@@ -0,0 +1,292 @@
++//! What a program's input does to whoever waits to hear the seat go idle.
++//!
++//! A virtual keyboard's keys and a virtual pointer's moves are a program's, as the lock let go
++//! is its client's, so they keep awake whoever hasn't been told the seat went idle and tell
++//! nobody the person came back: at
++//! 15:13:30Z on 18 December 2026 a shell was told the seat resumed with nobody there for nine
++//! hours, and wrote that he was back. The watcher here is a client of its own, since the tests'
++//! client asks for neither the seat nor the idle notifier. It points as a program does, but
++//! can't type as one: the virtual keyboard's client half isn't built here, so what its keys are
++//! taken as (Niri::keep_awake) is asked of niri itself.
++
++use std::os::unix::net::UnixStream;
++use std::thread::sleep;
++use std::time::{Duration, Instant};
++
++use calloop::EventLoop;
++use calloop_wayland_source::WaylandSource;
++use smithay::reexports::wayland_protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::{
++    self, ExtIdleNotificationV1,
++};
++use smithay::reexports::wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
++use smithay::reexports::wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1;
++use smithay::reexports::wayland_protocols_wlr::virtual_pointer::v1::client::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
++use smithay::wayland::session_lock::SessionLockHandler;
++use wayland_backend::client::Backend;
++use wayland_client::protocol::wl_callback::{self, WlCallback};
++use wayland_client::protocol::wl_display::WlDisplay;
++use wayland_client::protocol::wl_registry::{self, WlRegistry};
++use wayland_client::protocol::wl_seat::WlSeat;
++use wayland_client::{delegate_noop, Connection, Dispatch, Proxy as _, QueueHandle};
++
++use super::*;
++use crate::niri::NewClient;
++
++/// A client that listens for the seat going idle and points as a program does.
++struct Watcher {
++    event_loop: EventLoop<'static, Heard>,
++    connection: Connection,
++    qh: QueueHandle<Heard>,
++    display: WlDisplay,
++    heard: Heard,
++}
++
++/// What the watcher holds of niri's, and what its listeners were told, in order.
++#[derive(Default)]
++struct Heard {
++    seat: Option<WlSeat>,
++    notifier: Option<ExtIdleNotifierV1>,
++    pointers: Option<ZwlrVirtualPointerManagerV1>,
++    told: Vec<&'static str>,
++    synced: u32,
++}
++
++impl Dispatch<WlRegistry, ()> for Heard {
++    fn event(
++        heard: &mut Self,
++        registry: &WlRegistry,
++        event: wl_registry::Event,
++        _data: &(),
++        _connection: &Connection,
++        qh: &QueueHandle<Self>,
++    ) {
++        let wl_registry::Event::Global {
++            name, interface, ..
++        } = event
++        else {
++            return;
++        };
++        if interface == WlSeat::interface().name {
++            heard.seat = Some(registry.bind(name, 1, qh, ()));
++        } else if interface == ExtIdleNotifierV1::interface().name {
++            heard.notifier = Some(registry.bind(name, 1, qh, ()));
++        } else if interface == ZwlrVirtualPointerManagerV1::interface().name {
++            heard.pointers = Some(registry.bind(name, 1, qh, ()));
++        }
++    }
++}
++
++impl Dispatch<WlCallback, ()> for Heard {
++    fn event(
++        heard: &mut Self,
++        _callback: &WlCallback,
++        event: wl_callback::Event,
++        _data: &(),
++        _connection: &Connection,
++        _qh: &QueueHandle<Self>,
++    ) {
++        if let wl_callback::Event::Done { .. } = event {
++            heard.synced += 1;
++        }
++    }
++}
++
++impl Dispatch<ExtIdleNotificationV1, ()> for Heard {
++    fn event(
++        heard: &mut Self,
++        _notification: &ExtIdleNotificationV1,
++        event: ext_idle_notification_v1::Event,
++        _data: &(),
++        _connection: &Connection,
++        _qh: &QueueHandle<Self>,
++    ) {
++        match event {
++            ext_idle_notification_v1::Event::Idled => heard.told.push("idle"),
++            ext_idle_notification_v1::Event::Resumed => heard.told.push("resumed"),
++            _ => (),
++        }
++    }
++}
++
++delegate_noop!(Heard: ignore WlSeat);
++delegate_noop!(Heard: ExtIdleNotifierV1);
++delegate_noop!(Heard: ZwlrVirtualPointerManagerV1);
++delegate_noop!(Heard: ZwlrVirtualPointerV1);
++
++impl Watcher {
++    /// Has niri and the watcher talk until niri has answered all the watcher has asked so far.
++    /// Each turn runs niri's timers too, so a listener whose time has come is told by the end.
++    fn roundtrip(&mut self, f: &mut Fixture) {
++        let before = self.heard.synced;
++        self.display.sync(&self.qh, ());
++        self.connection.flush().unwrap();
++        while self.heard.synced == before {
++            f.state.server.dispatch();
++            self.event_loop
++                .dispatch(Duration::ZERO, &mut self.heard)
++                .unwrap();
++            assert!(self.connection.protocol_error().is_none());
++        }
++    }
++
++    /// Listens for the seat going idle after this long.
++    fn listens(&mut self, f: &mut Fixture, after: Duration) {
++        let (notifier, seat) = (&self.heard.notifier, &self.heard.seat);
++        let after = u32::try_from(after.as_millis()).unwrap();
++        notifier.as_ref().unwrap().get_idle_notification(
++            after,
++            seat.as_ref().unwrap(),
++            &self.qh,
++            (),
++        );
++        self.roundtrip(f);
++    }
++
++    /// Moves the pointer through a virtual pointer, as wlrctl does.
++    fn points(&mut self, f: &mut Fixture) {
++        let (pointers, seat) = (&self.heard.pointers, &self.heard.seat);
++        let pointer =
++            pointers
++                .as_ref()
++                .unwrap()
++                .create_virtual_pointer(seat.as_ref(), &self.qh, ());
++        pointer.motion(0, 1., 1.);
++        pointer.frame();
++        self.roundtrip(f);
++    }
++}
++
++/// A niri with a lit screen, and a watcher holding its seat and what a program points through.
++fn watched() -> (Fixture, Watcher) {
++    let mut f = Fixture::new();
++    f.add_output(1, (1920, 1080));
++
++    let (ours, theirs) = UnixStream::pair().unwrap();
++    f.niri().insert_client(NewClient {
++        client: ours,
++        restricted: false,
++        credentials_unknown: false,
++    });
++
++    let event_loop = EventLoop::try_new().unwrap();
++    let connection = Connection::from_backend(Backend::connect(theirs).unwrap());
++    let queue = connection.new_event_queue();
++    let qh = queue.handle();
++    WaylandSource::new(connection.clone(), queue)
++        .insert(event_loop.handle())
++        .unwrap();
++    let display = connection.display();
++    display.get_registry(&qh, ());
++
++    let mut watcher = Watcher {
++        event_loop,
++        connection,
++        qh,
++        display,
++        heard: Heard::default(),
++    };
++    watcher.roundtrip(&mut f);
++    watcher.roundtrip(&mut f);
++    (f, watcher)
++}
++
++/// A watcher told the seat is idle: its listener's time is none, so it's told at niri's next
++/// turn, and again at the turn after each time it's told the seat resumed.
++fn told_idle() -> (Fixture, Watcher) {
++    let (mut f, mut watcher) = watched();
++    watcher.listens(&mut f, Duration::ZERO);
++    watcher.roundtrip(&mut f);
++    assert_eq!(watcher.heard.told, ["idle"]);
++    (f, watcher)
++}
++
++#[test]
++fn what_a_programs_key_is_taken_as_tells_nobody_the_seat_resumed() {
++    let (mut f, mut watcher) = told_idle();
++
++    f.niri().keep_awake();
++    watcher.roundtrip(&mut f);
++
++    assert_eq!(watcher.heard.told, ["idle"]);
++}
++
++#[test]
++fn a_programs_pointer_tells_nobody_the_seat_resumed() {
++    let (mut f, mut watcher) = told_idle();
++
++    watcher.points(&mut f);
++    watcher.roundtrip(&mut f);
++
++    assert_eq!(watcher.heard.told, ["idle"]);
++}
++
++#[test]
++fn the_lock_let_go_tells_nobody_the_seat_resumed() {
++    let (mut f, mut watcher) = told_idle();
++
++    SessionLockHandler::unlock(f.niri_state());
++    watcher.roundtrip(&mut f);
++
++    assert_eq!(watcher.heard.told, ["idle"]);
++}
++
++#[test]
++fn the_persons_input_tells_the_seat_resumed() {
++    let (mut f, mut watcher) = told_idle();
++
++    f.niri().notify_activity();
++    watcher.roundtrip(&mut f);
++
++    assert_eq!(watcher.heard.told[..2], ["idle", "resumed"]);
++}
++
++/// Whether a listener waiting `AFTER` was still awake once that long had passed since it
++/// began, a program's input having come halfway through. None when the machine stalled so
++/// long that the listener's time came again after that input, which shows nothing either way.
++fn kept_awake_by(input: fn(&mut Watcher, &mut Fixture)) -> Option<bool> {
++    const AFTER: Duration = Duration::from_millis(300);
++
++    let (mut f, mut watcher) = watched();
++    watcher.listens(&mut f, AFTER);
++    // The listener's time began before this, so it has come by this plus the wait.
++    let began = Instant::now();
++
++    sleep(AFTER / 2);
++    // And its time began again after this, if the input began it again.
++    let input_at = Instant::now();
++    input(&mut watcher, &mut f);
++
++    sleep((began + AFTER + AFTER / 6).saturating_duration_since(Instant::now()));
++    watcher.roundtrip(&mut f);
++    let awake = watcher.heard.told.is_empty();
++
++    (input_at.elapsed() < AFTER).then_some(awake)
++}
++
++#[test]
++fn a_programs_input_keeps_awake_who_wasnt_told_the_seat_is_idle() {
++    let typed: fn(&mut Watcher, &mut Fixture) = |_, f| f.niri().keep_awake();
++    let unlocked: fn(&mut Watcher, &mut Fixture) =
++        |_, f| SessionLockHandler::unlock(f.niri_state());
++    for input in [typed, unlocked, Watcher::points] {
++        let awake = (0..5).find_map(|_| kept_awake_by(input));
++        assert_eq!(awake, Some(true));
++    }
++}
++
++#[test]
++fn a_listener_nothing_keeps_awake_is_told_the_seat_is_idle() {
++    let awake = (0..5).find_map(|_| kept_awake_by(|watcher, f| watcher.roundtrip(f)));
++    assert_eq!(awake, Some(false));
++}
++
++#[test]
++fn with_every_screen_off_a_programs_input_keeps_nobody_awake() {
++    let awake = (0..5).find_map(|_| {
++        kept_awake_by(|_, f| {
++            f.niri().monitors_active = false;
++            f.niri().keep_awake();
++        })
++    });
++    assert_eq!(awake, Some(false));
++}
+diff --git a/src/tests/mod.rs b/src/tests/mod.rs
+index bd4f727..f5ccbe4 100644
+--- a/src/tests/mod.rs
++++ b/src/tests/mod.rs
+@@ -8,6 +8,7 @@ mod animations;
+ mod first_frame;
+ mod floating;
+ mod fullscreen;
++mod idle;
+ mod layer_shell;
+ mod lid;
+ mod power;

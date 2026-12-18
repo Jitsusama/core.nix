@@ -74,8 +74,11 @@ pub enum Class {
         order: u16,
     },
     /// A profile's generations that may expire, and whether a healthy
-    /// disk keeps them, being young. Expiring frees nothing itself: it
-    /// makes garbage of what only they kept.
+    /// disk keeps them, being young. The guard offers the young only
+    /// once its own reading of their store's disk says filling, so a
+    /// pass aimed there by a forecast or an account's ask is offered
+    /// none. Expiring frees nothing itself: it makes garbage of what
+    /// only they kept.
     Generations {
         kept: bool,
     },

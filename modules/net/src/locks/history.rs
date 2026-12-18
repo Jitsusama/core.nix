@@ -23,8 +23,13 @@ const ENDED: u8 = 5;
 /// How long each entry's frame is.
 const ENTRY: usize = 24;
 
-/// How many entries a read asks for.
-pub const ASKED: u32 = 20;
+/// The most entries one ask of the log is answered with: past it, the
+/// lock sends a page and waits to be asked for the next by a cursor, so
+/// an ask for more is taken as one for this many.
+pub const PAGE: u32 = 10;
+
+/// How many entries a read asks for: one page, the newest.
+pub const ASKED: u32 = PAGE;
 
 /// The owner's account, as the log names who asked.
 const OWNER: u32 = super::wire::OWNER;
@@ -35,7 +40,7 @@ const OWNER: u32 = super::wire::OWNER;
 pub fn asking(asked: u32) -> Vec<u8> {
     let mut carried = vec![0xff; 4];
     carried.extend_from_slice(&[0xff, 0x00]);
-    carried.extend_from_slice(&asked.to_le_bytes());
+    carried.extend_from_slice(&asked.min(PAGE).to_le_bytes());
     carried
 }
 
@@ -69,7 +74,7 @@ impl Log {
     #[must_use]
     pub fn new(asked: u32) -> Log {
         Log {
-            asked,
+            asked: asked.min(PAGE),
             bytes: Vec::new(),
             entries: Vec::new(),
             ended: false,

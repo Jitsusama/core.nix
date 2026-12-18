@@ -108,7 +108,8 @@ reader finds the file before reading any.
 - `from_before.rs`: what a session is told of a node from before an
   ask of its worker socket.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
-- `watching.rs`: a watch of folders that hears only changes.
+- `watching.rs`: a watch of folders that hears only changes, or
+  only what its maker names.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader, and no further than sixteen mebibytes, or
   than a shorter bound its reader gives.

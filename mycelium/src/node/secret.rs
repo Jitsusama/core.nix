@@ -52,7 +52,8 @@ impl<S: Store> Shared<S> {
     /// of this node too, of another machine; or how the holds of
     /// relayed starts ended, asked ([`Self::relayed_ended`]) or told
     /// ([`Self::ended_from`]); or a regrow that machine's node asks
-    /// of a session here ([`Self::regrow_for`]).
+    /// of a session here ([`Self::regrow_for`]); or the moves this
+    /// node holds, asked by a machine it made ([`Self::moves_for`]).
     pub(super) async fn of_an_end(&self, handed: Request) -> Reply {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
@@ -65,6 +66,7 @@ impl<S: Store> Shared<S> {
             Request::RelayedEnded(asked) => self.relayed_ended(asked).await,
             Request::EndedFrom(told) => self.ended_from(told).await,
             Request::RegrowFor(asked) => self.regrow_for(asked).await,
+            Request::MovesFor(asked) => self.moves_for(asked).await,
             _ => Err(
                 "only what the end of a link hands a node for its machine is answered so"
                     .to_owned(),
