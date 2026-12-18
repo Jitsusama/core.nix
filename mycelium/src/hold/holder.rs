@@ -834,7 +834,8 @@ pub async fn hold(
                 let mut woke = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
-                    let waking = told.before(woken_within(parked, &terminal, &files, again));
+                    let waking =
+                        told.before(woken_within(holding.id, parked, &terminal, &files, again));
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
