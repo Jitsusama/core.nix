@@ -491,6 +491,14 @@ pub fn watch(places: Places, allowed: u64) {
         allowed / MIB,
         folder.join(OFF).display()
     );
+    // Made now, so a hand's file has somewhere to go before any ceiling
+    // is listed there.
+    if let Err(error) = fs::create_dir_all(&folder) {
+        eprintln!(
+            "Couldn't make {}, so no file there lifts the cache ceilings: {error}",
+            folder.display()
+        );
+    }
     thread::spawn(move || {
         let mut written = listed(&folder, &base);
         let left = written

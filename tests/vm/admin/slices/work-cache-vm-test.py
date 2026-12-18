@@ -154,6 +154,8 @@ def started(machine: BaseMachine, values: dict[str, Any]) -> Work:
         machine.wait_until_succeeds(
             f"systemctl -M alice@ --user is-active {unit}.service", timeout=APPEARING
         )
+    # Before any piece is given a ceiling, a hand's file has its folder to go in.
+    machine.wait_until_succeeds(f"test -d {KEPT}", timeout=APPEARING)
     # The one quest the tier is headed by, weighed where pi's sessions keep each quest's, so
     # work naming it gets a slice of that quest's own.
     machine.succeed(
