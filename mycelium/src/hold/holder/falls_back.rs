@@ -24,6 +24,16 @@
 //! words, and its window's line says the program, the error and
 //! where that is kept. A start of a command named for it that
 //! succeeds takes what was kept away.
+//!
+//! A start that leaves its program parked is said in the journal
+//! too, after what it tried is kept, since a hold may have no window
+//! and nothing points a reader at the file: the program, the folder
+//! it would have begun in and the system's error, and both tries
+//! where it fell back and that failed as well. It is said once: a
+//! wake that fails the same way adds nothing, one that would read
+//! otherwise is said, and so is the first failure after a start
+//! that succeeded, which is a new outage. A fall-back that starts
+//! is said on the log and kept, and not there.
 
 use std::io;
 
@@ -31,6 +41,7 @@ use tokio::process::Child;
 
 use super::starting::entering;
 use super::{Holding, Launcher, PARKED_WAKES, Record, Shown};
+use crate::hold::journal::{HeldBefore, StartFailed};
 use crate::hold::outcome::unstarted::{self, AsHeld, Failed, Named, Unstarted};
 use crate::hold::{hands, turn};
 
@@ -94,6 +105,7 @@ impl<'a> Naming<'a> {
         let mut tried = self.tried(command, &error);
         if !self.falls_back(command, tried.failed) {
             let kept = self.keeps(&tried);
+            self.journals(record, &tried, None);
             let (program, error) = (&tried.program, &tried.error);
             return Err(lines(&[
                 &format!("It couldn't start {program} again: {error}."),
@@ -127,6 +139,7 @@ impl<'a> Naming<'a> {
                 tried.as_held = Some(AsHeld::Unstarted);
                 let kept = self.keeps(&tried);
                 let held = self.tried(command, &second);
+                self.journals(record, &tried, Some(&held));
                 Err(lines(&[
                     &named,
                     &format!(
@@ -186,6 +199,30 @@ impl<'a> Naming<'a> {
         .plain()
     }
 
+    /// Says in the journal the start that failed as `tried`, and
+    /// with it the try at the command held before that failed as
+    /// `held`, where one was made: once, by what `record` remembers
+    /// was last said of a start that failed ([`Record::fails_anew`]).
+    fn journals(&self, record: &Record, tried: &Unstarted, held: Option<&Unstarted>) {
+        let holding = self.holding;
+        let failed = StartFailed {
+            id: holding.id.to_owned(),
+            realm: holding.realm.to_owned(),
+            folder: holding.folder.display().to_string(),
+            program: tried.program.clone(),
+            error: systems_words(tried),
+            errno: tried.errno,
+            failed: tried.failed,
+            as_held: held.map(|held| HeldBefore {
+                program: held.program.clone(),
+                error: systems_words(held),
+            }),
+        };
+        if record.fails_anew(&failed.line()) {
+            holding.journal.start_failed(&failed);
+        }
+    }
+
     /// Keeps `tried` beside the hold's record, answering where, or
     /// none where it couldn't be kept, which the log says.
     fn keeps(&self, tried: &Unstarted) -> Option<String> {
@@ -203,6 +240,17 @@ impl<'a> Naming<'a> {
             }
         }
     }
+}
+
+/// The system's own words for why the start kept as `tried` failed:
+/// those of its number where it gave one, since what is kept of a
+/// folder that failed says the folder and a way round it about them,
+/// which the journal's line says in words of its own.
+fn systems_words(tried: &Unstarted) -> String {
+    tried.errno.map_or_else(
+        || tried.error.clone(),
+        |errno| io::Error::from_raw_os_error(errno).to_string(),
+    )
 }
 
 /// `sentences`, those that say something, as one line a window is
