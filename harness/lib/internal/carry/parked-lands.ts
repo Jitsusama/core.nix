@@ -16,7 +16,13 @@
  *    parts, or an archive that follows its session, lands after and is
  *    laid then against a parked session; nothing here waits for it.
  * 3. `copy`: no copy of the session here may answer its address.
- * 4. `again`: no marker here is of this very park. One is only where
+ * 4. `moment`: the moment its done file says its park began is not
+ *    after this machine's clock now. That moment goes into the marker
+ *    of step 13, and the retire of a park that is packed away tells
+ *    it from a later park by it; one said ahead of now, which only a
+ *    wrong clock or a forged done file says, would read as a later
+ *    park to every retire here from then on.
+ * 5. `again`: no marker here is of this very park. One is only where
  *    this park already landed here and no pi of the session has run
  *    since, so the arrival was started again in its hold: by a wake
  *    that ran the hold's first words, or after a landing that died
@@ -24,19 +30,19 @@
  *    takes that marker as a woken pi takes its own; parked again, the
  *    word that woke it would wait unread, and the warms sent while it
  *    was parked would be laid twice.
- * 5. `warm`: its cache carry and the warms sent while it was parked
+ * 6. `warm`: its cache carry and the warms sent while it was parked
  *    are laid (parked-warm.ts), waited for a little where they haven't
  *    landed whole. A carry drawn on its machine's default is laid
  *    only where the node says the machine it left was made by the
  *    one that made this, so the node is asked of the hold here, once, ahead of
- *    the carry; what it answers of the hold is judged at step 9. It
+ *    the carry; what it answers of the hold is judged at step 10. It
  *    writes nothing for that ask.
- * 6. `time`: a timed wake that travelled has not come yet. One whose
+ * 7. `time`: a timed wake that travelled has not come yet. One whose
  *    instant has passed wakes at once: the session lands awake.
- * 7. `log`: its log is where `pi --session` finds it.
- * 8. `wake`: a wake of it on this machine would come back as itself,
+ * 8. `log`: its log is where `pi --session` finds it.
+ * 9. `wake`: a wake of it on this machine would come back as itself,
  *    as a pi that parks here is held to (parked-wake.ts).
- * 9. `hold`: this machine's node says the hold this process runs in
+ * 10. `hold`: this machine's node says the hold this process runs in
  *    was started as this session's arrival, so the park marks no
  *    other hold: the node finds a hold by its asker's forebears, and
  *    a landing asked from inside a session's own hold would park that
@@ -45,12 +51,12 @@
  *    left and the session, with who carried it and why after them. A
  *    hold its node says is another session's own is refused whatever
  *    it was started with.
- * 10. `presence`: its last presence, as its log keeps it, is said to
+ * 11. `presence`: its last presence, as its log keeps it, is said to
  *    the node (parked-presence.ts), which judges it as a pi's, the
  *    addresses it names among the rest.
- * 11. `named`: the node names what a wake starts the hold with, the
+ * 12. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
- * 12. `marker`: its park's marker is written, this boot's, with what
+ * 13. `marker`: its park's marker is written, this boot's, with what
  *     travelled and this machine's own log, folder, wake and process,
  *     paused where the presence said is, and answering to the
  *     addresses of that presence: those its node took, never the done
@@ -60,8 +66,8 @@
  *     is kept as a parking session keeps its own, so the start its
  *     node makes at that time reads as that wake (lib/mesh/
  *     own-wake.ts). A will signed by an address its presence doesn't
- *     name is refused at step 10, before the node is told anything.
- * 13. `park`: the node marks the hold parked, until the instant a
+ *     name is refused at step 11, before the node is told anything.
+ * 14. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
  *
@@ -96,6 +102,7 @@ export type LandingStep =
 	| "said"
 	| "record"
 	| "copy"
+	| "moment"
 	| "again"
 	| "warm"
 	| "time"
@@ -378,6 +385,13 @@ async function stepped(
 		return refused(
 			"copy",
 			"A copy of the session here may answer its address.",
+		);
+	}
+	laid.step = "moment";
+	if (Date.parse(parked.parkedAt) > landing.clock.now()) {
+		return refused(
+			"moment",
+			`The moment its park is said to have begun at, ${parked.parkedAt}, is after this machine's clock now.`,
 		);
 	}
 	laid.step = "again";
