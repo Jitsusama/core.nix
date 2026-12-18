@@ -664,7 +664,7 @@ interface Held {
 }
 
 /** The steers ready to take among an inbox's `names`, by name. */
-function readyOf(names: string[]): string[] {
+export function readyOf(names: string[]): string[] {
 	return names.filter((name) => name.endsWith(READY)).sort();
 }
 

@@ -58,6 +58,7 @@ import { isAddressShaped } from "./address.ts";
 import { attend } from "./attention.ts";
 import { asksEach, type Message, reaches } from "./message.ts";
 import type { Presence, Presences } from "./presence.ts";
+import { type QuietInboxes, quietUnder } from "./quiet-inboxes.ts";
 import { inboxOf, inWrittenOrder, type Steer, waitingSteers } from "./steer.ts";
 import { type HeldBy, heldAfter } from "./steer-held.ts";
 import { isFromPerson, ORDERED_CARRY } from "./steer-who.ts";
@@ -423,20 +424,24 @@ export function holderSteers(
  * holds a steer that wakes it ({@link steerWakes}) to wake it, the
  * steer's file named as why;
  * answers the sessions asked for. The steer stays where it is, for the
- * peer to take as it starts. Each inbox is read off the thread.
+ * peer to take as it starts. Each inbox is read off the thread, and
+ * only where it may hold a steer (quiet-inboxes.ts).
  */
 export async function wakeSteered(
 	everyone: readonly Presence[],
 	root: string,
 	isParked: (session: string) => boolean,
 	askWake: (session: string, why: string) => void,
+	inboxes: QuietInboxes = quietUnder(root),
 ): Promise<string[]> {
 	const woken: string[] = [];
+	const look = inboxes.look();
 	for (const one of everyone) {
-		if (!saysParked(one) || !isParked(one.session)) continue;
-		const inboxes = await Promise.all(
-			one.addresses.map((address) => waitingSteers(inboxOf(root, address))),
-		);
+		// Inboxes known to hold nothing wake nobody, parked or not: asked
+		// first, by a stat at most, before its marker or any inbox is read.
+		if (!saysParked(one) || one.addresses.every(look.holdsNone)) continue;
+		if (!isParked(one.session)) continue;
+		const inboxes = await Promise.all(one.addresses.map(look.waiting));
 		const [waking] = wakingSteers(
 			inWrittenOrder(inboxes.flat()),
 			heldAsParked(one),

@@ -264,8 +264,22 @@ export function heldBy(one: {
  * A change here needs the same change there.
  */
 export function sessionAddress(sessionId: string): string {
-	return sessionId.replace(/-/g, "").slice(-8).toUpperCase();
+	const known = sessionAddresses.get(sessionId);
+	if (known !== undefined) return known;
+	const address = sessionId.replace(/-/g, "").slice(-8).toUpperCase();
+	if (sessionAddresses.size >= MOST_ADDRESSES_KEPT) sessionAddresses.clear();
+	sessionAddresses.set(sessionId, address);
+	return address;
 }
+
+/**
+ * Each session's address as worked out before: a look asks it of every
+ * presence three times over, and working it out makes three strings.
+ */
+const sessionAddresses = new Map<string, string>();
+
+/** How many are kept before all are let go, on a machine of thousands of sessions. */
+const MOST_ADDRESSES_KEPT = 8192;
 
 /** The address of the quest this session has loaded, if it has one. */
 export function loadedAddress(
