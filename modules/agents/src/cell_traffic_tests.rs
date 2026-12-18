@@ -164,23 +164,10 @@ fn an_answer_brought_from_another_machine_carries_its_traffic() {
     );
 }
 
-/// The contract's realm with what each of the node's answers says
-/// TIDE01 uses changed by `said`.
-fn told(said: impl Fn(&mut Value)) -> Inputs {
-    contract::inputs_but(|realm| {
-        let answers = realm["uses"].as_array_mut().into_iter().flatten();
-        for answer in answers {
-            if let Some(uses) = answer.get_mut("s-tide01") {
-                said(uses);
-            }
-        }
-    })
-}
-
 /// The contract's realm with no `traffic` on TIDE01's readings, and
 /// `said` laid on each in its place.
 fn says(said: &Value) -> Inputs {
-    told(|uses| {
+    contract::inputs_using("s-tide01", |uses| {
         let uses = uses.as_object_mut().expect("a reading");
         uses.remove("traffic");
         for (key, said) in said.as_object().into_iter().flatten() {
