@@ -22,6 +22,7 @@ mod begun_again;
 mod cleared;
 mod passed;
 mod started;
+mod starts_share;
 mod steered;
 mod typed;
 pub(super) mod words;
