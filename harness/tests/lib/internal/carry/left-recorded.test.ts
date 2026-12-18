@@ -6,7 +6,6 @@
  * home holds no word home of it.
  */
 
-import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { leftHere } from "../../../../lib/internal/carry/left.ts";
 import {
@@ -16,10 +15,10 @@ import {
 	LEFT,
 	NOW,
 	QUEST,
+	recorded,
 	SESSION,
 	saidHome,
 	stampOf,
-	writtenAt,
 } from "./support/failed-carry.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -29,25 +28,6 @@ afterEach(() => removeAll(made));
 /** What is said of the one session `workspaces` holds. */
 const left = (workspaces: string) =>
 	leftHere({ workspaces, sessions: undefined, here: HERE, now: NOW });
-
-/** This machine's record of the session's carry stamped `carry`, as `over` says it. */
-function recorded(
-	workspaces: string,
-	carry: number,
-	over: Record<string, unknown>,
-): void {
-	writtenAt(
-		join(workspaces, QUEST, "handover", HERE, `${SESSION}.left.json`),
-		carry + 120_000,
-		JSON.stringify({
-			session: SESSION,
-			hypha: QUEST,
-			at: stampOf(carry + 120_000),
-			carry: stampOf(carry),
-			...over,
-		}),
-	);
-}
 
 /** The line of a session in flight since {@link LEFT}. */
 const FLIGHT = {

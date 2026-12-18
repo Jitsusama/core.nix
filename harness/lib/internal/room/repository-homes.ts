@@ -1,7 +1,8 @@
 /**
  * The folders this machine's settings name as homes of repositories,
  * where the work tool looks for a checkout of a repository an ask
- * names by its key alone (`lib/core/work/kept-checkout.ts`).
+ * names by its key alone (`lib/core/work/kept-checkout.ts`), and the
+ * review tools for one a write to its host can run in.
  *
  * A cloud machine's checkouts come first, where its disk is marked as
  * one: each repository's own checkout lies there, and its home may hold
@@ -12,15 +13,11 @@
  */
 
 import { homedir } from "node:os";
-import type { RepositoryHome } from "../../lib/core/work/kept-checkout.ts";
-import { repositoryHomes } from "../../lib/internal/fence/fence-home.ts";
-import { NAMED_HOME_DEPTH } from "../../lib/internal/fence/fence-repository-homes.ts";
-import {
-	type RoomLayout,
-	roomCheckouts,
-	roomLayout,
-} from "../../lib/internal/room/layout.ts";
-import { MACHINE_DISK, roomWorkFolder } from "../../lib/internal/room/place.ts";
+import type { RepositoryHome } from "../../core/work/kept-checkout.ts";
+import { repositoryHomes } from "../fence/fence-home.ts";
+import { NAMED_HOME_DEPTH } from "../fence/fence-repository-homes.ts";
+import { type RoomLayout, roomCheckouts, roomLayout } from "./layout.ts";
+import { MACHINE_DISK, roomWorkFolder } from "./place.ts";
 
 /** The homes of repositories for the home folder `home`, a cloud machine's first. */
 export function repositoryHomesHere(

@@ -45,7 +45,7 @@ function unasked(state: string, key: string): void {
 }
 
 // 6 December: a quest lists every snapshot a review round of its cut,
-// and those lists alone kept 131 of one machine's 140 World snapshots,
+// and those lists alone kept 131 of one machine's 140 Wharf snapshots,
 // each as it was cut.
 describe("another provider's snapshot a live quest lists until spent", () => {
 	/** A settled snapshot nobody asked for in a day, and what a case needs of it. */

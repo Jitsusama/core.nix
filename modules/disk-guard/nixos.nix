@@ -109,17 +109,21 @@ in
       # of two classes on one root one would count nothing, so the
       # guard refuses the pair at build. It refuses a `/` in a class's
       # name, its `made_by` or its `for` too: the disk daemon tells no
-      # path, so a page would be told such a word as nothing.
+      # path, so a page would be told such a word as nothing. Four say
+      # which part of the disk they are (`part`), for a reader that
+      # knows none of these paths and sums the classes by that word.
       account.classes = {
         "agents' work trees" = inHome {
           roots = inHomes [ ".local/state/pi/agentic-harness.pi/work/trees" ];
           each = named;
+          part = "trees";
           made_by = "agents' sessions, one for a piece of work";
           for = "a checkout a session works in, and what it built there";
         };
         "quests' scratch" = inHome {
           roots = inHomes [ ".cache/pi/agentic-harness.pi/quest-workspace" ];
           each = named;
+          part = "scratch";
           made_by = "agents' hyphae";
           for = "a hypha's clones, builds and temporary files, removed when it ends";
         };
@@ -202,6 +206,7 @@ in
         # disk was read as the rest of home.
         "pi's session logs" = inHome {
           roots = inHomes [ ".pi/agent/sessions" ];
+          part = "logs";
           made_by = "pi, a log for each session opened in it";
           for = "what each session said and did, to resume it, mine it and count what it spent";
         };
@@ -247,6 +252,7 @@ in
         };
         "Nix store" = lib.mkDefault {
           roots = [ "/nix" ];
+          part = "store";
           made_by = "Nix";
           for = "every program, build and generation the machine holds";
         };

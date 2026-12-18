@@ -47,7 +47,11 @@ if ! socket=$(desktop-session 2> /dev/null); then
 fi
 
 # Beside the socket, so in the runtime folder of the account asked.
-held=$(mktemp "${socket%/*}/copy-text.XXXXXXXX")
+folder=${socket%/*}
+# Where niri took an ask and what it started never ran, the text is still
+# in its file: one old enough to be no ask under way is taken away.
+find "$folder" -maxdepth 1 -type f -name 'copy-text.????????' -mmin +1 -delete 2> /dev/null || true
+held=$(mktemp "$folder/copy-text.XXXXXXXX")
 # Until niri has it, the file is this program's to take away.
 trap 'rm -f -- "$held"' EXIT
 cat > "$held"

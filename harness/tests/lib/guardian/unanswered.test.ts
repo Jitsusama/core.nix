@@ -76,9 +76,9 @@ afterEach(async () => {
 	resetUnanswered();
 });
 
-/** The asker a blocking guard gives while the person is here. */
-function asker(): AskInTime {
-	const approval = approvalUnder(GUARD, "Send", () => "hi");
+/** The asker a blocking guard gives for `title` while the person is here. */
+function asker(title = "Send"): AskInTime {
+	const approval = approvalUnder(GUARD, title, () => "hi");
 	if (approval.kind !== "ask") throw new Error(`it ${approval.kind}, not ask`);
 	return approval.asked;
 }
@@ -597,7 +597,7 @@ describe("a call that would ask, after a panel went unanswered", () => {
 		const first = panel();
 		const queued = panel("waiting");
 		void asker()(first.show);
-		const asked = asker()(queued.show);
+		const asked = asker("Send the next")(queued.show);
 		await vi.advanceTimersByTimeAsync(TAKEN_BACK_AFTER_MS);
 		queued.reach();
 

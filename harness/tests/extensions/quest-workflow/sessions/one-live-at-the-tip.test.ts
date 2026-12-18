@@ -183,7 +183,7 @@ describe("inoculating a hypha a live session extends", () => {
 	// A ramus germinated on a room is not on the machine its session
 	// would stand on, and `inoculate` starts nothing from a room, so the
 	// refusal there ends on the call that does start a cell.
-	it("ends on a room with the call that starts a cell there, which names no hypha to extend", async () => {
+	it("ends on a room with the call that starts a cell there, which germinates a ramus for it by its title", async () => {
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/node/worker.sock");
 		const state = buildState();
 		const { id } = await createQuest(state, "Lead");
@@ -195,7 +195,7 @@ describe("inoculating a hypha a live session extends", () => {
 		);
 
 		expect(guidance).toBe(
-			`⊘ ${HERE} reads session "sess-lead" live at ${saidId(id)}'s tip, and a hypha has one live session, the one the person takes for its cell: so no session was started on it. This machine is a room: it runs no pi host, and hypha inoculate doesn't ask a room's node. From a room, start a cell with mesh_sprout and no machine, its words saying the work and naming no hypha for it to extend; the cell makes a hypha of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.`,
+			`⊘ ${HERE} reads session "sess-lead" live at ${saidId(id)}'s tip, and a hypha has one live session, the one the person takes for its cell: so no session was started on it. This machine is a room: it runs no pi host, and hypha inoculate doesn't ask a room's node. From a room, start a cell with mesh_sprout and no machine, its title naming the piece and its words saying the work: it germinates a ramus of that title under the hypha this session extends, or names a live one of that title there, and the cell extends that ramus; given no title, the cell makes a hypha of its own. Either is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.`,
 		);
 	});
 
@@ -342,7 +342,7 @@ describe("an inoculate beside a live session", () => {
 				none,
 			),
 		).toContain(
-			"start a cell with mesh_sprout, its machine kestrel, its words",
+			"start a cell with mesh_sprout, its machine kestrel, its title naming the piece and its words saying the work:",
 		);
 	});
 });
