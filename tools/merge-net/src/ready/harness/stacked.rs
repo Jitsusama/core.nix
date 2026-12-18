@@ -12,6 +12,38 @@
 //! the tree, in `judged-by-main.txt` among the harness's scripts; a
 //! line opening `#` is a comment and a blank one is passed over.
 //!
+//! Not every judge that moves leaves such a pass short. Main's folder
+//! is one the head holds, so the newer copy of a judge the landed head
+//! moved is the head's own, and the head's own lanes ran by it in the
+//! head's checkout: Biome by its config over the head's files, the
+//! type check by its settings, and the rules the folder keeps under
+//! `harness/tests/package` with their lists. No merged run is read
+//! for such a head, since none is owed where main holds the folder as
+//! the head left it, and no run after the pass runs a lane. So a file
+//! that decides what a lane runs, which tests a change reaches or
+//! whether the hosts' tests are owed, is a judge the pass never met
+//! and nothing meets after. Main names those among its judges in a
+//! second list written as the first is, `lanes-decided-by-main.txt`
+//! beside it, and the harness's own gate voids a pass by that list
+//! alone. So a pass is held to it here too, wherever main keeps it
+//! ([`held_to`]): a pass that gate lets stand was else refused here
+//! for a judge it never owed.
+//!
+//! What that gives up: a judge the gate runs from main's copy alone,
+//! moved by the head under this one, never ran against this head as
+//! main now holds it. Those are the gate's own scripts off the list of
+//! lanes, and the count rules `harness/scripts/merge-gate.sh` lays
+//! from main, which judged this head by the older main's copy of each
+//! rule and held its lists to the older main's. The net after the
+//! merge is the first to see what that lets by.
+//!
+//! A main that
+//! keeps no list of lanes, one from before there was one or one that
+//! took it back out, holds a pass to the longer list as it did. A
+//! list of lanes that names no path, or holds a line that names no
+//! file, is said as that list's own fault, and the longer one isn't
+//! asked in its place.
+//!
 //! The pass stands where the base is a commit the head left main at
 //! or before, its log says its run held nothing against the base, and
 //! main has moved none of those paths nor the list since. The log's
@@ -36,8 +68,15 @@
 //! renamed would else go unread.
 //!
 //! A merged run (`merged.rs`) is made with an older main too, and is
-//! held to the same list since that main ([`judged_alike`]); the pass
-//! read beside it is then held to no more than a base main holds.
+//! held to the longer list since that main ([`judged_alike`]); the
+//! pass read beside it is then held to no more than a base main
+//! holds. The list of lanes isn't asked there. Such a head stands
+//! beside a move of main's that it doesn't hold, so its own lanes ran
+//! by no copy main now has, and the run is what judges it by main's
+//! newer copies: a judge main moved after the run's own main never
+//! met the head, so the run is laid again, which runs no lane. A yes
+//! kept past a move of main leans on the same run, and is let go by
+//! the longer list too ([`moved_a_judge`]).
 
 use std::path::Path;
 
@@ -45,8 +84,31 @@ use super::{Based, JUDGED, merged};
 use crate::state::short;
 
 /// The list of what the harness's gate judges by main's own copy, as
-/// the tree keeps it.
+/// the tree keeps it: a merged run and a yes past a move of main are
+/// held to it, and so is a pass where main keeps no list of lanes.
 const LIST: &str = "harness/scripts/judged-by-main.txt";
+
+/// The list of those judges that decide what a lane runs, as the tree
+/// keeps it: a pass is held to it wherever main keeps it.
+const LANES: &str = "harness/scripts/lanes-decided-by-main.txt";
+
+/// The list origin's `main` holds a pass to in the repository at
+/// `repo`, as the tree keeps it: its list of lanes, and the longer
+/// list where it keeps none.
+fn held_to(repo: &Path, main: &str) -> Result<&'static str, String> {
+    let lanes = merged::kept_at(repo, main, LANES)?;
+    Ok(lanes.map_or(LIST, |_| LANES))
+}
+
+/// What the harness's gate does by the paths `list` names, as a head
+/// is told of them.
+fn does_by(list: &str) -> &'static str {
+    if list == LANES {
+        "decides a lane's run"
+    } else {
+        "judges"
+    }
+}
 
 /// The line a gate writes in its log where its run held nothing
 /// against the base it judged the head beside, whole: its run never
@@ -121,39 +183,45 @@ fn unread(what: &'static str) -> impl Fn(String) -> Option<String> {
     }
 }
 
-/// The lines of the list origin's `main` keeps in the repository at
-/// `repo`: nothing where main keeps none, and why not where its list
-/// names no path.
-fn list_of(repo: &Path, main: &str) -> Result<String, Option<String>> {
-    let held = merged::kept_at(repo, main, LIST).map_err(unread(
+/// The lines of `list` as origin's `main` keeps it in the repository
+/// at `repo`: nothing where main keeps none, and why not where its
+/// list names no path.
+fn list_of(repo: &Path, main: &str, list: &str) -> Result<String, Option<String>> {
+    let held = merged::kept_at(repo, main, list).map_err(unread(
         "whether origin's main keeps a list of what its gate judges by",
     ))?;
-    let Some(list) = held else {
+    let Some(id) = held else {
         return Err(None);
     };
-    let text = crate::said_at(repo, &["cat-file", "blob", &list])
+    let text = crate::said_at(repo, &["cat-file", "blob", &id])
         .map_err(unread("what origin's main's list holds"))?;
     if listed(&text).is_empty() {
-        return Err(Some(format!("origin's main's {LIST} names no path")));
+        return Err(Some(format!("origin's main's {list} names no path")));
     }
     Ok(text)
 }
 
 /// Why a pass over `base` wasn't judged as origin's `main` would
-/// judge, by the `paths` main's list names in the repository at
+/// judge, by the `paths` main's `list` names in the repository at
 /// `repo`: main has moved one of them or the list since, or a line
 /// names no file main holds.
-fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(), Option<String>> {
-    let named = [format!(":(top){LIST}")]
+fn judges_moved(
+    repo: &Path,
+    base: &str,
+    main: &str,
+    (list, paths): (&str, &[&str]),
+) -> Result<(), Option<String>> {
+    let named = [format!(":(top){list}")]
         .into_iter()
         .chain(paths.iter().map(|path| as_glob(path)));
     let moved = differing(repo, (base, main), named)
         .map_err(unread("what origin's main moved of its list"))?;
     if let Some(such) = moved.first() {
         return Err(Some(format!(
-            "origin's main has moved {} path(s) its gate judges by main's own copy ({LIST}) \
+            "origin's main has moved {} path(s) its gate {} by main's own copy ({list}) \
              since {}, such as {}",
             moved.len(),
+            does_by(list),
             short(base),
             super::super::plainly(such)
         )));
@@ -163,7 +231,7 @@ fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(
     match unnamed {
         None => Ok(()),
         Some(line) => Err(Some(format!(
-            "origin's main's {LIST} holds the line {}, which names no file origin's main \
+            "origin's main's {list} holds the line {}, which names no file origin's main \
              holds, so a judge may go unread",
             super::super::plainly(line)
         ))),
@@ -172,7 +240,10 @@ fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(
 
 /// Whether a merged run made with `base`, an older main, was judged
 /// as origin's `main` judges in the repository at `repo`: why not
-/// where main keeps no list, or has moved what it names since.
+/// where main keeps no list, or has moved what it names since. The
+/// list is the longer one, whatever list of lanes main keeps: the
+/// run is what judges a head again by a judge main moved, so one
+/// made before the move never did.
 pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), String> {
     let unlisted = || {
         format!(
@@ -181,8 +252,8 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
             short(base)
         )
     };
-    let judged =
-        list_of(repo, main).and_then(|text| judges_moved(repo, base, main, &listed(&text)));
+    let judged = list_of(repo, main, LIST)
+        .and_then(|text| judges_moved(repo, base, main, (LIST, &listed(&text))));
     judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
@@ -249,7 +320,10 @@ impl Unlisted {
 /// by each where it may hide a judge among what main moved
 /// ([`Unlisted::may_hide`]), since a list that reads nothing would
 /// else pass every judge by unread. The list's own move is asked
-/// beside this by its name (`met.rs`).
+/// beside this by its name (`met.rs`). The list is the longer one
+/// whatever list of lanes main keeps, as a merged run's is
+/// ([`judged_alike`]): a head that stands past a move may stand by
+/// such a run.
 pub(super) fn moved_a_judge(
     repo: &Path,
     at: &str,
@@ -274,16 +348,21 @@ pub(super) fn moved_a_judge(
 
 /// How a pass over `based`, a base whose `harness` main no longer has,
 /// stands all the same for `commit` on `main` in the repository at
-/// `repo`: nothing where main keeps no list, so offers no such
-/// reading, and why not where it keeps one.
+/// `repo`: nothing where main keeps no list to hold it to
+/// ([`held_to`]), so offers no such reading, and why not where it
+/// keeps one.
 pub(super) fn stands(
     repo: &Path,
     based: &Based,
     main: &str,
     commit: &str,
 ) -> Result<String, Option<String>> {
-    let text = list_of(repo, main)?;
+    let list = held_to(repo, main).map_err(unread(
+        "whether origin's main keeps a list of what decides a lane's run",
+    ))?;
+    let text = list_of(repo, main, list)?;
     let paths = listed(&text);
+    let named = (list, paths.as_slice());
     let base = based.name;
     let left = crate::git_at(repo, &["merge-base", main, commit])
         .map_err(unread("where the head left origin's main"))?;
@@ -293,7 +372,7 @@ pub(super) fn stands(
     let fork = if under {
         None
     } else {
-        Some(forked(repo, base, (main, commit, &left), &paths)?)
+        Some(forked(repo, base, (main, commit, &left), named)?)
     };
     if !based.unheld {
         return Err(Some(format!(
@@ -302,7 +381,7 @@ pub(super) fn stands(
             short(base)
         )));
     }
-    judges_moved(repo, fork.as_deref().unwrap_or(base), main, &paths).map_err(|why| {
+    judges_moved(repo, fork.as_deref().unwrap_or(base), main, named).map_err(|why| {
         // The log names the base alone, so the fork is said for what it is.
         match (&fork, why) {
             (Some(fork), Some(why)) => Some(format!(
@@ -318,16 +397,17 @@ pub(super) fn stands(
         "every move of {JUDGED}/ since being one the head holds; its run held nothing \
          against that base"
     );
+    let does = does_by(list);
     Ok(match fork {
         None => format!(
             "over {}, an older main, since which origin's main has moved nothing its \
-             gate judges by main's own copy ({LIST}), {rest}",
+             gate {does} by main's own copy ({list}), {rest}",
             short(base)
         ),
         Some(fork) => format!(
             "over {}, a main past {}, where the head left it: between the two origin's \
-             main moved nothing under {JUDGED}/ nor that its gate judges by main's own \
-             copy ({LIST}), and since {} nothing of that list, {rest}",
+             main moved nothing under {JUDGED}/ nor that its gate {does} by main's own \
+             copy ({list}), and since {} nothing of that list, {rest}",
             short(base),
             short(&fork),
             short(&fork)
@@ -359,13 +439,13 @@ pub(super) fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Re
 /// fork and so not under `left`, where the head left main as it is
 /// now, in the repository at `repo`: the commit a pass over `base` is
 /// read as one over. Why not where `base` is no main, or main moved
-/// the harness's folder, the list or one of the `paths` it names from
-/// the fork to `base`.
+/// the harness's folder, its `list` or one of the `paths` that names
+/// from the fork to `base`.
 fn forked(
     repo: &Path,
     base: &str,
     (main, commit, left): (&str, &str, &str),
-    paths: &[&str],
+    (list, paths): (&str, &[&str]),
 ) -> Result<String, Option<String>> {
     let not_left = format!(
         "{} is no commit the head left origin's main at or before",
@@ -381,7 +461,7 @@ fn forked(
     if !a_main {
         return Err(Some(not_left));
     }
-    let named = [format!(":(top){JUDGED}"), format!(":(top){LIST}")]
+    let named = [format!(":(top){JUDGED}"), format!(":(top){list}")]
         .into_iter()
         .chain(paths.iter().map(|path| as_glob(path)));
     let moved = differing(repo, (&fork, base), named)
@@ -390,9 +470,10 @@ fn forked(
         None => Ok(fork),
         Some(such) => Err(Some(format!(
             "{not_left}, and from {}, where it did, to there origin's main moved {} \
-             path(s) under {JUDGED}/ or of what its gate judges by ({LIST}), such as {}",
+             path(s) under {JUDGED}/ or of what its gate {} by ({list}), such as {}",
             short(&fork),
             moved.len(),
+            does_by(list),
             super::super::plainly(such)
         ))),
     }
