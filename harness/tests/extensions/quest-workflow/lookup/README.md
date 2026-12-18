@@ -5,4 +5,4 @@ owner, matching a query or a reference, the hyphae the desktop
 lists, and what the verbs that only read say of a hypha another
 machine keeps, and of one asked for by a tag alone
 (`far-reads.test.ts` and `far-by-tag.test.ts`, whose code is
-`verbs/far.ts`, in a folder that holds as many files as one may).
+`verbs/far/far.ts`, in a folder that holds as many files as one may).
