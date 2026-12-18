@@ -358,6 +358,22 @@ fn the_days_words(first: usize) -> Vec<String> {
         .collect()
 }
 
+// A node holds a message past its newest without its words, which
+// only a reader of them wants: a hold that reads the latest at this
+// door is handed each whole, the older ones of their files in the
+// store.
+#[tokio::test]
+async fn a_fenced_hold_on_a_machine_reads_the_latest_whole_however_long_ago_each_was_sent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    a_day(&machine);
+    assert_eq!(
+        read_by_a_hold(&machine, DAY).await,
+        the_days_words(0),
+        "every message of the day, the oldest first, each saying its words whole"
+    );
+}
+
 // And one whose file the store has let go, as a tidy does once it is
 // a week old, is left out of what the hold reads, which is no
 // refusal.

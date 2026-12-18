@@ -115,6 +115,85 @@ fn first_sent(socket: &Path, recent: usize) -> Vec<Message> {
 }
 
 #[tokio::test]
+async fn the_latest_messages_are_answered_whole_however_long_ago_each_was_sent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, ids, began) = skiff_with_a_day(dir.path());
+    let latest = latest_told(&shared, DAY);
+    let told: Vec<&str> = latest.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(told, ids, "every message of the day, the oldest first");
+    assert_eq!(
+        words_of(&latest),
+        the_days_words(0),
+        "each saying its words whole"
+    );
+    assert_eq!(
+        latest[0].at,
+        in_one_form(began),
+        "and when it was sent, in the one form the node holds a time in"
+    );
+}
+
+#[tokio::test]
+async fn the_newest_messages_are_answered_with_no_read_of_the_store() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _ids, _began) = skiff_with_a_day(dir.path());
+    let read = store.messages_read();
+    let latest = latest_told(&shared, 32);
+    assert_eq!(
+        words_of(&latest),
+        the_days_words(DAY - 32),
+        "the newest thirty-two, as a session asks them"
+    );
+    assert_eq!(
+        store.messages_read(),
+        read,
+        "each is held whole, so no file of the store is read for one"
+    );
+}
+
+// A message is held in its place by when it was sent, however late
+// it is heard, so one heard late moves the place of every one sent
+// after it: each is still answered saying its own words.
+#[tokio::test]
+async fn a_message_heard_late_is_answered_in_its_place_and_each_says_its_own_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, ids, began) = skiff_with_a_day(dir.path());
+    // One sent with the day's second message and one with its last
+    // but one, each by another process and heard only now.
+    let late = |nth: usize| {
+        let at = began + i64::try_from(nth).expect("a small count");
+        let sent = jiff::Timestamp::from_millisecond(at).expect("a time of this age");
+        let id = format!("{at}-KELP01-2-{nth:08x}");
+        let body = json!({"v": 1, "id": id, "at": sent.to_string(), "from": "KELP01",
+            "to": ["@4UHC5Q"], "intent": "fyi", "text": format!("the late words of {nth}"),
+            "pid": 2});
+        store.miss(&id, body);
+        (id, format!("the late words of {nth}"))
+    };
+    let (old, new) = (late(1), late(DAY - 2));
+    shared.read_messages();
+    let mut sent: Vec<(String, String)> = ids.into_iter().zip(the_days_words(0)).collect();
+    sent.insert(DAY - 1, new);
+    sent.insert(2, old);
+    let latest = latest_told(&shared, DAY + 2);
+    let told = latest.iter().map(|one| (one.id.clone(), one.text.clone()));
+    assert_eq!(
+        told.collect::<Vec<_>>(),
+        sent,
+        "each late one straight after the one it was sent with, and every message of the \
+         day saying its own words"
+    );
+    let read = store.messages_read();
+    let newest = latest_told(&shared, 3);
+    let told = newest.iter().map(|one| (one.id.clone(), one.text.clone()));
+    assert_eq!(
+        (told.collect::<Vec<_>>(), store.messages_read() - read),
+        (sent[DAY - 1..].to_vec(), 0),
+        "and the newest three, the late one among them, are answered with no file read"
+    );
+}
+
+#[tokio::test]
 async fn a_message_whose_file_the_store_let_go_is_left_out_of_the_latest_answered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, store, ids, _began) = skiff_with_a_day(dir.path());
@@ -156,6 +235,20 @@ async fn the_record_of_a_message_held_past_the_newest_says_no_words_and_reads_no
 }
 
 #[tokio::test]
+async fn a_message_held_past_the_newest_is_got_by_its_key_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, ids, began) = skiff_with_a_day(dir.path());
+    let oldest = daemon::key("message", &ids[0]);
+    let got = message_got::got(&shared, std::slice::from_ref(&oldest)).await;
+    let said: Vec<_> = got.iter().map(|one| (&one["text"], &one["at"])).collect();
+    assert_eq!(
+        said,
+        [(&json!("the words of 0"), &json!(in_one_form(began)))],
+        "saying its words whole, and when it was sent as the node holds it: {got:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_get_of_messages_held_past_the_newest_reads_a_file_for_each_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, store, ids, _began) = skiff_with_a_day(dir.path());
@@ -190,6 +283,29 @@ async fn a_message_whose_file_the_store_let_go_is_left_out_of_a_get() {
         [keys[1].as_str()],
         "the oldest, whose words are nowhere, is no record, which is no refusal, and the \
          other is answered: {got:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_watchs_first_messages_are_sent_whole_however_long_ago_each_was_sent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (ids, began) = a_day_laid(&store);
+    let (_stop, _node) = alone_with(&store, &socket, bare(dir.path().join("steer"), None));
+    let watched = tokio::task::spawn_blocking(move || first_sent(&socket, DAY));
+    let first = watched.await.expect("the watch's run");
+    let sent: Vec<&str> = first.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(sent, ids, "every message of the day, the oldest first");
+    assert_eq!(
+        words_of(&first),
+        the_days_words(0),
+        "each saying its words whole"
+    );
+    assert_eq!(
+        first[0].at,
+        in_one_form(began),
+        "and when it was sent, in the one form the node holds a time in"
     );
 }
 
