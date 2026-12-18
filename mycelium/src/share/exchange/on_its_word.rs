@@ -77,6 +77,15 @@ pub const HELD_ON_WORDS: usize = 64;
 /// left behind.
 const WORD_STANDS_UNHELD: Duration = TAKEN_HOME_FOR;
 
+/// The folder of a quest's scratch that this machine's node makes
+/// for each run of the harness there, a pass's laying and dropping
+/// among them. No share names it.
+const TMP: &str = "tmp";
+
+/// The folder of a quest's scratch that the parts of a pass lie in,
+/// in a folder for each machine they left.
+const BULK: &str = "bulk";
+
 /// Why a quest is taken on no word of the machine beside this one
 /// that asks ([`Places::takes_on_its_word`]).
 #[derive(Debug)]
@@ -423,7 +432,8 @@ impl Places {
     /// machine beside; a gift of it this machine made; its record; a
     /// ledger of more than `from`'s own folder of the handover
     /// ([`pass_alone`]); or a scratch of more than the ahead files
-    /// and bound marks in that folder ([`Self::scratch_of_a_pass`]).
+    /// and bound marks in that folder and the folders a pass's
+    /// laying left empty ([`Self::scratch_of_a_pass`]).
     fn more_than_a_pass(
         &self,
         from: &str,
@@ -462,26 +472,29 @@ impl Places {
 
     /// Whether quest `id`'s scratch on this machine holds nothing
     /// but what a pass ahead from `from` leaves once its parts are
-    /// dropped: the handover alone, `from`'s own folder alone in it,
-    /// and in that only plain files that are a session's ahead file
-    /// or a bound mark. So where there is no scratch.
+    /// dropped: in the handover `from`'s own folder alone, and in
+    /// that only plain files that are a session's ahead file or a
+    /// bound mark; and beside the handover only the folders the
+    /// laying of a pass leaves, each holding nothing
+    /// ([`left_empty`]). So where there is no scratch.
     fn scratch_of_a_pass(&self, from: &str, id: &str) -> io::Result<bool> {
         let scratch = self.scratch.join(id);
         let handover = scratch.join(HANDOVER);
         let theirs = short_host(from);
         let ahead = |name: &str| name.ends_with(AHEAD) || name.ends_with(BOUND);
-        Ok(
-            holds_only(&scratch, |name, folder| folder && name == HANDOVER)?
-                && holds_only(&handover, |name, folder| folder && name == theirs)?
-                && holds_only(&handover.join(theirs), |name, folder| {
-                    !folder && ahead(name)
-                })?,
-        )
+        let left = |name: &str, folder: bool| folder && [HANDOVER, TMP, BULK].contains(&name);
+        Ok(holds_only(&scratch, left)?
+            && holds_only(&handover, |name, folder| folder && name == theirs)?
+            && holds_only(&handover.join(theirs), |name, folder| {
+                !folder && ahead(name)
+            })?
+            && left_empty(&scratch)?)
     }
 
     /// Takes away each ahead file and bound mark in `from`'s own
     /// folder of quest `id`'s handover on this machine, then that
-    /// folder, the handover and the quest's scratch, each only where
+    /// folder, the handover, the folders a pass's laying left
+    /// ([`left_empty`]) and the quest's scratch, each only where
     /// it holds nothing: a file laid there since it was judged
     /// ([`Self::scratch_of_a_pass`]) stays, and its folder with it.
     fn take_ahead_away(&self, from: &str, id: &str) -> io::Result<()> {
@@ -504,14 +517,36 @@ impl Places {
                 _ => {}
             }
         }
-        for folder in [&theirs, &handover, &scratch] {
-            match fs::remove_dir(folder) {
-                Err(error) if !gone(&error) => return Err(named(folder, &error)),
+        let bulk = scratch.join(BULK);
+        let machines = folders_in(&bulk)?.into_iter().map(|(_, folder)| folder);
+        let left = [theirs, handover, scratch.join(TMP)].into_iter();
+        for folder in left.chain(machines).chain([bulk, scratch]) {
+            match fs::remove_dir(&folder) {
+                Err(error) if !gone(&error) => return Err(named(&folder, &error)),
                 _ => {}
             }
         }
         Ok(())
     }
+}
+
+/// Whether the folders the laying and the dropping of a pass leave
+/// in the quest's scratch at `scratch`, beside its handover, hold
+/// nothing: the `tmp` this machine's node makes there, and in
+/// `bulk` only machines' folders, none of which holds a part, a
+/// pass laid or anything else. So where neither stands.
+fn left_empty(scratch: &Path) -> io::Result<bool> {
+    let bulk = scratch.join(BULK);
+    let nothing = |_: &str, _: bool| false;
+    if !holds_only(&scratch.join(TMP), nothing)? || !holds_only(&bulk, |_, folder| folder)? {
+        return Ok(false);
+    }
+    for (_, machine) in folders_in(&bulk)? {
+        if !holds_only(&machine, nothing)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether `ledger`, a quest's on this machine, holds nothing but

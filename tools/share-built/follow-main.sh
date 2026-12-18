@@ -38,9 +38,9 @@
 #    it. Where not all stand at the first look the row is written at once
 #    with no second, so a restart finds it to wait for again, and written
 #    once more, the same but for that second, when they do, four hours at
-#    the most. A call whose push share-built cut short, that failed, or
-#    that found this store's hand-on lock held at every try gives one
-#    row with no second and no wait. Where the store doesn't say what a
+#    the most. A call whose push share-built cut short, that failed, as
+#    one that said no line did, or that found this store's hand-on lock
+#    held at every try gives one row with no second and no wait. Where the store doesn't say what a
 #    main's derivations make, its row waits for every path handed on in
 #    those four hours, and where it doesn't say what the store lacks, the
 #    row «built» says so with no second: a store that wasn't heard is
@@ -59,9 +59,10 @@
 #    few MiB is a join of a module tree that each machine makes for itself
 #    in seconds, which goes too and spares nobody a build. They go to
 #    PUSH as many at once as share-built's own go, each part kept as it
-#    goes, so one that PUSH can't carry holds back only the few beside
-#    it. One row «wide» for each such hand-on, and one with no second at
-#    each main whose merge moved such a file.
+#    goes, and each of a part that failed is offered alone, so one that
+#    PUSH can't carry holds back no other. One row «wide» for each such
+#    hand-on, and one with no second at each main whose merge moved such
+#    a file.
 #
 # A row is ten fields between tabs, in puts.tsv: the main, the second it
 # merged, the second its record was met here, the second handed on, the
@@ -119,8 +120,11 @@
 # each minute, and once a key is named takes up the mains whose records
 # came meanwhile. On 18 December a switch took one machine's key, and
 # for eighty minutes each row it wrote said a push that failed. Whether
-# it signs is read from nix.conf alone, so a key named only in a file it
-# includes reads as none.
+# it signs is nix's own word, the keys nix config show says it signs
+# with, so a key named in a file nix.conf includes is read, and an ask
+# of it that fails reads as none. What the store built while none was named
+# bears no signature once one is: a PUSH that refuses such an output
+# cuts short each later call that offers it, until it is signed or gone.
 #
 # Long because its four steps are one loop over one folder's files, each
 # writing its rows through the same wait for the listing, and a seventh
@@ -214,6 +218,8 @@ largest=${SHARE_BUILT_LARGEST:-1024}
   usage "takes whole MiB above 0, nine digits at most, as SHARE_BUILT_LARGEST, not $largest"
 [[ $at_once =~ ^[1-9][0-9]{0,3}$ ]] ||
   usage "takes a count above 0 as SHARE_BUILT_AT_ONCE, not $at_once"
+[[ $within =~ ^[1-9][0-9]{0,8}$ ]] ||
+  usage "takes whole seconds above 0 as SHARE_BUILT_WITHIN, not $within"
 
 # A row waits by looks half a minute apart. A kernel or Qt goes each
 # five minutes. A main merged over an hour before its record was met is
@@ -229,9 +235,10 @@ left_since=10800
 # one that failed, which under load is a step of its own ending or the
 # store not saying what closures hold, and of one that found this
 # store's hand-on lock held. The dot stands for the mark a kept line
-# has lost.
+# has lost. A record gone when share-built read it, as one a whole keep
+# of its main has set aside for the minutes it evaluates, failed too.
 cut_short='dropped until a later run'
-failed='a step of its own ended|the store didn.t say what the closures'
+failed='a step of its own ended|the store didn.t say what the closures|no record of'
 held='another share-built hands on or bounds'
 # A record met this long before a fetch of main began names a commit
 # that fetch would hold were it a main, with room for a clock that
@@ -282,9 +289,17 @@ set -E
 trap 'say "a step of its own ended $? at line $LINENO"' ERR
 
 say "begins, pid $$, as $name, turn $turn of $of that share the mains' builds"
-# A line of nix's own settings that names a key to sign with: one that
-# names none, as a switch leaves it, signs nothing.
-signing='^secret-key-files[[:blank:]]*=[[:blank:]]*[^[:blank:]]'
+# Sets signs to whether this store's nix signs what it builds, by the
+# keys nix itself says it signs with: asked of nix, not read from
+# nix.conf, since a machine's key may be named in a file that includes.
+# An ask that fails names none.
+signs=''
+ask_signs() {
+  local keys
+  keys=$(timeout 60 nix config show secret-key-files 2> /dev/null) || keys=''
+  signs=''
+  if [[ $keys == *[![:space:]]* ]]; then signs=yes; fi
+}
 if [ ! -r "$share_built" ]; then
   say "no share-built.sh stands beside this ($share_built): ends"
   exit 1
@@ -435,7 +450,12 @@ share() {
     fi
   ) 8>> share.lock
   line=$(grep -a '^share-built: ' "$log.out" | tail -n 1 || true)
-  if grep -qE "$failed" <<< "$line"; then
+  if [ -z "$line" ]; then
+    # One ended from outside, or that refused how it was asked, says no
+    # line: read as handed on, its row would say its main stood.
+    ended=failed
+    line='share-built said no line, as one ended from outside or asked wrongly does'
+  elif grep -qE "$failed" <<< "$line"; then
     ended=failed
   elif grep -q "$held" <<< "$line"; then
     ended=held
@@ -490,21 +510,20 @@ put_row() {
 # Waits for what $6.all names to stand and writes the row of the main $1,
 # merged at $2, its record met at $3, of the kind $4, the store holding
 # $5. The second it stood is never before the call ended, since only then
-# was nothing left to hand on.
+# was nothing left to hand on. With a seventh word the row says first
+# that this machine does not sign: the loop gives it for the call the
+# key went under, whose main it leaves undone, and for no other, so a
+# row newest-put counts out is never one whose main stays handed on for.
 row() {
   local main=$1 merged=$2 met=$3 kind=$4 holds=$5 log=$6 handed_at paths line='' short=''
-  local ended=handed
+  local ended=handed unsigned=${7:-}
   handed_at=$(date +%s)
   paths=$(grep -c . "$log.handed" 2> /dev/null || true)
   if [ -r "$log.line" ]; then line=$(< "$log.line"); fi
   if [ -r "$log.ended" ]; then ended=$(< "$log.ended"); fi
-  if [ "$ended" != handed ]; then
-    short=yes
-    # The key went while the call ran: the row says so first, and
-    # newest-put counts it out and waits on no second of it.
-    if ! grep -q "$signing" "$conf" 2> /dev/null; then
-      line="does not sign: this machine's nix signs nothing it builds; $line"
-    fi
+  if [ "$ended" != handed ]; then short=yes; fi
+  if [ -n "$unsigned" ]; then
+    line="does not sign: this machine's nix signs nothing it builds; $line"
   fi
   # One look first, so the row stands at once and a restart loses none.
   stood=0
@@ -685,27 +704,36 @@ wide() {
     if [ "${#want[@]}" = 0 ]; then exit 0; fi
     newest=$(git --git-dir=core.git log -1 --format='%H %ct' main 2> /dev/null || true)
     if [[ ! $newest =~ ^[0-9a-f]{40}\ [0-9]+$ ]]; then exit 0; fi
-    # In parts, twenty-five minutes for them all, each kept as it goes:
-    # one PUSH can't carry is offered again at the next pass, and holds
-    # back only what was handed on beside it.
-    went=()
+    # In parts, twenty-five minutes for them all, each kept as it goes.
+    # One output PUSH can't carry fails the part it goes in, so each of
+    # a failed part of several is offered alone: it holds back no other,
+    # and is offered again at the next pass.
     ends=$((SECONDS + 1500))
+    : > "$log.handed"
+    # Hands PUSH the outputs given in the time left, keeps them as
+    # handed on where it carried them, and says where it didn't.
+    offer() {
+      local left=$((ends - SECONDS)) why names
+      refused=''
+      if [ "$left" -le 0 ]; then return 0; fi
+      if timeout --kill-after=10 "$left" "${push[@]}" "$@" < /dev/null >> "$log.out" 2>&1; then
+        printf '%s\n' "$@" | tee -a wide.handed >> "$log.handed"
+        return 0
+      fi
+      refused=yes
+      why=$(tail -n 1 "$log.out" | plain)
+      names=$(names_of "$@")
+      say "wide rebuild: the push of $# outputs ($names) failed: $why"
+    }
     for ((at = 0; at < ${#want[@]}; at += at_once)); do
       part=("${want[@]:at:at_once}")
-      left=$((ends - SECONDS))
-      if [ "$left" -le 0 ]; then break; fi
-      if timeout --kill-after=10 "$left" "${push[@]}" "${part[@]}" < /dev/null \
-        >> "$log.out" 2>&1; then
-        printf '%s\n' "${part[@]}" >> wide.handed
-        went+=("${part[@]}")
-      else
-        why=$(tail -n 1 "$log.out" | plain)
-        names=$(names_of "${part[@]}")
-        say "wide rebuild: the push of ${#part[@]} outputs ($names) failed: $why"
+      offer "${part[@]}"
+      if [ -n "$refused" ] && [ "${#part[@]}" -gt 1 ]; then
+        for output in "${part[@]}"; do offer "$output"; done
       fi
     done
-    if [ "${#went[@]}" = 0 ]; then exit 0; fi
-    printf '%s\n' "${went[@]}" > "$log.handed"
+    if [ ! -s "$log.handed" ]; then exit 0; fi
+    mapfile -t went < "$log.handed"
     cp "$log.handed" "$log.all"
     names=$(names_of "${went[@]}")
     plain > "$log.line" <<< \
@@ -772,11 +800,12 @@ while :; do
   # or built for and step 4 rests, said once: a row of such a hand-on
   # would wait for a second that can't come. Its records are kept, so
   # their mains are taken up, newest first, once a key is named again.
-  if ! grep -q "$signing" "$conf" 2> /dev/null; then
+  ask_signs
+  if [ -z "$signs" ]; then
     if [ ! -e not-signing ]; then
       date +%s > not-signing
-      say "this machine's nix signs nothing it builds ($conf names no key in" \
-        "secret-key-files): it hands on and builds for no main until it does"
+      say "this machine's nix signs nothing it builds (nix names no key in secret-key-files," \
+        "read from $conf and what it includes): it hands on and builds for no main until it does"
     fi
     sleep 60
     continue
@@ -786,7 +815,8 @@ while :; do
     since=$(< not-signing)
     if [[ ! $since =~ ^[0-9]+$ ]]; then since=$now; fi
     say "this machine's nix signs what it builds again, $(((now - since) / 60)) min after it" \
-      "was found not to: mains are handed on for again"
+      "was found not to: mains are handed on for again. What this store built" \
+      "meanwhile bears no signature, and stays so"
     rm -f not-signing
   fi
   wide 9>&- &
@@ -876,11 +906,12 @@ while :; do
     sleep 30
     continue
   fi
-  if [ "$ended" != handed ] && ! grep -q "$signing" "$conf" 2> /dev/null; then
+  ask_signs
+  if [ "$ended" != handed ] && [ -z "$signs" ]; then
     # The key went while the call ran: its row says so, and the main is
     # handed on for again once a key is named.
     rm -f "done/$main"
-    row "$main" "$merged" "$met" had "$holds" "$log" 9>&- &
+    row "$main" "$merged" "$met" had "$holds" "$log" unsigned 9>&- &
     continue
   fi
   echo "handed on for at $now" > "done/$main"
