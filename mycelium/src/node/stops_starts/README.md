@@ -31,8 +31,10 @@ What `../stops_starts.rs` keeps in files of their own:
 - `carried_unwhole.rs`: how many sessions this machine carried off
   that no settling says whole elsewhere, as its node says it in its
   machine's record: which session left, that a carry counted is
-  written down and stays counted however old, that the count holds
-  no clock and is made anew as the files it reads move, and that a
+  written down and stays counted however old, that one whose
+  session came back here is marked and counted no more until the
+  session is seen on another machine, that the count holds no
+  clock and is made anew as the files it reads move, and that a
   node that can't count says none.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and

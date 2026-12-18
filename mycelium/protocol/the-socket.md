@@ -3095,12 +3095,24 @@ line the node holds was kept, with no line of its own, was settled
 by a node from before this word and isn't counted. A carry counted
 is written down (`left-unwhole.jsonl`, Carrying a Quest) and stays
 counted, however old, until a settling of it says whole or a newer
-carry of its session is kept; it is left out of the count while
-its session is seen running on this machine again. The settle its
-session's machine asks reaches a carry of any age. The node writes
-down 256 carries at the most: one past them is counted
-only for the seven days it reads its carries for, so the count is
-the least there are. A carry ordered more than seven days ago that
+carry of its session is kept. One whose session came back is
+marked `back_at` in its line and is out of the count, whether or
+not the session ends on this machine after that, until the
+session is seen running on another machine. What says it came
+back is this machine's own record of the sessions on it, never
+another node's word of where one runs. A carry whose line the
+node reads among its carries is judged back as any carry is: its
+session runs here, with its done file written here since the
+carry was ordered. A carry marked back whose session ends on
+another machine,
+with no count having seen it run there, stays out of the count.
+The settle its session's machine asks reaches a carry of any age.
+The node writes down 256 carries at the most. Where it holds as
+many, a carry marked back gives way to one found left, the one
+marked longest ago first, and nothing knows of it after; with none
+marked, one past them is counted only for the seven days the node
+reads its carries for, so the count is the least there are. A
+carry ordered more than seven days ago that
 no count wrote down, as one a node from before that file carried,
 is not counted, so a count of 0 says nothing of it. The count is
 made anew whenever what it is made from moves: a carry ordered, a
