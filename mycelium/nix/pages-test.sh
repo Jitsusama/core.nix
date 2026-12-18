@@ -14,22 +14,19 @@ trap 'rm -rf "${work}"' EXIT
 made=0
 dir=""
 
-# Fresh pages for the next case: a file at `path` holding each line
-# after it.
-page() {
-  local path=$1
+# One more file beside the last: the first word its path, each word
+# after it a line of it.
+beside() {
+  local to="${dir}/$1"
   shift
+  mkdir -p "${to%/*}"
+  printf '%s\n' "$@" > "${to}"
+}
+# Fresh pages for the next case, that one file the first of them.
+page() {
   made=$((made + 1))
   dir="${work}/${made}"
-  mkdir -p "$(dirname "${dir}/${path}")"
-  printf '%s\n' "$@" > "${dir}/${path}"
-}
-# One more file beside the last.
-beside() {
-  local path=$1
-  shift
-  mkdir -p "$(dirname "${dir}/${path}")"
-  printf '%s\n' "$@" > "${dir}/${path}"
+  beside "$@"
 }
 # Whether the reader, asked `kind` of the last pages, says exactly
 # `meant` and ends 0.
