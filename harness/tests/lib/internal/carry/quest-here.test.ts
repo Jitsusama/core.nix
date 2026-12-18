@@ -220,6 +220,69 @@ describe("what a quest has on this machine", () => {
 		]);
 	});
 
+	// A pack in a fence can't ask after a pi outside it, and says each
+	// session it is asked of as one that stays (pack-parked-asked.ts).
+	it("asks whether a pi runs only of the sessions that would otherwise rest", () => {
+		const at = stores();
+		const lost = {
+			closedAt: "2026-11-13T22:40:01.238Z",
+			endReason: "signalled" as const,
+		};
+		record(at, "s-continued", lost);
+		record(at, "s-never-ran");
+		record(at, "s-rests");
+		record(at, "s-quit", {
+			closedAt: "2026-11-13T22:40:01.238Z",
+			endReason: "quit",
+		});
+		const folder = join(at.sessionStore, "--home-joel--");
+		mkdirSync(folder);
+		const log = (id: string, entries: object[], parent?: string) => {
+			const file = join(folder, `2026-11-13T10-00-00-000Z_${id}.jsonl`);
+			const header = {
+				type: "session",
+				id,
+				timestamp: "2026-11-13T10:00:00.000Z",
+				...(parent ? { parentSession: parent } : {}),
+			};
+			writeFileSync(
+				file,
+				`${[header, ...entries].map((one) => JSON.stringify(one)).join("\n")}\n`,
+			);
+			return file;
+		};
+		const turn = { type: "message", timestamp: "2026-11-13T11:00:00.000Z" };
+		log("s-next", [turn], log("s-continued", [turn]));
+		log("s-rests", [turn]);
+		log(
+			"s-never-ran",
+			[
+				{ type: "message", timestamp: "2026-11-13T09:23:08.603Z" },
+				{
+					type: "custom",
+					customType: "session-rollover",
+					timestamp: "2026-11-13T09:24:49.262Z",
+				},
+			],
+			"/sessions/parent.jsonl",
+		);
+		const asked: string[] = [];
+
+		const here = questHere(QUEST, at, {
+			...STILL,
+			runs: (one) => {
+				asked.push(one.sessionId);
+				return false;
+			},
+		});
+
+		expect(
+			here.resting.map((one) => one.id),
+			"the one session that rests",
+		).toEqual(["s-rests"]);
+		expect(asked, "and no other was asked after").toEqual(["s-rests"]);
+	});
+
 	it("names every session it has had, its trees here and the broker's", () => {
 		const at = stores();
 		record(at, "s-now");

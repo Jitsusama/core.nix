@@ -363,9 +363,17 @@ describe.skipIf(!fenceLaid())(
 			);
 		});
 
-		it("packs through the whole word, laid as its node lays it, and ends well", {
-			timeout: 60_000,
-		}, async () => {
+		/**
+		 * The whole word run through pi-fence over a parked session that
+		 * holds one tree, with `says` beside where the scratches lie,
+		 * and its TMPDIR naming the hypha's scratch unless `unnamed`;
+		 * `beside` is another session of the hypha recorded there, whose
+		 * pi is counted outside the fence, and has its work asked for too.
+		 */
+		const laidWith = async (
+			says: Record<string, string>,
+			{ unnamed = false, beside }: { unnamed?: boolean; beside?: string } = {},
+		) => {
 			const cache = folder(made, "cache");
 			const one = await leavingWith(made, cache, QUEST, SESSION);
 			const workspaces = join(
@@ -375,7 +383,7 @@ describe.skipIf(!fenceLaid())(
 				"quest-workspace",
 			);
 			const scratch = join(workspaces, QUEST);
-			mkdirSync(join(scratch, "tmp"), { recursive: true });
+			mkdirSync(scratch, { recursive: true });
 			const park = join(
 				one.home,
 				".local",
@@ -404,7 +412,40 @@ describe.skipIf(!fenceLaid())(
 				},
 				park,
 			);
-
+			if (beside !== undefined) {
+				writeFileSync(
+					join(
+						one.home,
+						".local",
+						"state",
+						"pi",
+						"agentic-harness.pi",
+						"quest-workflow",
+						"sessions",
+						`${beside}.json`,
+					),
+					JSON.stringify({
+						sessionId: beside,
+						instanceId: "i-2",
+						cwd: one.home,
+						quest: QUEST,
+						openedAt: "2026-11-07T20:00:00.000Z",
+						process: {
+							hostId: hostname(),
+							pid: 2,
+							startToken: "a room's pi",
+							pidSpace: "pid:[1]",
+						},
+					}),
+				);
+			}
+			const {
+				PI_SANDBOX: _fence,
+				PI_QUEST: _hypha,
+				PI_SESSION_ID: _session,
+				TMPDIR: _temp,
+				...surroundings
+			} = one.env;
 			const ran = spawnSync(
 				"node",
 				[
@@ -424,45 +465,112 @@ describe.skipIf(!fenceLaid())(
 					"--session",
 					SESSION,
 					"--parked",
+					...(beside === undefined ? [] : ["--hypha"]),
 				],
 				{
 					env: {
-						...one.env,
-						PI_QUEST: QUEST,
-						PI_SESSION_ID: SESSION,
-						PI_SANDBOX: "fence",
+						...surroundings,
 						PI_QUEST_WORKSPACES: workspaces,
-						TMPDIR: join(scratch, "tmp"),
+						...(unnamed ? {} : { TMPDIR: join(scratch, "tmp") }),
+						...says,
 					},
 					encoding: "utf8",
 					timeout: CHILD_WITHIN_MS,
 				},
 			);
-
-			const said = `${ran.stdout}\n${ran.stderr}`;
-			expect(ran.status, said).toBe(0);
+			const failed = linesOf(ran.stdout).filter(
+				(line) => (line as { kind?: string }).kind === "failed",
+			);
 			const handovers = join(scratch, "handover");
-			const [machine] = readdirSync(handovers);
-			const done = JSON.parse(
-				readFileSync(
-					doneFileOf(join(handovers, machine ?? ""), SESSION),
-					"utf8",
-				),
-			) as { landsParked?: unknown; fence?: unknown; trees: unknown[] };
-			expect(done.landsParked, "the landing parks it").toBe(true);
-			expect(done.fence, "in the fence its run lay in").toBe("fence");
-			expect(done.trees.length, "with the tree it holds").toBe(1);
+			const doneOf = () =>
+				JSON.parse(
+					readFileSync(
+						doneFileOf(
+							join(handovers, readdirSync(handovers)[0] ?? ""),
+							SESSION,
+						),
+						"utf8",
+					),
+				) as { landsParked?: unknown; fence?: unknown; trees: unknown[] };
+			return { ran, failed, scratch, park, handovers, doneOf };
+		};
+
+		// Its node says neither the hypha nor the session but in the
+		// word: only where the scratches lie, the temporary folder that
+		// names this hypha's scratch as the one the fence keeps
+		// writable, and the fence the session's hold ran in, taking
+		// PI_SANDBOX away for one that ran in none.
+		it.each([
+			[
+				"a session whose hold ran in the fence",
+				{ PI_SANDBOX: "fence" },
+				"fence",
+			],
+			["a session whose hold ran in no fence", {}, "none"],
+		] as const)(
+			"packs through the whole word, laid as its node lays it for %s, and ends well",
+			{ timeout: 60_000 },
+			async (_whose, says, fence) => {
+				const { ran, failed, scratch, park, doneOf } = await laidWith(says);
+
+				expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(0);
+				const done = doneOf();
+				expect(done.landsParked, "the landing parks it").toBe(true);
+				expect(done.fence, "in the fence its hold ran in").toBe(fence);
+				expect(done.trees.length, "with the tree it holds").toBe(1);
+				expect(failed, "and it says nothing failed").toEqual([]);
+				expect(
+					existsSync(parkedPath(SESSION, park)),
+					"its park here stands, which the fence couldn't have taken",
+				).toBe(true);
+				expect(stagedIn(scratch), "and nothing is left staged").toEqual([]);
+				expect(
+					existsSync(join(scratch, "tmp", ".carrying")),
+					"nor the folder it staged in",
+				).toBe(false);
+			},
+		);
+
+		// Every pi on a room counts its processes apart, and so does the
+		// fence: from in it nothing says whether one runs another session.
+		it("ends 1 asked for its hypha's work beside a session it can't ask after, which it names, with the session's own done file written", {
+			timeout: 60_000,
+		}, async () => {
+			const other = "01a19111-pi-beside";
+			const { ran, failed, doneOf } = await laidWith(
+				{ PI_SANDBOX: "fence" },
+				{ beside: other },
+			);
+
+			expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(1);
+			expect(failed.length, "it says why once").toBe(1);
 			expect(
-				linesOf(ran.stdout).filter(
-					(line) => (line as { kind?: string }).kind === "failed",
-				),
-				"and it says nothing failed",
-			).toEqual([]);
+				JSON.stringify(failed[0]),
+				"naming the session that stays",
+			).toContain(other);
 			expect(
-				existsSync(parkedPath(SESSION, park)),
-				"its park here stands, which the fence couldn't have taken",
+				doneOf().landsParked,
+				"and the session it was asked to pack went all the same",
 			).toBe(true);
-			expect(stagedIn(scratch), "and nothing is left staged").toEqual([]);
+		});
+
+		// The fence keeps the scratches read-only but for the one its
+		// TMPDIR names: laid with none, the pack can write no handover.
+		it("ends 1 with one failed line and nothing written, laid with no TMPDIR to name its scratch", {
+			timeout: 60_000,
+		}, async () => {
+			const { ran, failed, handovers } = await laidWith(
+				{ PI_SANDBOX: "fence" },
+				{ unnamed: true },
+			);
+
+			expect(ran.status, `${ran.stdout}\n${ran.stderr}`).toBe(1);
+			expect(failed.length, "it says why once").toBe(1);
+			expect(
+				JSON.stringify(failed[0]),
+				"which is that its scratch can't be written",
+			).toContain("EROFS");
+			expect(existsSync(handovers), "and no handover is made").toBe(false);
 		});
 	},
 );

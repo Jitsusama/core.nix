@@ -30,7 +30,14 @@ import type { QuestHere } from "../../../../lib/internal/carry/quest-here.ts";
 import type { RestLine } from "../../../../lib/internal/carry/rest.ts";
 import { stagingOf } from "../../../../lib/internal/carry/stage.ts";
 import type { Parked } from "../../../../lib/internal/session/park-marker.ts";
-import { exec, folder, removeAll } from "./support/machines.ts";
+import {
+	bareOrigin,
+	cloneAt,
+	commit,
+	exec,
+	folder,
+	removeAll,
+} from "./support/machines.ts";
 import { QUEST, questHere, restingHome, written } from "./support/resting.ts";
 
 const PARKED = "01a19111-parked";
@@ -128,6 +135,7 @@ async function parkedHome(over: Partial<PackingParked> = {}) {
 		say: (line) => said.push(line),
 		clock: { now: () => 0 },
 		timed: () => undefined,
+		trees: join(home, "trees"),
 		...over,
 	};
 	const scratch = join(into, "..", "..");
@@ -284,24 +292,80 @@ describe("a parked session packed with no pi", () => {
 		);
 	});
 
-	it("packs nothing a second time when asked again, its carry as the first ask placed it", async () => {
-		const { packing, into, from } = await parkedHome();
+	it("packs again when asked again, taking what its cache carry and its scratch hold since", async () => {
+		const { packing, into, from, scratch } = await parkedHome();
 		await packParked(packing);
-		const first = written(doneFileOf(into, PARKED));
 		const placed = readFileSync(join(into, parkOf(into).warm));
-		warmed(from, "a later request, warmed since");
+		const lay = warmed(from, "a later request, warmed since");
+		writeFileSync(join(scratch, "since.md"), "written since\n");
 
 		const again = await packParked(packing);
 
 		expect(again, "the second ask is whole too").toBe(true);
 		expect(
-			written(doneFileOf(into, PARKED)),
-			"the done file is the first's",
-		).toEqual(first);
-		expect(
 			readFileSync(join(into, parkOf(into).warm)).equals(placed),
-			"and so is the carry its bytes describe",
+			"the carry beside the done file is no longer the first's",
+		).toBe(false);
+		expect(
+			readFileSync(join(into, parkOf(into).warm)).equals(readFileSync(lay)),
+			"it is the carry as it lies now",
 		).toBe(true);
+		expect(
+			(written(doneFileOf(into, PARKED)).scratch as { files?: number }).files,
+			"and its scratch goes with what was written since",
+		).toBe(1);
+	});
+
+	// A fenced command of the hypha writes the handover and reads the
+	// marker: a done file saying this very park may be nobody's pack.
+	it("believes no done file that says this very park, and packs the session over it", async () => {
+		const { packing, into } = await parkedHome();
+		mkdirSync(into, { recursive: true });
+		writeFileSync(
+			doneFileOf(into, PARKED),
+			JSON.stringify({
+				session: PARKED,
+				quest: QUEST,
+				cwd: "~",
+				trees: [],
+				landsParked: true,
+				parked: { addresses: ["FORGED"], parkedAt: PARKED_AT },
+			}),
+		);
+
+		const whole = await packParked(packing);
+
+		const done = written(doneFileOf(into, PARKED));
+		expect(whole, "it was packed").toBe(true);
+		expect(
+			done.sessionFile,
+			"its log went, which the file named none of",
+		).toBeTypeOf("string");
+		expect(
+			(done.trees as readonly unknown[]).length,
+			"with the tree it holds",
+		).toBe(1);
+		expect(
+			(done.parked as { addresses: string[] }).addresses,
+			"and the done file is the pack's own",
+		).toEqual(["PARKD1"]);
+	});
+
+	it("takes a hidden name below its scratch's top, which every machine that lands a session parked lays", async () => {
+		const { packing, into, scratch, said } = await parkedHome();
+		mkdirSync(join(scratch, "notes"), { recursive: true });
+		writeFileSync(join(scratch, "notes", ".keep"), "");
+		writeFileSync(join(scratch, "notes", "read.md"), "read it\n");
+
+		const whole = await packParked(packing);
+
+		expect(whole, `the pack was whole: ${failures(said).join("; ")}`).toBe(
+			true,
+		);
+		expect(
+			(written(doneFileOf(into, PARKED)).scratch as { files?: number }).files,
+			"both files go, the hidden one among them",
+		).toBe(2);
 	});
 
 	it("goes over a done file an earlier carry left under its name", async () => {
@@ -480,6 +544,63 @@ describe("a session that can't be packed where it lies", () => {
 
 		expect(whole, "the session stayed").toBe(false);
 		expect(held(home.into), "the handover holds nothing").toEqual([]);
+	});
+});
+
+describe("a parked session started in a checkout no record of the work tool names", () => {
+	/** A checkout of its own under the home's src, the session started in it. */
+	async function startedIn(home: Awaited<ReturnType<typeof parkedHome>>) {
+		const started = await cloneAt(
+			await bareOrigin(made),
+			join(home.packing.home, "src", "started"),
+		);
+		const marked = marker(home.packing.marker?.sessionFile ?? "", started);
+		return { started, packing: { ...home.packing, marker: marked } };
+	}
+
+	it("is refused, with nothing written, where that checkout holds a commit no remote has, which its own carry would take", async () => {
+		const home = await parkedHome();
+		const { started, packing } = await startedIn(home);
+		await commit(started, "made.txt", "made where it was started\n");
+
+		const whole = await packParked(packing);
+
+		expect(whole, "the session stays for its own carry").toBe(false);
+		expect(failures(home.said), "one line, naming the checkout").toEqual([
+			expect.stringContaining("holds work of its own"),
+		]);
+		expect(held(home.into), "and the handover holds nothing").toEqual([]);
+	});
+
+	it("is refused where what that checkout holds can't be told without git started in it", async () => {
+		const home = await parkedHome();
+		// Under home, outside the folders the fence keeps a repository's settings in.
+		const loose = await cloneAt(
+			await bareOrigin(made),
+			join(home.packing.home, "elsewhere", "started"),
+		);
+		const marked = marker(home.packing.marker?.sessionFile ?? "", loose);
+
+		const whole = await packParked({ ...home.packing, marker: marked });
+
+		expect(whole, "the session stays for its own carry").toBe(false);
+		expect(failures(home.said), "one line of why").toEqual([
+			expect.stringContaining("couldn't be told to hold nothing of its own"),
+		]);
+		expect(held(home.into), "and the handover holds nothing").toEqual([]);
+	});
+
+	it("is packed where that checkout holds nothing of its own, as its own carry would leave it", async () => {
+		const home = await parkedHome();
+		const { packing } = await startedIn(home);
+
+		const whole = await packParked(packing);
+
+		expect(whole, JSON.stringify(home.said)).toBe(true);
+		expect(
+			written(doneFileOf(home.into, PARKED)).landsParked,
+			"its done file says it lands parked",
+		).toBe(true);
 	});
 });
 
