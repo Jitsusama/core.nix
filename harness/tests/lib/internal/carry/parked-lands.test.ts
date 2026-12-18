@@ -429,6 +429,12 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			"may answer its address",
 		],
 		[
+			"a park its done file says began after this machine's clock now",
+			{ parked: { parkedAt: "2026-12-18T15:00:00.001Z" } },
+			"moment",
+			"is after this machine's clock",
+		],
+		[
 			"a marker here of this very park, which only an arrival started again finds",
 			{ markedAt: "2026-12-18T14:00:00.000Z" },
 			"again",
@@ -508,22 +514,32 @@ describe("a parked landing refused before anything is asked of its node", () => 
 		).toBeLessThan(2);
 	});
 
-	it("lays no cache carry for an arrival that didn't come whole, beside a copy, or started again", async () => {
-		const unwhole = landing({ recordedWhole: false });
-		const copied = landing({ copyHere: true });
-		const again = landing({ markedAt: "2026-12-18T14:00:00.000Z" });
+	it.each<[string, Goes]>([
+		["that didn't come whole", { recordedWhole: false }],
+		["beside a copy", { copyHere: true }],
+		["parked after now", { parked: { parkedAt: "2026-12-19T00:00:00Z" } }],
+		["started again", { markedAt: "2026-12-18T14:00:00.000Z" }],
+	])("lays no cache carry for an arrival %s", async (_what, goes) => {
+		const one = landing(goes);
 
-		await landParked(unwhole.given);
-		await landParked(copied.given);
-		await landParked(again.given);
+		await landParked(one.given);
 
-		expect([unwhole.did, copied.did, again.did]).toEqual([[], [], []]);
+		expect(one.did).toEqual([]);
 	});
 
-	it("parks beside a marker an earlier park of it left here", async () => {
-		const one = landing({ markedAt: "2026-12-17T09:00:00.000Z" });
+	it.each<[string, Goes]>([
+		[
+			"beside a marker an earlier park of it left here",
+			{ markedAt: "2026-12-17T09:00:00.000Z" },
+		],
+		[
+			"a session whose park began at this machine's clock now",
+			{ parked: { parkedAt: new Date(NOW).toISOString() } },
+		],
+	])("parks %s", async (_what, goes) => {
+		const landed = await landParked(landing(goes).given);
 
-		expect(await landParked(one.given)).toMatchObject({ parked: true });
+		expect(landed).toMatchObject({ parked: true });
 	});
 
 	it("looks again for a carry that hasn't landed whole, and lays it once it has", async () => {
