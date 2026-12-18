@@ -30,6 +30,7 @@ use mycelium::hold::environment::ServiceManager;
 use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
+use mycelium::kept::lines as kept_lines;
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -1258,11 +1259,11 @@ enum Action {
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
-    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a
-    /// choice's `value`, or a want's words as `other`; laid, naming the `want` now at the
-    /// person's side; move, `to` attended, background or pi; or carry, `to` a machine. An
-    /// ordered-carry, an orchestrator's, says `why` and may name sessions going `with` it;
-    /// the node names who it is `by` from its own record, and takes it only from the
+    /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a choice's
+    /// `value`, a want's words as `other`, or `"cleared": true` to clear a want; laid, naming the
+    /// `want` now at the person's side; move, `to` attended, background or pi; or carry, `to` a
+    /// machine. An ordered-carry, an orchestrator's, says `why` and may name sessions going `with`
+    /// it; the node names who it is `by` from its own record, and takes it only from the
     /// orchestrating session, on the machine both run on. A self-carry is a session's
     /// own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
@@ -6756,24 +6757,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
-}
-
-/// Every line of the day files in `folder` from `since` on that reads as
-/// a `T`, in day order; a folder not yet made holds none, and a line that
-/// doesn't read is passed over, as one cut short by a crash would be.
-fn kept_lines<T: serde::de::DeserializeOwned>(
-    folder: &Path,
-    since: jiff::civil::Date,
-) -> io::Result<Vec<T>> {
-    let mut lines = Vec::new();
-    for path in mycelium::placements::days_since(folder, since)? {
-        let text = std::fs::read_to_string(path)?;
-        lines.extend(
-            text.lines()
-                .filter_map(|line| serde_json::from_str(line).ok()),
-        );
-    }
-    Ok(lines)
 }
 
 /// How long `swarm` waits on each of the node's answers, as `health` does.

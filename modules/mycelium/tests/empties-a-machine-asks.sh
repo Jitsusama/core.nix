@@ -201,7 +201,7 @@ run --all
 ends 0 "a to-do, onto a machine that lays again what stands"
 ordered "share Q-TWO carry Q-TWO" "a to-do, onto a machine that lays again what stands"
 closes "passes over skiff: $holds" "a to-do, onto a machine that lays again what stands"
-closes "passes over wren: its quest goes whole, and skiff of it is passed over: $holds" \
+closes "passes over wren: its hypha goes whole, and skiff of it is passed over: $holds" \
 	"a to-do, onto a machine that lays again what stands"
 
 # One the person spoke to is passed over for that never: it is asked
@@ -254,11 +254,11 @@ listing "$free"
 run --all
 ends 0 "an empty list of what stands"
 says "moved skiff to osprey" "an empty list of what stands"
-passed_over "no quest" "it has no quest" '{}' -
-whole="its quest goes whole, and tern of it on this machine isn't named: name it too"
+passed_over "no quest" "it has no hypha" '{}' -
+whole="its hypha goes whole, and tern of it on this machine isn't named: name it too"
 passed_over "a second of its quest beside it" "$whole" '{}' Q-ONE "$beside"
 passed_over "a second of its quest elsewhere" \
-	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
+	"its hypha has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
 # One of its quest that ended is no session a carry would find, on
 # this machine or a second: a helper that ended on another machine
@@ -294,7 +294,7 @@ parked_beside=$(session tern kestrel Q-ONE "$parked")
 parked_elsewhere=$(session tern heron Q-ONE "$parked")
 passed_over "a parked one of its quest beside it" "$whole" '{}' Q-ONE "$parked_beside"
 passed_over "a parked one of its quest elsewhere" \
-	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
+	"its hypha has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
 
 # One spoken to more than a day ago and one with any command out are
 # asked, and --with-waits is taken still and changes nothing. So is

@@ -317,7 +317,12 @@ pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
 /// the lane's start, which the machine that begins the lane runs it
 /// in or refuses, so its asker knows what the lane can't reach that
 /// its own hold can: this node's word of what it asked, and no word
-/// of that machine's.
+/// of that machine's. A lane begun with no repository, asked for so
+/// or begun so because it named nothing and none began where its
+/// asker's hold lies ([`super::placed`]), says `no_repository` and
+/// `folder`, the folder its start answered it began in, so its asker
+/// knows from the answer that the lane holds no tree of its asker's
+/// hold; both words are left out of every other lane.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Lane {
     machine: String,
@@ -325,15 +330,23 @@ pub(in crate::node::worker) struct Lane {
     #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<String>,
     fence: FenceKind,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    no_repository: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<PathBuf>,
 }
 
-impl From<(Started, FenceKind)> for Lane {
-    fn from((started, fence): (Started, FenceKind)) -> Self {
+/// A lane as its start answered it, the fence declared for that
+/// start and whether it began with no repository.
+impl From<(Started, (FenceKind, bool))> for Lane {
+    fn from((started, (fence, own)): (Started, (FenceKind, bool))) -> Self {
         Self {
             machine: started.machine,
             held: started.held,
             address: started.address,
             fence,
+            no_repository: own,
+            folder: own.then_some(started.folder),
         }
     }
 }

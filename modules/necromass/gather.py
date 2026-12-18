@@ -111,7 +111,10 @@ or is one that moved or lives elsewhere, and 75 where one is still owed, each sa
 machine with no necromass owes every line it holds. It is
 owed too where the node lists a log's session as running and names no machine for it, and
 where a machine lists no log though the humus holds its lines or the node lists a session
-on it: a fence that hides the logs looks no other way. What is owed is worked out before
+on it: a fence that hides the logs looks no other way, and so does a node that runs the
+ask under an account of its own. Any pass calls such a machine out of reach, so what is
+kept of it never says its logs were read, and the watch tries it again as it does any it
+didn't reach. What is owed is worked out before
 anything is said, so a reader that closed costs the answer and never how it ends. Whether
 the machine goes all the same is its caller's to say. It compares the machines named alone,
 so a session carried on to another made machine and ended there, its line not yet home,
@@ -567,6 +570,9 @@ UNPLACED = "it didn't say where its logs lie, its clock or its necromass"
 # What a machine whose image lays no necromass is out of reach for.
 BARE = "it has no necromass to read its logs with"
 OVERLISTED = f"it listed more than {LISTED_AT_MOST} logs"
+# What a machine is out of reach for where it answers whole and shows another folder than its
+# sessions', as one whose node ran the ask under an account of its own does.
+UNSHOWN = "it lists no log, though one is known of there"
 HUNG_UP = "the node hung up"
 FAILING = "its pass failed"
 # Why a log this machine holds as long gets no line where it lies.
@@ -1797,6 +1803,23 @@ def keeps(ask: Ask, one: From) -> None:
         print(said, file=sys.stderr, flush=True)
 
 
+def unshown(listings: dict[str, Listing], known: Known) -> list[From]:
+    """Take out each machine that lists no log though one is known of there, as out of reach.
+
+    The humus holds its lines or the node lists a session on it, so the ask was shown
+    another folder than its sessions': a pass that called it reached would keep that every
+    log there was read, and the watch would try it no more.
+    """
+    hidden = [
+        machine
+        for machine, listing in listings.items()
+        if not listing.logs and (machine in known.held or machine in known.runs.values())
+    ]
+    for machine in hidden:
+        del listings[machine]
+    return [From(machine, reached=False, why=UNSHOWN) for machine in hidden]
+
+
 def gather(ask: Ask) -> list[From]:
     """Gather once from every machine this one made, and say what was done with each.
 
@@ -1827,6 +1850,7 @@ def gather(ask: Ask) -> list[From]:
     if not listings:
         return sorted(machines, key=lambda one: one.machine)
     known = Known.read(ask, listings)
+    machines += [done_with(ask, one) for one in unshown(listings, known)]
     for place, (machine, listing) in enumerate(listings.items()):
         time.sleep(ask.pause if place or len(names) > 1 else 0)
         logs = gathered(ask, machine, listing, known)
@@ -1894,7 +1918,8 @@ def owed(ask: Ask, machines: list[From]) -> list[str]:
 
     A session the node lists as running on no machine it names may run on this one, so its
     log is owed; and a machine that lists no log, though the humus holds its lines or the
-    node lists a session on it, is one whose logs this run wasn't shown.
+    node lists a session on it, is one whose logs this run wasn't shown, which its pass
+    called out of reach.
     """
     found = {one.machine: one for one in machines}
     said: list[str] = []
@@ -1904,11 +1929,10 @@ def owed(ask: Ask, machines: list[From]) -> list[str]:
             said.append(f"{machine} is no machine this one made")
         elif one.why == BARE:
             said.append(f"{machine} has no necromass, so no log there has its line")
+        elif one.why == UNSHOWN:
+            said.append(f"{machine} lists no log, though one is known of there")
         elif not one.reached:
             said.append(f"{machine} wasn't reached")
-        elif not one.logs:
-            if machine in lines_held(ask.humus) or machine in running(ask).values():
-                said.append(f"{machine} lists no log, though one is known of there")
         else:
             if left := sum(log.did not in NONE_OWED for log in one.logs):
                 said.append(f"{machine} holds {left} logs with no line here")

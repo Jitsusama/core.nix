@@ -46,6 +46,7 @@ const MERGE = {
 	change: "438",
 	expectedHead: HEAD,
 	person: "The bar keeps its branch.",
+	wrong: "none",
 } as const;
 
 const FAULT: FaultedMerge = {
@@ -227,7 +228,12 @@ describe("a merge that was refused, however the refusal reads", () => {
 		[
 			"held to no head, so the shell's could be held to none",
 			() => backend("the merge failed"),
-			{ action: "merge", change: "438", person: MERGE.person },
+			{
+				action: "merge",
+				change: "438",
+				person: MERGE.person,
+				wrong: MERGE.wrong,
+			},
 		],
 		[
 			"before its host was asked to merge, the change unread",
