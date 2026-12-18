@@ -54,6 +54,10 @@ read a cell's records. Each module beside it keeps one part apart:
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
   feeds, and in `tied/kept.rs` how many feedings each receptor
   counted in the day, kept through a start.
+- `shut.rs`: the file each unit the machine that made this one shut
+  to a cell here rests in through a start, `sensed/shut.json` beside
+  the receptors' folder, mode 0600: who shut it, at which fence and
+  to how strict a cell. Written as it moves, with no wait on the disk.
 - `here.rs`: which units held a reading made on this machine said,
   and when, apart from what the machine that made this one told.
 

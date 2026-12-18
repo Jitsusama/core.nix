@@ -31,10 +31,23 @@ machine reads it, and where its sessions keep the work tool's trees.
   machine's sweep has it: put back whole where anything keeps it, a
   link swapped in for it among that, and a stay its caller says
   itself.
+  And one that holds more than a capture keeps, set aside whole with
+  its note where its caller names a place for such.
+- **`lane-aside-work.test.ts`**: the work in a folder set aside
+  that no remote has, which keeps it aside past its days: a commit,
+  a stash or an uncommitted change in a repository however deep, or
+  a repository that can't be asked.
+- **`lane-aside.test.ts`**: a folder set aside whole with its note:
+  waiting until its machine's passes have counted seven quiet days,
+  never due by its own age or by the clock alone, taken only by its note, its days begun again where
+  something stands in it, and given back to where it stood for a
+  living session alone.
 - **`lanes-listed.test.ts`**: a lane's folder judged an ended
   session's, a living one's or not known by what the node and the
   harness's records say of its sessions, and its line in a list.
 - **`lanes-pass.test.ts`**: the sweep's pass over a room's lanes:
   every one listed, an ended session's taken after its capture, a
   living session's left and said to it once, one not known left
-  however old, and what a pass cut short left, settled.
+  however old, one that holds more than a capture keeps set aside,
+  listed and taken once its quiet days have passed, and what a pass
+  cut short left, settled.

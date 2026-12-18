@@ -7,14 +7,6 @@
 use super::*;
 use crate::sends::tests::Stood;
 
-/// The far to-do as its session says it once that session has ended.
-fn gone() -> Afar {
-    afar_as(Sayer {
-        gone: true,
-        ..saying(SKIFF, 1)
-    })
-}
-
 /// The session going by `address` has the hypha Q loaded.
 fn held_by(address: &str) -> Holds {
     Holds::from([("Q".to_owned(), address.to_owned())])
@@ -29,22 +21,22 @@ fn rested(stood: &Stood) -> Arc<Acts> {
     let shown = shown();
     asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
     stood.turned_after(0);
-    tell(&acts, &gone());
+    tell(&acts, &ended());
     acts
 }
 
 /// A tick's round for `acts`: who has each hypha loaded is taken, then
 /// the to-dos are told, and a turn of the sender gives its lines.
 fn ticked(acts: &Acts, stood: &Stood, holds: &Holds, seconds: u64) -> Vec<String> {
-    acts.pass_on(&gone(), holds);
-    tell(acts, &gone());
+    acts.pass_on(&ended(), holds);
+    tell(acts, &ended());
     stood.turned_after(seconds)
 }
 
 /// The far to-do's record as `acts` tells it once its session has ended.
 fn record(acts: &Acts) -> Value {
     let mut told = vec![told_as(&both()[0])];
-    acts.tell(&mut told, &gone());
+    acts.tell(&mut told, &ended());
     told.remove(0)
 }
 
@@ -59,7 +51,7 @@ fn sent_to(stood: &Stood) -> Vec<(String, String, String)> {
 fn a_done_resting_for_an_ended_session_is_owed_the_session_with_its_hypha_loaded() {
     let stood = Stood::refusing("harbour is out of reach");
     let acts = rested(&stood);
-    let his = || far(&acts, &Settled::default(), &gone())["said"].clone();
+    let his = || far(&acts, &Settled::default(), &ended())["said"].clone();
     assert_eq!(
         (ticked(&acts, &stood, &Holds::new(), 600), sent_to(&stood)),
         (Vec::new(), Vec::new()),
@@ -121,7 +113,7 @@ fn a_done_for_an_ended_session_says_on_its_record_that_it_rests_or_is_owed_the_h
     let acts = rested(&stood);
     let gave = stood.given.lock().expect("the given")[0].at;
     let since = json!({"since": crate::looked::iso(i64::try_from(gave).unwrap_or(0))});
-    let his = || far(&acts, &Settled::default(), &gone())["said"].clone();
+    let his = || far(&acts, &Settled::default(), &ended())["said"].clone();
     assert_eq!(
         (marks(&acts), his()),
         ((Some(since.clone()), None), json!("done")),
@@ -217,7 +209,7 @@ fn the_count_names_each_done_that_rests_with_its_age_and_warns_of_one_not_ended(
     let gave = stood.given.lock().expect("the given")[0].at;
     let later = gave + (3 * 60 + 12) * 60_000;
     assert_eq!(
-        acts.resting(&gone(), later),
+        acts.resting(&ended(), later),
         [
             "<6>a done of the person's rests for a session that has ended: 1 (\"Q:far\" for \
              SKIFF1, given 3 h 12 min ago)",
@@ -236,7 +228,7 @@ fn the_count_names_each_done_that_rests_with_its_age_and_warns_of_one_not_ended(
     );
     ticked(&acts, &stood, &held_by("TERN22"), 0);
     assert_eq!(
-        acts.resting(&gone(), later),
+        acts.resting(&ended(), later),
         [
             "<6>a done of the person's rests for a session that has ended: 0",
             "<6>a done resting for a session not ended: 0",
@@ -244,7 +236,7 @@ fn the_count_names_each_done_that_rests_with_its_age_and_warns_of_one_not_ended(
         "one owed the session with its hypha loaded rests no longer"
     );
     assert_eq!(
-        Acts::new(None, None, unwoken()).resting(&gone(), later),
+        Acts::new(None, None, unwoken()).resting(&ended(), later),
         Vec::<String>::new(),
         "a daemon that follows no node counts none"
     );

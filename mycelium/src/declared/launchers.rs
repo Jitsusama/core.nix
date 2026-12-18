@@ -3,8 +3,10 @@
 //! words are, and never one kind's in another's place where those
 //! declared for it are unfit; the one word a launcher is told a
 //! run's cores by, where its machine declares what opens it
-//! ([`Opens`]); and the word that asks a launcher to spare a
-//! shared tree ([`sparing`]).
+//! ([`Opens`]); the word that asks a launcher to spare a
+//! shared tree ([`sparing`]); and a launcher with the program the
+//! same reading declares for a session's tree
+//! ([`launcher_and_tree`]).
 
 use std::num::NonZeroU32;
 use std::path::Path;
@@ -12,7 +14,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Doors, Kind, SHARED_TREE, STORE, Unrunnable, kept_sealed, takes_fault_kept, unrunnable,
+    Doors, Kind, SHARED_TREE, STORE, TreeProgram, Trees, Unrunnable, kept_sealed, takes_fault_kept,
+    unrunnable,
 };
 use crate::run::stranger::ITS_WORDS;
 
@@ -149,6 +152,32 @@ pub fn launcher_stranger(file: &Path, declarers: &[u32]) -> Result<Option<Vec<St
     }
 }
 
+/// The launcher [`super::launcher`] gives for the `kind` fence, and
+/// beside it the program `file` declares under `key` of its `trees`,
+/// both of the one reading of the file: a launcher takes the words
+/// that cut a session's tree only where they name the program it
+/// declares itself, so the two are said as the pair one laying of
+/// the machine declared. The program is the path as the file says it.
+///
+/// # Errors
+///
+/// As [`super::launcher`], where no launcher is read. Beside a
+/// launcher that is, the program's own: that the file's `trees` name
+/// none under `key` by a whole path.
+pub fn launcher_and_tree(
+    file: &Path,
+    kind: Kind,
+    declarers: &[u32],
+    key: TreeProgram,
+) -> Result<(Vec<String>, Result<String, String>), String> {
+    let runs = |doors: Doors| doors.runs;
+    launcher_with(file, kind, declarers, runs, |trees| {
+        let program = trees.and_then(|trees| trees.program(key)?.to_str());
+        let none = || format!("its `trees.{key}` names no program by a whole path");
+        program.map(str::to_owned).ok_or_else(none)
+    })
+}
+
 /// What refuses a run where the `kind` fence declares no words.
 fn declares_none(kind: Kind) -> String {
     format!("this machine declares no way to run a command as its {kind} sessions run")
@@ -162,17 +191,34 @@ pub(super) fn launcher_of(
     declarers: &[u32],
     of: impl FnOnce(Doors) -> Vec<String>,
 ) -> Result<Vec<String>, String> {
+    launcher_with(file, kind, declarers, of, |_| ()).map(|(runs, ())| runs)
+}
+
+/// As [`launcher_of`], and with the words what `beside` makes of the
+/// trees the same reading declares, or of none where it declares
+/// none: made whether or not the words are fit, and answered only
+/// where they are.
+fn launcher_with<Beside>(
+    file: &Path,
+    kind: Kind,
+    declarers: &[u32],
+    of: impl FnOnce(Doors) -> Vec<String>,
+    beside: impl FnOnce(Option<&Trees>) -> Beside,
+) -> Result<(Vec<String>, Beside), String> {
     // The words and where their program leads, of the one reading.
     let taken = kept_sealed(file, declarers, |raw| {
-        let runs = takes_fault_kept(|fault| raw.declared(file, fault))
+        let declared = takes_fault_kept(|fault| raw.declared(file, fault));
+        let trees = declared.as_ref().and_then(|said| said.trees.as_ref());
+        let beside = beside(trees);
+        let runs = declared
             .and_then(|declared| declared.fence)
             .and_then(|mut fences| fences.remove(&kind))
             .map(of)
             .unwrap_or_default();
         let led = runs.first().map(|program| raw.led(program));
-        (runs, led)
+        (runs, led, beside)
     });
-    let (runs, led) = taken.map_err(|why| {
+    let (runs, led, beside) = taken.map_err(|why| {
         format!(
             "what {} declares can't say how a {kind} command runs: {why}",
             file.display()
@@ -205,6 +251,6 @@ pub(super) fn launcher_of(
         // already refuses them, since an empty launcher runs a command
         // unfenced.
         Some(Unrunnable::Nothing) => Err(declares_none(kind)),
-        None => Ok(runs),
+        None => Ok((runs, beside)),
     }
 }

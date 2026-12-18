@@ -10,6 +10,11 @@
  * where it was moved to, it is put back whole where anything keeps
  * it, a link swapped in for it among that, and a caller that says a
  * stay itself has nothing written in the Journey.
+ *
+ * And a folder that holds more than a capture keeps, for a caller
+ * that names where such are set aside: moved there whole with a note
+ * of where it stood and whose it was, said in the Journey with how it
+ * comes back, and put back where anything else keeps it.
  */
 
 import {
@@ -27,6 +32,7 @@ import {
 	laneMadeFor,
 	roomLaneFor,
 } from "../../../../lib/internal/room/lane.ts";
+import { noteAt, noteRead } from "../../../../lib/internal/room/lane-aside.ts";
 import { CAPTURE_NOTE } from "../../../../lib/internal/room/lane-capture.ts";
 import {
 	type LaneGoing,
@@ -508,5 +514,115 @@ describe("a lane's folder that stays, for a caller that says so itself", () => {
 			said: false,
 		});
 		expect(lines).toEqual([]);
+	});
+});
+
+describe("a lane's folder that holds more than a capture keeps, for a caller that names where such are set aside", () => {
+	/** The going of a lane holding two files where a capture keeps one, with a place for such. */
+	function goingOver(at: Room, over: Partial<LaneGoing> = {}) {
+		writeFileSync(join(at.lane, "more.md"), "also here\n");
+		const place = join(at.trees, ".pi-work", ".lanes-aside");
+		const going = goingAside(at, {
+			bounds: { files: 1 },
+			overAside: {
+				place,
+				goes: "once seven quiet days have passed",
+				back: (name) => `A living session asks for ${name}.`,
+				bytes: 20,
+			},
+			...over,
+		});
+		return { ...going, place, set: join(place, basename(at.lane)) };
+	}
+
+	it("is set aside whole with a note of where it stood and whose it was, said in the Journey with how it comes back", async () => {
+		const at = room();
+		const { lines, ask, place, set } = goingOver(at);
+
+		const went = await laneGoes(ask);
+
+		const note = noteAt(place, basename(at.lane));
+		expect(went).toMatchObject({ kind: "aside", at: set, note });
+		expect(lies(at.lane)).toBe("gone");
+		expect(readdirSync(at.aside)).toEqual([]);
+		expect(readdirSync(set).sort()).toEqual(["more.md", "notes.md"]);
+		expect(noteRead(note)).toEqual({
+			stood: at.lane,
+			machine: "kestrel",
+			session: SESSION,
+			whose: "its hypha has ended",
+			record: at.record,
+			why: "more than 1 file lies in it outside .tmp and outside any repository, which is as many as a capture keeps",
+			movedAt: "2026-12-17T20:00:00.000Z",
+			quietSince: "2026-12-17T20:00:00.000Z",
+			bytes: 20,
+			back: `A living session asks for ${basename(at.lane)}.`,
+		});
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toContain(
+			`it is moved aside whole to ${set}, on the same disk, with a note beside it at ${note} of where it stood and whose it was. It goes whole once seven quiet days have passed. A living session asks for ${basename(at.lane)}.`,
+		);
+		expect(lies(captureOf(at))).toBe("gone");
+	});
+
+	it("stays under its name where no place for such is named", async () => {
+		const at = room();
+		const { ask, set } = goingOver(at, { overAside: undefined });
+
+		const went = await laneGoes(ask);
+
+		expect(went.kind).toBe("stays");
+		expect(lies(at.lane)).toBe("there");
+		expect(lies(set)).toBe("gone");
+	});
+
+	it("is put back whole, not set aside, where its capture fails another way", async () => {
+		const at = room();
+		// A repository with no commit: git can't tell its changes, whatever it holds.
+		mkdirSync(join(at.lane, ".git"));
+		const { ask, set } = goingOver(at, { bounds: {} });
+
+		const went = await laneGoes(ask);
+
+		expect(went.kind).toBe("stays");
+		expect(lies(at.lane)).toBe("there");
+		expect(lies(set)).toBe("gone");
+	});
+
+	it("is put back whole where something came to stand in it while it was looked through", async () => {
+		const at = room();
+		let asked = 0;
+		const { ask, place, set } = goingOver(at, {
+			standsIn: async () => {
+				asked += 1;
+				return asked > 1 ? "session X stands in it" : undefined;
+			},
+		});
+
+		const went = await laneGoes(ask);
+
+		expect(went).toMatchObject({
+			kind: "stays",
+			why: "session X stands in it",
+		});
+		expect(readdirSync(at.lane).sort()).toEqual(["more.md", "notes.md"]);
+		expect(lies(set)).toBe("gone");
+		expect(lies(noteAt(place, basename(at.lane)))).toBe("gone");
+	});
+
+	it("is put back whole, its note gone, where its hypha's Journey doesn't take the line", async () => {
+		const at = room();
+		const { ask, place, set } = goingOver(at, { journal: () => false });
+
+		const went = await laneGoes(ask);
+
+		expect(went).toEqual({
+			kind: "stays",
+			why: "its hypha's Journey didn't take the line that it is moved aside",
+			said: false,
+		});
+		expect(readdirSync(at.lane).sort()).toEqual(["more.md", "notes.md"]);
+		expect(lies(set)).toBe("gone");
+		expect(lies(noteAt(place, basename(at.lane)))).toBe("gone");
 	});
 });

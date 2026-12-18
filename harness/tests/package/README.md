@@ -27,4 +27,7 @@ They are grouped by what they hold the package to:
 vitest.config.ts runs it in the process lane by this path, and a change
 there would hold the move to a whole host run. Its load of every
 extension also holds `tools/declared-up-front.ts`, since a second load
-would cost every gate half a minute.
+would cost every gate half a minute. `asks-the-folder.ts` and
+`asks-the-folder-behind.ts` beside it are no tests. They are a module
+that asks the process its folder as it loads, and the load imports it
+to show that its count of such modules counts one.

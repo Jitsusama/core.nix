@@ -44,7 +44,7 @@ pub type Holds = BTreeMap<String, String>;
 const NAMED_MOST: usize = 6;
 
 /// The hypha a to-do's key names: what stands before its first colon.
-fn hypha_of(key: &str) -> &str {
+pub(super) fn hypha_of(key: &str) -> &str {
     key.split_once(':').map_or(key, |(hypha, _)| hypha)
 }
 
@@ -170,7 +170,7 @@ impl Acts {
         };
         let (ended, running): (Vec<&Done>, Vec<&Done>) = rests.partition(ended);
         let level = if running.is_empty() { 6 } else { 4 };
-        vec![
+        let mut lines = vec![
             format!(
                 "<6>a done of the person's rests for a session that has ended: {}",
                 named(&ended, now)
@@ -179,6 +179,10 @@ impl Acts {
                 "<{level}>a done resting for a session not ended: {}",
                 named(&running, now)
             ),
-        ]
+        ];
+        // And how many of his clears are owed their owner still
+        // (owner.rs), where owners are told.
+        lines.extend(self.owed_owners());
+        lines
     }
 }

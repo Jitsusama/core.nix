@@ -83,7 +83,10 @@ than fewer, longer ones.
   with how one a session asked for ends.
 - `piped.rs`: `mycelium attach --piped`, the end at a hold of a join
   carried through a pipe for a terminal on another machine, and
-  `mycelium attach --back`, which joins back a window that waits.
+  `mycelium attach --back`, which joins back a window that waits,
+  and the window's own half: it waits by a token, asks its node to
+  have it joined back, and joins through the stream that comes,
+  again while the session is held.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.
@@ -114,8 +117,9 @@ than fewer, longer ones.
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line
   asked of the worker socket where the process was told one.
-- `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
-  how a share gives its quest.
+- `sharing.rs`: what `mycelium share` and `mycelium unshare` take,
+  how a share gives its quest, and how long past its bound one
+  told to wait may take to answer.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,

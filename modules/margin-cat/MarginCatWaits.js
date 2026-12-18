@@ -158,7 +158,7 @@ function strides(to, up, out, how) {
 // goes backward to either. Where it `leaves` by that end, round by the
 // screen's edge (Comes.rounds), it waits so far short of it, its run-up.
 function ended(leg, from, faces) {
-    const way = leg.turns || leg.leaves ? 1 : -1;
+    const way = leg.turns || leg.leaves || leg.falls ? 1 : -1;
     const end = leg.gaps.length > 0
         ? Math.ceil(Math.max.apply(null, leg.gaps.map(gap => gap.to))) : leg.runs;
     const ahead = out => ((out - from) * way > 0 ? out : from);
@@ -364,7 +364,7 @@ function waits(to, chase) {
         };
         // At a column's end it stops its turn short, since turned to
         // face the window it's that much further on (Rounds.about).
-        const leaves = Boolean(chase.legs[0].leaves);
+        const leaves = Boolean(chase.legs[0].leaves || chase.legs[0].falls);
         const rim = end.way > 0 && !leaves ? end.x - Mail.TURNS : end.x;
         if (end.same) {
             // Where she'd be a square clear before it could come so far
@@ -386,8 +386,10 @@ function waits(to, chase) {
             const level = chase.over !== undefined
                 && Math.abs(chase.over - up) < Letters.SQUARE;
             const before = level && chase.her > to.now.puppy.x + Letters.SQUARE / 2;
+            // To the end it drops from it hurries, since she climbs (E6N55C, 2026-12-18).
             goes(before ? Math.min(rim, chase.her - Mail.OVER - Letters.SQUARE) : rim,
-                { lets: () => 0 });
+                { lets: () => 0, hurries: chase.legs[0].falls ? { out: 0, back: 0, pace }
+                    : undefined });
             faced(1);
         } else {
             // To a column's end it trots into its turn to the window.
@@ -398,7 +400,8 @@ function waits(to, chase) {
             }
             faced(-1, rounds ? Mail.TURNED.round : Mail.TURNED.spot);
         }
-        if (sat(to.now.puppy)) {
+        // At its top's end to drop from it stands: its drop is next (Leaps.drops).
+        if (sat(to.now.puppy) || chase.legs[0].falls) {
             return;
         }
         to.now.puppy = Object.assign({}, to.now.puppy, { waits: true });
