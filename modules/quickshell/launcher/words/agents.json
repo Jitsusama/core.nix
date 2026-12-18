@@ -827,6 +827,7 @@
         "ownCalls": "its own calls at list price, as its harness counts them by its machine's clock: no run or side call is in it",
         "ownWithin": "its harness counts no more {span} than {within}, which is inside it and whose count this is",
         "watchWithin": "this is what the spend watch says of today, which is inside it; no more is known of {span}",
+        "sessionMore": "this is what its session spent {span}; the spend watch counts less on its own hypha, so part was spent on another or on none",
         "ownNone": "its own calls cost nothing {span}, as its harness counts them; its runs and side calls aren't counted",
         "ownNoneCounted": "{count} of the rest say their own calls cost nothing {span}; their runs and side calls aren't counted",
         "spanHour": "this hour",

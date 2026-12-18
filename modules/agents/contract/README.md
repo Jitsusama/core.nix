@@ -955,9 +955,18 @@ On a cell's page as the daemon makes it today:
   address, and each says the hypha's figure, which a sum counts once
   and a page's costliest list once. A cell on another's hypha is read
   by its session's id, so a helper's spend is in its own figure and in
-  that hypha's cell's too. What a session spent on no hypha is in no
-  hypha's figure, so a cell read by hypha can say less than its
-  session spent, and what earlier sessions of a hypha spent on a
+  that hypha's cell's too. What a session spent on another hypha or
+  on none is in its id's figure and not in its own hypha's, so the
+  hypha's book can hold less of a span than the cell's session spent
+  over it. The cell then says its session's figure, a floor, "$12+",
+  on its page, in its row and in its drawer's Spent Today, and the
+  figure's drawer says that it is its session's and that the watch
+  counts less on its own hypha; half a cent apart is one amount, and
+  the hypha's. Without it a page said Today none over Its Own $3.98.
+  A sum over the cell still counts its hypha's figure: what its
+  session spent off its hypha may be another cell's hypha's, which the
+  sum counts there, so a sum can count less for a cell than its page
+  says. What earlier sessions of a hypha spent on a
   machine whose logs the watch isn't brought is in none. A cell whose
   session no book by session names is read by that id: it says none
   only where its session is trusted (a network's page, below) and,
