@@ -123,6 +123,34 @@ async fn a_cell_is_told_no_more_of_a_lane_it_ended_where_a_carry_took_it() {
     );
 }
 
+// A carry that failed leaves the lane on the machine it began on,
+// begun again there in another hold. Its end is asked of that
+// machine by the id the cell asked, and answered of that id, so the
+// end kept is of the lane as the book names it, and it is told no
+// more.
+#[tokio::test]
+async fn a_lane_begun_again_where_it_began_and_ended_there_is_told_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, terns) = sprouted_on_tern(dir.path()).await;
+    heard_in(&skiff, LANE, "tern", "0d0d0d0d");
+
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "tern",
+        "it ends where it began: {ended}"
+    );
+    assert_eq!(
+        asked_of(&terns).last().map(|(held, _)| held.as_str()),
+        Some("7e7e7e7e"),
+        "asked by the id its sprout was answered"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "ended where it began, in whatever hold, it is told to its cell no more"
+    );
+}
+
 // What the machine a lane moved to refuses is its own word, said as
 // that machine's after this node's words of the machine and hold it
 // asked, as a refusal from where a lane began is.
