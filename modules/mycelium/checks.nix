@@ -6951,14 +6951,17 @@ onLinux {
   # A machine this one made says in its own table what this one's says,
   # so its cells are open to the same, and a repository that builds such
   # a machine writes its table from one read of this machine's rather
-  # than a copy kept by hand. What stays here is cut by the rule the node
-  # answers by: a row beneath a word that stays, at any depth, and that
-  # word in each shape that opens with it, a shape or a source left with
-  # no word going whole. A shape that opens with a kind holds no word to
-  # stay, and a word that only looks like one that stays is kept.
+  # than a copy kept by hand. A unit that stays here is one this
+  # machine's node tells a made machine only what it judges that machine
+  # may be told, and a strictly fenced cell there nothing, so a row at
+  # or beneath a word that stays, at any depth and whichever list holds
+  # it here, is said under `fenced` and no other, once though two lists
+  # hold it, after the rows this machine says there. Every source is
+  # said whole, the word that stays in its shapes too, and a word that
+  # only looks like one that stays moves no row.
   mycelium-says-what-a-made-machine-may-sense =
     holds "mycelium-says-what-a-made-machine-may-sense"
-      "jitsusama.mycelium.madeSenses isn't the machine's three lists and sources as it says them where no word stays, says `sources` where the machine says none or every one is cut, keeps a row beneath a word that stays or that word in a shape, drops a row, a shape or a source no word that stays opens, or says `stays`."
+      "jitsusama.mycelium.madeSenses isn't the machine's three lists and sources as it says them where no word stays, says `sources` where the machine says none, leaves a row at or beneath a word that stays under `open` or `unfenced` or drops it, says it twice, moves a row no word that stays opens, cuts a source or a shape, or says `stays`."
       (
         let
           threads = {
@@ -7037,34 +7040,35 @@ onLinux {
               lines = [ "kestrel" ];
             };
           } == {
-            inherit (senses) open;
-            fenced = [ "threads/harbour-near" ];
+            inherit (senses) open sources;
+            fenced = [
+              "threads/harbour-near"
+              "threads/harbour/mentions"
+              "threads/harbour"
+              "threads/harbour/channels/C1"
+              "lines/kestrel"
+            ];
             unfenced = [ "changes/forge.example" ];
-            sources = {
-              threads = threads // {
-                units = [
-                  [
-                    [ "quay" ]
-                    [ "channels" ]
-                    "id"
-                  ]
-                  [ [ "harbour-near" ] ]
-                ];
-              };
-              inherit heads;
-            };
           }
         &&
           made {
             senses = {
               open = [ "lines/kestrel" ];
+              unfenced = [
+                "lines/kestrel"
+                "lines/kestrel/7"
+              ];
               sources = { inherit lines; };
             };
             stays.lines = [ "kestrel" ];
           } == {
             open = [ ];
-            fenced = [ ];
+            fenced = [
+              "lines/kestrel"
+              "lines/kestrel/7"
+            ];
             unfenced = [ ];
+            sources = { inherit lines; };
           }
       );
 
