@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod landed;
+
 /// When skiff's node kept the order of the carry asked at [`ASKED`].
 const ORDERED: &str = "2026-11-28T20:00:00.5Z";
 
@@ -58,6 +60,7 @@ fn read_by_kestrel(home: &Path) -> Vec<Move> {
         machine: "kestrel",
         made: &made,
         told: &home.join("told"),
+        landed: &home.join("landed-told"),
     };
     read(&held, hour())
 }
