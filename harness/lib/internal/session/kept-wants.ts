@@ -86,6 +86,13 @@ export interface KeptWant {
 	 * while that look stands to be answered.
 	 */
 	readonly look?: KeptLook;
+	/**
+	 * Which raising of its want it was last said as (wants.ts), where
+	 * its file or its carry says so: said again under it through a
+	 * start, it is the ask it was to whatever knows an ask by its
+	 * count. Read only by {@link readCounted} and a carry.
+	 */
+	readonly raised?: number;
 }
 
 /**
@@ -194,7 +201,20 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),
+		...countFrom(data.raised),
 	};
+}
+
+/** The count a kept want's entry says it was raised under, where it says one. */
+function countFrom(raised: unknown): { raised?: number } {
+	const counted = Number.isSafeInteger(raised) && Number(raised) > 0;
+	return counted ? { raised: Number(raised) } : {};
+}
+
+/** `want` with no count: what it says, apart from which raising said it. */
+function uncounted(want: KeptWant): KeptWant {
+	const { raised: _count, ...bare } = want;
+	return bare;
 }
 
 /** The look a kept question's entry names, where it names one whole. */
@@ -260,9 +280,22 @@ function keptOf(session: string, dir: string): Kept {
 
 /**
  * The wants `session`'s file says stand, none where it says none do;
- * nothing where it has no file, or one that can't be read.
+ * nothing where it has no file, or one that can't be read. Each is
+ * what it says alone: the count it was raised under is no part of an
+ * ask, and is read by {@link readCounted}.
  */
 export function readKept(
+	session: string,
+	dir = keptWantsDir(),
+): KeptWant[] | undefined {
+	return readCounted(session, dir)?.map(uncounted);
+}
+
+/**
+ * As {@link readKept}, each want with the count its file says it was
+ * last raised under, for whoever says it again under that count.
+ */
+export function readCounted(
 	session: string,
 	dir = keptWantsDir(),
 ): KeptWant[] | undefined {
@@ -405,6 +438,8 @@ export function writeKept(
  * it, each held and scrubbed as its line is. The look a question
  * was asked by is left out: whether that look stands where the
  * session lands is not known here, so the question is said there.
+ * The count it was raised under goes with it, a whole number or
+ * none, so it lands as the raising it was.
  */
 export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 	const carried: KeptWant[] = [];
@@ -429,6 +464,7 @@ export function carriedWants(list: unknown, now = Date.now()): KeptWant[] {
 			since: new Date(since).toISOString(),
 			...(parts === undefined ? {} : { parts }),
 			...(want.answered === true ? { answered: want.answered } : {}),
+			...countFrom(want.raised),
 		});
 	}
 	return carried;
