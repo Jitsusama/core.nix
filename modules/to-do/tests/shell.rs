@@ -451,10 +451,13 @@ fn left(told: &mpsc::Receiver<String>) -> Option<String> {
 fn the_journal_is_told_why_a_look_left_what_waits() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("looks/a1.json");
+    // Made as the case runs: a look three days old has gone quiet, so
+    // one of a fixed day never waits once that day is three days past.
+    let at = jiff::Timestamp::now();
     let look = |stands: &str| {
         format!(
             r#"{{"v":1,"id":"a1","kind":"page","title":"A Page",
-            "target":"https://example.com/a","at":"2026-12-17T07:40:00.000Z",{stands}}}"#
+            "target":"https://example.com/a","at":"{at}",{stands}}}"#
         )
     };
     fs::create_dir_all(dir.path().join("looks")).unwrap();
