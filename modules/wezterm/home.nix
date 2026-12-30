@@ -46,7 +46,7 @@ in
       # screen. They're the package modules/fonts/system.nix installs the
       # theme's monospaced face from, for every program, and the check
       # wezterm-finds-its-font-itself fails if the theme names another.
-      font_dirs = [ "${pkgs.nerd-fonts.monaspace}/share/fonts" ];
+      font_dirs = [ "${pkgs.nerd-fonts.monaspice}/share/fonts" ];
       font_size = macSize;
       padding = {
         left = space.xl;

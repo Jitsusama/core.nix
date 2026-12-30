@@ -61,7 +61,7 @@ let
     '';
   fonts = [
     (faces "fraunces-variable" fraunces "truetype/*'[SOFT,WONK,opsz,wght].ttf'")
-    (faces "monaspace-xenon" nerd-fonts.monaspace "opentype/NerdFonts/*/MonaspiceXeNerdFont-*.otf")
+    (faces "monaspace-xenon" nerd-fonts.monaspice "opentype/NerdFonts/*/MonaspiceXeNerdFont-*.otf")
     emoji
   ];
 in

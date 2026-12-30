@@ -28,7 +28,7 @@ let
       <?xml version="1.0"?>
       <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
       <fontconfig>
-        <dir>${pkgs.nerd-fonts.monaspace}/share/fonts</dir>
+        <dir>${pkgs.nerd-fonts.monaspice}/share/fonts</dir>
         <cachedir>cache</cachedir>
         ${extra}
       </fontconfig>
