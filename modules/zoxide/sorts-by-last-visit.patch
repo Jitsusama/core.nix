@@ -10,7 +10,7 @@ nothing changed, since every reader sorts again.
 
 --- a/src/cmd/cmd.rs
 +++ b/src/cmd/cmd.rs
-@@ -186,6 +186,10 @@
+@@ -186,6 +186,10 @@ pub struct Query {
      #[clap(long, short, conflicts_with = "interactive")]
      pub list: bool,
  
@@ -21,7 +21,7 @@ nothing changed, since every reader sorts again.
      /// Print score with results
      #[clap(long, short)]
      pub score: bool,
-@@ -199,6 +203,13 @@
+@@ -199,6 +203,13 @@ pub struct Query {
      pub base_dir: Option<String>,
  }
  
@@ -37,53 +37,52 @@ nothing changed, since every reader sorts again.
  #[clap(
 --- a/src/cmd/query.rs
 +++ b/src/cmd/query.rs
-@@ -80,7 +80,8 @@
+@@ -20,7 +20,8 @@ impl Query {
+ 
          let mut options = StreamOptions::new(now)
              .with_keywords(self.keywords.iter().map(|s| s.as_str()))
-             .with_exclude(config::exclude_dirs()?)
 -            .with_base_dir(self.base_dir.clone());
 +            .with_base_dir(self.base_dir.clone())
 +            .sort_by(self.sort_by);
          if !self.all {
-             let resolve_symlinks = config::resolve_symlinks();
-             options = options.with_exists(true).with_resolve_symlinks(resolve_symlinks);
+             options = options.with_exists(true).with_resolve_symlinks(config::resolve_symlinks());
+         }
 --- a/src/db/mod.rs
 +++ b/src/db/mod.rs
-@@ -170,6 +170,10 @@
-         self.with_dirs_mut(|dirs| dirs.sort_unstable_by(|dir1, dir2| dir1.path.cmp(&dir2.path)));
+@@ -252,6 +252,10 @@ impl<'a> Database<'a> {
+         self.dirs.sort_unstable_by(|dir1, dir2| dir1.path.cmp(&dir2.path));
      }
  
 +    pub fn sort_by_last_accessed(&mut self) {
-+        self.with_dirs_mut(|dirs| dirs.sort_unstable_by_key(|dir| dir.last_accessed));
++        self.dirs.sort_unstable_by_key(|dir| dir.last_accessed);
 +    }
 +
      pub fn sort_by_score(&mut self, now: Epoch) {
-         self.with_dirs_mut(|dirs| {
-             dirs.sort_unstable_by(|dir1: &Dir, dir2: &Dir| {
+         self.dirs.sort_unstable_by(|dir1, dir2| dir1.score(now).total_cmp(&dir2.score(now)));
+     }
 --- a/src/db/stream.rs
 +++ b/src/db/stream.rs
-@@ -5,6 +5,7 @@
- 
- use glob::Pattern;
+@@ -3,13 +3,18 @@ use std::ops::Range;
+ use std::path::Path;
+ use std::{fs, path};
  
 +use crate::cmd::Ordering;
  use crate::db::{Database, Dir, Epoch};
  use crate::util::{self, MONTH};
  
-@@ -16,7 +17,11 @@
- 
- impl<'a> Stream<'a> {
-     pub fn new(db: &'a mut Database, options: StreamOptions) -> Self {
--        db.sort_by_score(options.now);
-+        match options.sort_by {
-+            Ordering::Path => db.sort_by_path(),
-+            Ordering::Score => db.sort_by_score(options.now),
-+            Ordering::LastAccessed => db.sort_by_last_accessed(),
-+        }
-         let idxs = (0..db.dirs().len()).rev();
-         Stream { db, idxs, options }
-     }
-@@ -129,6 +134,9 @@
+ /// Yields matching directories from highest to lowest score, removing stale
+ /// ones.
+ pub fn stream<'a>(db: &mut Database<'a>, options: StreamOptions) -> impl Iterator<Item = Dir<'a>> {
+-    db.sort_by_score(options.now);
++    match options.sort_by {
++        Ordering::Path => db.sort_by_path(),
++        Ordering::Score => db.sort_by_score(options.now),
++        Ordering::LastAccessed => db.sort_by_last_accessed(),
++    }
+     let idxs = (0..db.dirs().len()).rev();
+     Stream { db, idxs, options }
+ }
+@@ -129,6 +134,9 @@ pub struct StreamOptions {
      /// Only return directories within this parent directory
      /// Does not check if the path exists
      base_dir: Option<String>,
@@ -93,7 +92,7 @@ nothing changed, since every reader sorts again.
  }
  
  impl StreamOptions {
-@@ -141,6 +149,7 @@
+@@ -140,6 +148,7 @@ impl StreamOptions {
              resolve_symlinks: false,
              ttl: now.saturating_sub(3 * MONTH),
              base_dir: None,
@@ -101,7 +100,7 @@ nothing changed, since every reader sorts again.
          }
      }
  
-@@ -172,6 +181,13 @@
+@@ -166,6 +175,13 @@ impl StreamOptions {
          self.base_dir = base_dir;
          self
      }
@@ -115,23 +114,22 @@ nothing changed, since every reader sorts again.
  }
  
  #[cfg(test)]
-@@ -208,4 +224,19 @@
-         let stream = Stream::new(db, options);
+@@ -207,4 +223,18 @@ mod tests {
+         let stream = Stream { db, idxs: (0..0).rev(), options };
          assert_eq!(is_match, stream.filter_by_keywords(path));
      }
 +
 +    #[test]
 +    fn last_accessed_lists_the_newest_first() {
-+        let db = &mut Database::new(PathBuf::new(), Vec::new(), |_| Vec::new(), false);
-+        db.add("/often", 100.0, 10);
-+        db.add("/lately", 1.0, 30);
-+        db.add("/once", 1.0, 20);
++        let dir = |path: &'static str, rank, last_accessed| Dir { path: path.into(), rank, last_accessed };
++        let db = &mut Database {
++            path: PathBuf::new(),
++            dirs: vec![dir("/often", 100.0, 10), dir("/lately", 1.0, 30), dir("/once", 1.0, 20)],
++            dirty: false,
++            exclude_dirs: Vec::new(),
++        };
 +        let options = StreamOptions::new(40).sort_by(Some(Ordering::LastAccessed));
-+        let mut stream = Stream::new(db, options);
-+        let mut paths = Vec::new();
-+        while let Some(dir) = stream.next() {
-+            paths.push(dir.path.to_string());
-+        }
++        let paths: Vec<String> = stream(db, options).map(|dir| dir.path.to_string()).collect();
 +        assert_eq!(paths, ["/lately", "/once", "/often"]);
 +    }
  }
