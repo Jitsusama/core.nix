@@ -89,7 +89,7 @@ index a6d90ded..9cc2a5ce 100644
                                  redraw_needed: false,
                              };
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index 17b151db..20a54677 100644
+index 143cba1c..c47df1fa 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
 @@ -1,7 +1,10 @@
@@ -113,7 +113,7 @@ index 17b151db..20a54677 100644
  
  impl WlrLayerShellHandler for State {
      fn shell_state(&mut self) -> &mut WlrLayerShellState {
-@@ -167,6 +170,15 @@ impl State {
+@@ -172,6 +175,15 @@ impl State {
                          self.niri.layer_shell_on_demand_focus = Some(layer.clone());
                      }
  
@@ -129,7 +129,7 @@ index 17b151db..20a54677 100644
                      // Check if the layer changed.
                      if mapped.take_recompute_rules_on_commit() {
                          let config = self.niri.config.borrow();
-@@ -267,7 +279,23 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -275,7 +287,23 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
              )
          });
  
@@ -154,7 +154,7 @@ index 17b151db..20a54677 100644
              for mapped in state.niri.mapped_layer_surfaces.values_mut() {
                  if mapped.surface().wl_surface() == surface {
                      if layer_changed {
-@@ -276,6 +304,9 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -284,6 +312,9 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
                      if asked_for_focus {
                          mapped.set_asked_for_focus_on_commit();
                      }
