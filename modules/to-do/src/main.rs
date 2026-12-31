@@ -717,7 +717,11 @@ impl Daemon {
         // after the read is heard; and before any watch toward a waited
         // file, which adds to these.
         self.watch_its_own();
-        let here = todo::in_folder(&self.paths.waiting).into_iter();
+        // Each file the last look read is looked for by its name too, so a
+        // listing taken as one is renamed over never loses it.
+        let known: BTreeSet<&str> = self.todos.iter().map(|t| t.file.as_str()).collect();
+        let known: Vec<&str> = known.into_iter().collect();
+        let here = todo::in_folder_knowing(&self.paths.waiting, &known).into_iter();
         let mut todos: Vec<ToDo> = here
             .map(|todo| todo.judged_at(|named| self.far.judges(named)))
             .collect();
