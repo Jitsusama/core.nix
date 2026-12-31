@@ -180,7 +180,8 @@ fn named_pid(unit: &str) -> Option<u32> {
 /// user manager, at `account` in the cgroup tree, a service of his
 /// session, or a unit in his app.slice but those `NOT_HIS` names and those
 /// `systemd-run` made, whose files are in `transient`. A launcher's
-/// `app-*.scope` is made as it's run too, and is his. An agent's Chrome
+/// `app-*.scope` is made as it's run too, and is his, as is niri's
+/// `niri-spawn-*.scope` for what it starts from a key or the shell. An agent's Chrome
 /// moves itself into a scope in his app.slice as his does, but its parent
 /// stays in the agents' or jobs' slice; one his terminal started is his
 /// terminal's, which an agent's there reads the same as, and isn't watched.
@@ -196,7 +197,9 @@ pub fn his_parent(parents: &str, account: &str, transient: &Path) -> bool {
                     // A run's own cgroups under it, a delegated one's,
                     // are the run's.
                     let unit = path.split('/').next().unwrap_or(path);
-                    let launched = unit.starts_with("app-")
+                    let launched = ["app-", "niri-spawn-"]
+                        .iter()
+                        .any(|prefix| unit.starts_with(prefix))
                         && Path::new(unit)
                             .extension()
                             .is_some_and(|ext| ext == "scope");
@@ -1206,6 +1209,7 @@ mod tests {
         for his in [
             "/init.scope",
             "/app.slice/app-niri-x-9.scope",
+            "/app.slice/niri-spawn-9.scope",
             "/app.slice/app-org.gnome.Nautilus-4.scope",
             "/app.slice/tuple.service",
             "/app.slice/tuple.service/delegated/x.scope",

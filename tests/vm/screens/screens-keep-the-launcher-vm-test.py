@@ -52,8 +52,11 @@ def test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_onc
     # counted, rather than the launcher looked at, since a repeat toggles it shut and the next
     # one open again, faster than a look sees. From the mark alone, as Keep Awake's are: read
     # whole, the journal once held fewer old lines at the second count and the case said -1.
+    # Since niri 26.12 the scope is niri-spawn-<pid>, naming no program, so every program niri
+    # starts while the chord is held is counted, and one the opening launcher starts through
+    # niri would read as a repeat.
     chords = screens.in_niri(f"journalctl --user --since @{since} -o cat")
-    chord = "Started app-niri-launcher\\x2dsay-"
+    chord = "Started niri-spawn-"
 
     def counted(read: str, said: str) -> int:
         """Count the journal's lines that open with what systemd said, once journald holds all."""
