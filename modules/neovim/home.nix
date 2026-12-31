@@ -167,13 +167,15 @@ in
 
   # nixpkgs' wrapper renames Neovim's entry "Neovim wrapper", which the
   # launcher would show as its name, so the wrapper's entry is given back
-  # its own name, keeping the command and the kinds of file it opens.
+  # its own name, keeping the command and the kinds of file it opens. Since
+  # 0.13 the entry carries Neovim's own reverse-domain id, so this one does
+  # too, to take its place.
   home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [
     (lib.hiPrio (
       pkgs.runCommandLocal "nvim-desktop" { } ''
         mkdir -p $out/share/applications
-        substitute ${config.programs.neovim.finalPackage}/share/applications/nvim.desktop \
-          $out/share/applications/nvim.desktop --replace-fail 'Name=Neovim wrapper' 'Name=Neovim'
+        substitute ${config.programs.neovim.finalPackage}/share/applications/org.neovim.nvim.desktop \
+          $out/share/applications/org.neovim.nvim.desktop --replace-fail 'Name=Neovim wrapper' 'Name=Neovim'
       ''
     ))
   ];

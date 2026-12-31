@@ -43,7 +43,7 @@ onLinux {
   neovim-is-named-neovim =
     let
       home = account workstation;
-      entry = "${home.home.path}/share/applications/nvim.desktop";
+      entry = "${home.home.path}/share/applications/org.neovim.nvim.desktop";
     in
     pkgs.runCommandLocal "neovim-is-named-neovim" { } ''
       grep -qx 'Name=Neovim' ${entry} || { echo "the entry is named $(grep '^Name=' ${entry})"; exit 1; }
