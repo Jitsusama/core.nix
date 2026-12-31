@@ -2,8 +2,8 @@ Renders each frame as late as it can and still make the next vblank, so
 a client's commit that comes after the last vblank is shown at the next
 one rather than a refresh later. The time left for rendering adapts to
 the vblanks it misses. Upstream's niri-wm/niri#4692 by Liam Dyer, commit
-d83adcab41c1560b3d23d49d7b6c0533ec799d08, made on niri 26.04 and the
-patches before it here.
+d83adcab41c1560b3d23d49d7b6c0533ec799d08, made on niri 26.04, carried to
+26.12 on the patches before it here.
 
 Unlike upstream, it's off unless NIRI_RENDER_DEADLINE=1 is in niri's
 environment as it starts, rather than on unless debug's
@@ -12,10 +12,10 @@ config: a config written for this niri still parses in one without it.
 render-deadline-action.patch turns it on and off while niri runs.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index beb5c59..7cce2b7 100644
+index 814b0674..09edbe4c 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -1846,6 +1846,11 @@ impl Tty {
+@@ -1899,6 +1899,11 @@ impl Tty {
          output_state.last_drm_sequence = Some(meta.sequence);
  
          output_state.frame_clock.presented(presentation_time);
@@ -27,7 +27,7 @@ index beb5c59..7cce2b7 100644
  
          if redraw_needed || output_state.unfinished_animations_remain {
              let vblank_frame = tracy_client::Client::running()
-@@ -2619,6 +2624,9 @@ impl Tty {
+@@ -2692,6 +2697,9 @@ impl Tty {
                          Some(refresh_interval(mode)),
                          surface.compositor.vrr_enabled(),
                      );
@@ -38,7 +38,7 @@ index beb5c59..7cce2b7 100644
                  }
              }
 diff --git a/src/lib.rs b/src/lib.rs
-index d516838..97a5193 100644
+index d5168386..97a51933 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -17,6 +17,7 @@ pub mod layer;
@@ -50,18 +50,18 @@ index d516838..97a5193 100644
  pub mod rubber_band;
  #[cfg(feature = "xdp-gnome-screencast")]
 diff --git a/src/niri.rs b/src/niri.rs
-index 8352340..1e4d82f 100644
+index 85f89ecf..57b34b25 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -151,6 +151,7 @@ use crate::protocols::mutter_x11_interop::MutterX11InteropManagerState;
+@@ -169,6 +169,7 @@ use crate::protocols::mutter_x11_interop::MutterX11InteropManagerState;
  use crate::protocols::output_management::OutputManagementManagerState;
- use crate::protocols::screencopy::{Screencopy, ScreencopyBuffer, ScreencopyManagerState};
- use crate::protocols::virtual_pointer::VirtualPointerManagerState;
+ use crate::protocols::screencopy::{Screencopy, ScreencopyManagerState};
+ use crate::protocols::xx_hotkey::XxHotkeyManagerState;
 +use crate::render_deadline::RenderDeadline;
  use crate::render_helpers::blur::BlurOptions;
  use crate::render_helpers::debug::push_opaque_regions;
  use crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement;
-@@ -217,6 +218,10 @@ pub struct WindowOpening {
+@@ -245,6 +246,10 @@ pub struct WindowOpening {
  pub struct Niri {
      pub config: Rc<RefCell<Config>>,
  
@@ -72,7 +72,7 @@ index 8352340..1e4d82f 100644
      /// Output config from the config file.
      ///
      /// This does not include transient output config changes done via IPC. It is only used when
-@@ -505,6 +510,7 @@ pub struct OutputState {
+@@ -590,6 +595,7 @@ pub struct OutputState {
      pub global: GlobalId,
      pub frame_clock: FrameClock,
      pub redraw_state: RedrawState,
@@ -80,7 +80,7 @@ index 8352340..1e4d82f 100644
      pub on_demand_vrr_enabled: bool,
      /// Whether power-off-monitor powered this output off by name.
      ///
-@@ -2689,6 +2695,8 @@ impl Niri {
+@@ -3224,6 +3230,8 @@ impl Niri {
          drop(config_);
          let mut niri = Self {
              config,
@@ -89,7 +89,7 @@ index 8352340..1e4d82f 100644
              config_file_output_config,
              config_file_watcher: None,
  
-@@ -3077,6 +3085,7 @@ impl Niri {
+@@ -3642,6 +3650,7 @@ impl Niri {
          let state = OutputState {
              global,
              redraw_state: RedrawState::Idle,
@@ -97,7 +97,7 @@ index 8352340..1e4d82f 100644
              on_demand_vrr_enabled: false,
              off_by_name: false,
              unfinished_animations_remain: false,
-@@ -3125,7 +3134,11 @@ impl Niri {
+@@ -3690,7 +3699,11 @@ impl Niri {
          self.reposition_outputs(None);
          self.gamma_control_manager_state.output_removed(output);
  
@@ -110,7 +110,7 @@ index 8352340..1e4d82f 100644
  
          match state.redraw_state {
              RedrawState::Idle => (),
-@@ -3959,18 +3972,73 @@ impl Niri {
+@@ -4605,18 +4618,73 @@ impl Niri {
      pub fn redraw_queued_outputs(&mut self, backend: &mut Backend) {
          let _span = tracy_client::span!("Niri::redraw_queued_outputs");
  
@@ -191,7 +191,7 @@ index 8352340..1e4d82f 100644
      pub fn render_pointer<R: NiriRenderer>(
          &self,
          renderer: &mut R,
-@@ -4913,6 +4981,7 @@ impl Niri {
+@@ -5694,6 +5762,7 @@ impl Niri {
  
          // Verify our invariant.
          let state = self.output_state.get_mut(output).unwrap();
@@ -201,7 +201,7 @@ index 8352340..1e4d82f 100644
              RedrawState::Queued | RedrawState::WaitingForEstimatedVBlankAndQueued(_)
 diff --git a/src/render_deadline.rs b/src/render_deadline.rs
 new file mode 100644
-index 0000000..356c196
+index 00000000..356c1965
 --- /dev/null
 +++ b/src/render_deadline.rs
 @@ -0,0 +1,333 @@

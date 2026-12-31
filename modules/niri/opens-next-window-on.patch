@@ -14,10 +14,10 @@ used once, a later one for the same app ID replaces it, and it's
 forgotten after 30 seconds or when its workspace goes.
 
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index 0be7596..a3551a8 100644
+index bead904d..49c7ef99 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
-@@ -262,6 +262,11 @@ pub enum Action {
+@@ -450,6 +450,11 @@ pub enum Action {
      UnsetWorkspaceName,
      #[knuffel(skip)]
      UnsetWorkSpaceNameByRef(#[knuffel(argument)] WorkspaceReference),
@@ -29,7 +29,7 @@ index 0be7596..a3551a8 100644
      FocusMonitorLeft,
      FocusMonitorRight,
      FocusMonitorDown,
-@@ -556,6 +561,10 @@ impl From<niri_ipc::Action> for Action {
+@@ -826,6 +831,10 @@ impl From<niri_ipc::Action> for Action {
              niri_ipc::Action::UnsetWorkspaceName {
                  reference: Some(reference),
              } => Self::UnsetWorkSpaceNameByRef(WorkspaceReference::from(reference)),
@@ -41,10 +41,10 @@ index 0be7596..a3551a8 100644
              niri_ipc::Action::FocusMonitorRight {} => Self::FocusMonitorRight,
              niri_ipc::Action::FocusMonitorDown {} => Self::FocusMonitorDown,
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 317f84b..2a9b314 100644
+index 04517ca8..a0e558f7 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -603,6 +603,24 @@ pub enum Action {
+@@ -890,6 +890,24 @@ pub enum Action {
          #[cfg_attr(feature = "clap", arg())]
          reference: Option<WorkspaceReferenceArg>,
      },
@@ -70,10 +70,10 @@ index 317f84b..2a9b314 100644
      FocusMonitorLeft {},
      /// Focus the monitor to the right.
 diff --git a/src/handlers/compositor.rs b/src/handlers/compositor.rs
-index f38b293..0c0d6fa 100644
+index 379e824a..729cafdf 100644
 --- a/src/handlers/compositor.rs
 +++ b/src/handlers/compositor.rs
-@@ -85,6 +85,7 @@ impl CompositorHandler for State {
+@@ -84,6 +84,7 @@ impl CompositorHandler for State {
                          window,
                          state,
                          activation_token_data,
@@ -81,7 +81,7 @@ index f38b293..0c0d6fa 100644
                      } = entry.remove();
  
                      window.on_commit();
-@@ -115,11 +116,16 @@ impl CompositorHandler for State {
+@@ -114,11 +115,16 @@ impl CompositorHandler for State {
                          let output =
                              output.filter(|o| self.niri.layout.monitor_for_output(o).is_some());
  
@@ -103,7 +103,7 @@ index f38b293..0c0d6fa 100644
  
                          (
                              rules,
-@@ -150,13 +156,16 @@ impl CompositorHandler for State {
+@@ -149,13 +155,16 @@ impl CompositorHandler for State {
                      // moment, that is here.
                      let is_floating = rules.compute_open_floating(toplevel);
  
@@ -128,10 +128,10 @@ index f38b293..0c0d6fa 100644
                      let activate = activate.unwrap_or_else(|| {
                          // Check the token timestamp again in case the window took a while between
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index ea86550..7a8a56a 100644
+index aea553af..b571de18 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -45,7 +45,8 @@ use crate::layout::ActivateWindow;
+@@ -43,7 +43,8 @@ use crate::layout::ActivateWindow;
  use crate::niri::{CastTarget, PopupGrabState, State};
  use crate::utils::transaction::Transaction;
  use crate::utils::{
@@ -141,7 +141,7 @@ index ea86550..7a8a56a 100644
  };
  use crate::window::{InitialConfigureState, ResolvedWindowRules, Unmapped, WindowRef};
  
-@@ -1033,10 +1034,18 @@ impl State {
+@@ -1097,10 +1098,18 @@ impl State {
      pub fn send_initial_configure(&mut self, toplevel: &ToplevelSurface) {
          let _span = tracy_client::span!("State::send_initial_configure");
  
@@ -160,7 +160,7 @@ index ea86550..7a8a56a 100644
  
          let config = self.niri.config.borrow();
          let rules = ResolvedWindowRules::compute(
-@@ -1056,11 +1065,16 @@ impl State {
+@@ -1120,11 +1129,16 @@ impl State {
              return;
          };
  
@@ -182,7 +182,7 @@ index ea86550..7a8a56a 100644
  
          // If not, check if we had an output set in the window rules.
          let mon = mon.or_else(|| {
-@@ -1118,14 +1132,17 @@ impl State {
+@@ -1182,14 +1196,17 @@ impl State {
          let is_floating = rules.compute_open_floating(toplevel);
  
          // Tell the surface the preferred size and bounds for its likely output.
@@ -209,10 +209,10 @@ index ea86550..7a8a56a 100644
          let mut is_pending_maximized = false;
          if let Some(ws) = ws {
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index bae7000..22423fa 100644
+index 7606eb6e..3795b819 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -1534,6 +1534,12 @@ impl State {
+@@ -1981,6 +1981,12 @@ impl State {
              Action::UnsetWorkSpaceNameByRef(reference) => {
                  self.niri.layout.unset_workspace_name(Some(reference));
              }
@@ -226,10 +226,10 @@ index bae7000..22423fa 100644
                  self.niri.layout.consume_into_column();
                  // This does not cause immediate focus or window size change, so warping mouse to
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 5c4dd63..8e4a323 100644
+index 1f5ca9ba..6d58e2e5 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
-@@ -1774,6 +1774,11 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1850,6 +1850,11 @@ impl<W: LayoutElement> Layout<W> {
          self.monitors_mut().find(|mon| &mon.output == output)
      }
  
@@ -242,10 +242,10 @@ index 5c4dd63..8e4a323 100644
          self.monitors().find(|monitor| {
              monitor.workspaces.iter().any(|ws| {
 diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
-index 53c0606..834178e 100644
+index 0a5a05c3..7f588f66 100644
 --- a/src/layout/monitor.rs
 +++ b/src/layout/monitor.rs
-@@ -375,6 +375,10 @@ impl<W: LayoutElement> Monitor<W> {
+@@ -376,6 +376,10 @@ impl<W: LayoutElement> Monitor<W> {
          &self.workspaces[self.active_workspace_idx]
      }
  
@@ -257,12 +257,12 @@ index 53c0606..834178e 100644
          self.workspaces.iter().find(|ws| {
              ws.name
 diff --git a/src/niri.rs b/src/niri.rs
-index 8cfc3be..f803b88 100644
+index 85c0ef6b..e9e0ed77 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -201,6 +201,10 @@ const HOLD_FIRST_FRAME_VARIABLE: &str = "NIRI_HOLD_FIRST_FRAME";
- // should be ~1.995 seconds.
- const FRAME_CALLBACK_THROTTLE: Option<Duration> = Some(Duration::from_millis(995));
+@@ -229,6 +229,10 @@ const FIRST_FRAME_HOLD: Duration = Duration::from_secs(5);
+ const HOLD_FIRST_FRAME_VARIABLE: &str = "NIRI_HOLD_FIRST_FRAME";
+ 
  
 +// How long OpenNextWindowOn waits for its window. A program asked to open one that never does
 +// shouldn't leave the next window with its app ID opening somewhere unasked, hours later.
@@ -271,7 +271,7 @@ index 8cfc3be..f803b88 100644
  pub struct Niri {
      pub config: Rc<RefCell<Config>>,
  
-@@ -256,6 +260,10 @@ pub struct Niri {
+@@ -284,6 +288,10 @@ pub struct Niri {
      // Windows which don't have a buffer attached yet.
      pub unmapped_windows: HashMap<WlSurface, Unmapped>,
  
@@ -282,7 +282,7 @@ index 8cfc3be..f803b88 100644
      /// Layer surfaces which don't have a buffer attached yet.
      pub unmapped_layer_surfaces: HashSet<WlSurface>,
  
-@@ -2285,6 +2293,24 @@ impl State {
+@@ -2753,6 +2761,24 @@ fn reset_damage_tracker_if_changed(
  }
  
  impl Niri {
@@ -307,7 +307,7 @@ index 8cfc3be..f803b88 100644
      pub fn new(
          config: Rc<RefCell<Config>>,
          event_loop: LoopHandle<'static, State>,
-@@ -2576,6 +2602,7 @@ impl Niri {
+@@ -3116,6 +3142,7 @@ impl Niri {
              sorted_outputs: Vec::default(),
              output_state: HashMap::new(),
              unmapped_windows: HashMap::new(),
@@ -316,10 +316,10 @@ index 8cfc3be..f803b88 100644
              mapped_layer_surfaces: HashMap::new(),
              root_surface: HashMap::new(),
 diff --git a/src/tests/client.rs b/src/tests/client.rs
-index 7776b6a..d21fed4 100644
+index 09236e0d..82ee84aa 100644
 --- a/src/tests/client.rs
 +++ b/src/tests/client.rs
-@@ -373,6 +373,10 @@ impl Window {
+@@ -564,6 +564,10 @@ impl Window {
          self.xdg_toplevel.set_title(title.to_owned());
      }
  
@@ -331,10 +331,16 @@ index 7776b6a..d21fed4 100644
          let start = self.configures_looked_at;
          self.configures_looked_at = self.configures_received.len();
 diff --git a/src/tests/window_opening.rs b/src/tests/window_opening.rs
-index 43b8834..a20c14e 100644
+index 08180710..92b06af6 100644
 --- a/src/tests/window_opening.rs
 +++ b/src/tests/window_opening.rs
-@@ -8,6 +8,9 @@ use super::*;
+@@ -4,10 +4,15 @@ use insta::assert_snapshot;
+ use niri_config::Config;
+ use rayon::iter::{IntoParallelIterator, ParallelIterator};
+ 
++use smithay::backend::input::InputTime;
++
+ use super::*;
  use crate::layout::LayoutElement as _;
  use crate::utils::spawning::store_and_increase_nofile_rlimit;
  use crate::utils::with_toplevel_role;
@@ -344,7 +350,7 @@ index 43b8834..a20c14e 100644
  
  #[test]
  fn simple_no_workspaces() {
-@@ -891,3 +894,74 @@ post-map configures:
+@@ -890,3 +895,76 @@ post-map configures:
      let _guard = settings.bind_to_scope();
      assert_snapshot!(snapshot);
  }
@@ -387,7 +393,7 @@ index 43b8834..a20c14e 100644
 +    // A window on the first workspace, then the one below it focused.
 +    open_with_app_id(&mut f, id, "first", "first");
 +    let asked = workspace_of(&mut f, "first");
-+    f.niri_state().do_action(Action::FocusWorkspaceDown, false);
++    f.niri_state().do_action(Action::FocusWorkspaceDown(false), false, InputTime::now());
 +    let focused = f.niri().layout.active_workspace().unwrap().id();
 +    assert_ne!(asked, focused);
 +
@@ -399,6 +405,7 @@ index 43b8834..a20c14e 100644
 +            reference: WorkspaceReference::Id(asked.get()),
 +        },
 +        false,
++        InputTime::now(),
 +    );
 +    open_with_app_id(&mut f, id, "spawned.1", "spawned");
 +    assert_eq!(workspace_of(&mut f, "spawned"), asked);
@@ -415,12 +422,13 @@ index 43b8834..a20c14e 100644
 +            reference: WorkspaceReference::Id(asked.get()),
 +        },
 +        false,
++        InputTime::now(),
 +    );
 +    open_with_app_id(&mut f, id, "spawned.3", "other");
 +    assert_eq!(workspace_of(&mut f, "other"), focused);
 +}
 diff --git a/src/window/unmapped.rs b/src/window/unmapped.rs
-index d1918f5..d3167f1 100644
+index d1918f5a..d3167f11 100644
 --- a/src/window/unmapped.rs
 +++ b/src/window/unmapped.rs
 @@ -5,6 +5,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;

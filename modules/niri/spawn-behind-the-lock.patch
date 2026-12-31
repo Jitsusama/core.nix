@@ -38,3 +38,30 @@ is still refused while locked, as before.
                  let _ = tx.send_blocking(());
              });
  
+diff --git a/src/ipc/server.rs b/src/ipc/server.rs
+index a40663b7..11521c34 100644
+--- a/src/ipc/server.rs
++++ b/src/ipc/server.rs
+@@ -398,7 +398,21 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
+                 state.niri.advance_animations();
+                 // This action didn't come from an input, so just use the current time.
+                 let time = InputTime::now();
+-                state.do_action(action, false, time);
++                // A program started over the socket while the session is
++                // locked opens behind the lock, which keeps the keyboard
++                // and is all that's drawn, so it starts rather than being
++                // dropped. It's given no activation token, so its window
++                // can't ask for the focus it would have once unlocked.
++                // Every other action is still refused while locked.
++                match action {
++                    niri_config::Action::Spawn(command) if state.niri.is_locked() => {
++                        state.spawner.spawn(command, None);
++                    }
++                    niri_config::Action::SpawnSh(command) if state.niri.is_locked() => {
++                        state.spawner.spawn_sh(command, None);
++                    }
++                    action => state.do_action(action, false, time),
++                }
+                 let _ = tx.send_blocking(());
+             });
+ 

@@ -15,10 +15,10 @@ It is a few numbers, said only while a view is held, so no layout is
 sent again for it. It adds no setting. Ours, made on the rest.
 
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 6421ad5..79a0d11 100644
+index 2d686caa..7bff9dca 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -1712,6 +1712,23 @@ pub enum Event {
+@@ -2085,6 +2085,23 @@ pub enum Event {
          /// Id of the new active window, if any.
          active_window_id: Option<u64>,
      },
@@ -43,7 +43,7 @@ index 6421ad5..79a0d11 100644
      WindowsChanged {
          /// The new window configuration.
 diff --git a/src/animation/mod.rs b/src/animation/mod.rs
-index 7fa1a24..a4516e5 100644
+index 7fa1a243..a4516e58 100644
 --- a/src/animation/mod.rs
 +++ b/src/animation/mod.rs
 @@ -339,6 +339,11 @@ impl Animation {
@@ -59,10 +59,10 @@ index 7fa1a24..a4516e5 100644
          self.start_time
      }
 diff --git a/src/ipc/client.rs b/src/ipc/client.rs
-index 7be8ac7..050814d 100644
+index 83649975..29adddb9 100644
 --- a/src/ipc/client.rs
 +++ b/src/ipc/client.rs
-@@ -447,6 +447,18 @@ pub fn handle_msg(mut msg: Msg, json: bool) -> anyhow::Result<()> {
+@@ -463,6 +463,18 @@ pub fn handle_msg(mut msg: Msg, json: bool, print_request: bool) -> anyhow::Resu
                               active window changed to {active_window_id:?}"
                          );
                      }
@@ -82,10 +82,10 @@ index 7be8ac7..050814d 100644
                          println!("Windows changed: {windows:?}");
                      }
 diff --git a/src/ipc/server.rs b/src/ipc/server.rs
-index ba96569..10dabd4 100644
+index dae9aa12..832bfc91 100644
 --- a/src/ipc/server.rs
 +++ b/src/ipc/server.rs
-@@ -52,6 +52,9 @@ pub struct IpcServer {
+@@ -53,6 +53,9 @@ pub struct IpcServer {
      /// When the animation each window's last sent layout said moves its tile began, on the
      /// monotonic clock, so a layout goes out again when another begins but not as it runs.
      tile_animations_began: RefCell<HashMap<u64, (TileAnimation, Duration)>>,
@@ -95,7 +95,7 @@ index ba96569..10dabd4 100644
  }
  
  struct ClientCtx {
-@@ -114,6 +117,7 @@ impl IpcServer {
+@@ -115,6 +118,7 @@ impl IpcServer {
              event_streams: Rc::new(RefCell::new(Vec::new())),
              event_stream_state: Rc::new(RefCell::new(EventStreamState::default())),
              tile_animations_began: RefCell::new(HashMap::new()),
@@ -103,7 +103,7 @@ index ba96569..10dabd4 100644
          })
      }
  
-@@ -621,6 +625,7 @@ impl State {
+@@ -626,6 +630,7 @@ impl State {
  
      pub fn ipc_refresh_layout(&mut self) {
          self.ipc_refresh_workspaces();
@@ -111,7 +111,7 @@ index ba96569..10dabd4 100644
          self.ipc_refresh_windows();
          self.ipc_refresh_overview();
      }
-@@ -724,6 +729,49 @@ impl State {
+@@ -729,6 +734,49 @@ impl State {
          }
      }
  
@@ -162,10 +162,10 @@ index ba96569..10dabd4 100644
          let Some(server) = &self.niri.ipc_server else {
              return;
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index b8e6b54..62a66c5 100644
+index fa71b816..67fe7895 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
-@@ -2295,6 +2295,31 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2343,6 +2343,31 @@ impl<W: LayoutElement> ScrollingSpace<W> {
          self.column_x(self.active_column_idx) + self.view_offset.current()
      }
  
@@ -198,10 +198,10 @@ index b8e6b54..62a66c5 100644
          self.column_x(self.active_column_idx) + self.view_offset.target()
      }
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
-index c78a10b..ba364f5 100644
+index 6e224eb9..09a9fa45 100644
 --- a/src/layout/workspace.rs
 +++ b/src/layout/workspace.rs
-@@ -1873,6 +1873,16 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1902,6 +1902,16 @@ impl<W: LayoutElement> Workspace<W> {
          self.scrolling.insert_hint_area(position)
      }
  

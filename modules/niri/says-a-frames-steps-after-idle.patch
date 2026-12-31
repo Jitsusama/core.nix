@@ -12,10 +12,10 @@ of frames says nothing. It adds no setting; the tty backend alone says
 it, since only it knows when a frame reaches the screen.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 7cce2b79..e1b04257 100644
+index 09edbe4c..a6d90ded 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -68,6 +68,7 @@ use crate::niri::{Niri, RedrawState, State};
+@@ -69,6 +69,7 @@ use crate::niri::{Niri, RedrawState, State};
  use crate::render_helpers::debug::draw_damage;
  use crate::render_helpers::renderer::AsGlesRenderer;
  use crate::render_helpers::{resources, shaders, RenderCtx, RenderTarget};
@@ -23,7 +23,7 @@ index 7cce2b79..e1b04257 100644
  use crate::utils::{get_monotonic_time, is_laptop_panel, logical_output, PanelOrientation};
  
  mod gamut;
-@@ -1845,6 +1846,13 @@ impl Tty {
+@@ -1898,6 +1899,13 @@ impl Tty {
          }
          output_state.last_drm_sequence = Some(meta.sequence);
  
@@ -37,7 +37,7 @@ index 7cce2b79..e1b04257 100644
          output_state.frame_clock.presented(presentation_time);
          if let Some(refresh) = refresh_interval {
              output_state
-@@ -1919,6 +1927,7 @@ impl Tty {
+@@ -1948,6 +1956,7 @@ impl Tty {
          target_presentation_time: Duration,
      ) -> RenderResult {
          let span = tracy_client::span!("Tty::render");
@@ -45,7 +45,7 @@ index 7cce2b79..e1b04257 100644
  
          let mut rv = RenderResult::Skipped;
  
-@@ -2031,6 +2040,15 @@ impl Tty {
+@@ -2064,6 +2073,15 @@ impl Tty {
                      match drm_compositor.queue_frame(data) {
                          Ok(()) => {
                              let output_state = niri.output_state.get_mut(output).unwrap();
@@ -78,18 +78,18 @@ index f96475c8..f94097cc 100644
          if presentation_time.is_zero() {
              // Not interested in these.
 diff --git a/src/niri.rs b/src/niri.rs
-index e5662426..d2e3bf26 100644
+index 24a1df04..58f5747c 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -172,6 +172,7 @@ use crate::ui::hotkey_overlay::HotkeyOverlay;
+@@ -191,6 +191,7 @@ use crate::ui::hotkey_overlay::HotkeyOverlay;
  use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
  use crate::ui::screen_transition::{self, ScreenTransition};
  use crate::ui::screenshot_ui::{OutputScreenshot, ScreenshotUi, ScreenshotUiRenderElement};
 +use crate::utils::frame_steps::FrameSteps;
  use crate::utils::refresh_pacer::RefreshPacer;
  use crate::utils::scale::{closest_representable_scale, guess_monitor_scale};
- use crate::utils::spawning::{CHILD_DISPLAY, CHILD_ENV};
-@@ -554,6 +555,27 @@ pub struct OutputState {
+ use crate::utils::spawning::{self, CHILD_DISPLAY, CHILD_ENV};
+@@ -640,6 +641,27 @@ pub struct OutputState {
      screen_transition: Option<ScreenTransition>,
      /// Damage tracker used for the debug damage visualization.
      pub debug_damage_tracker: OutputDamageTracker,
@@ -117,7 +117,7 @@ index e5662426..d2e3bf26 100644
  }
  
  #[derive(Debug, Default)]
-@@ -3102,6 +3124,8 @@ impl Niri {
+@@ -3675,6 +3697,8 @@ impl Niri {
              first_frame_shown: !self.holding_first_frames,
              screen_transition: None,
              debug_damage_tracker: OutputDamageTracker::from_output(&output),
@@ -126,7 +126,7 @@ index e5662426..d2e3bf26 100644
          };
          let rv = self.output_state.insert(output.clone(), state);
          assert!(rv.is_none(), "output was already tracked");
-@@ -3959,14 +3983,13 @@ impl Niri {
+@@ -4613,14 +4637,13 @@ impl Niri {
      /// Schedules an immediate redraw on all outputs if one is not already scheduled.
      pub fn queue_redraw_all(&mut self) {
          for state in self.output_state.values_mut() {
@@ -143,7 +143,7 @@ index e5662426..d2e3bf26 100644
      }
  
      pub fn redraw_queued_outputs(&mut self, backend: &mut Backend) {
-@@ -5049,6 +5072,9 @@ impl Niri {
+@@ -5851,6 +5874,9 @@ impl Niri {
              }
          }
  
@@ -299,10 +299,10 @@ index 00000000..939a9be5
 +    }
 +}
 diff --git a/src/utils/mod.rs b/src/utils/mod.rs
-index ecc90f0f..f1da535b 100644
+index 44b7c67c..c1cc441b 100644
 --- a/src/utils/mod.rs
 +++ b/src/utils/mod.rs
-@@ -36,6 +36,7 @@ use wayland_backend::server::Credentials;
+@@ -37,6 +37,7 @@ use wayland_backend::server::Credentials;
  use crate::handlers::KdeDecorationsModeState;
  use crate::niri::ClientState;
  

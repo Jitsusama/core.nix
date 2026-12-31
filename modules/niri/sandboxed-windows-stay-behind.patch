@@ -29,10 +29,10 @@ token. It adds no setting, since a sandbox's connection is what
 decides it.
 
 diff --git a/src/handlers/compositor.rs b/src/handlers/compositor.rs
-index da24b4c..2f505bf 100644
+index 3598b04d..d80f4c11 100644
 --- a/src/handlers/compositor.rs
 +++ b/src/handlers/compositor.rs
-@@ -21,7 +21,7 @@ use smithay::{delegate_compositor, delegate_shm};
+@@ -20,7 +20,7 @@ use smithay::wayland::shm::{ShmHandler, ShmState};
  use super::xdg_shell::add_mapped_toplevel_pre_commit_hook;
  use crate::handlers::XDG_ACTIVATION_TOKEN_TIMEOUT;
  use crate::layout::{ActivateWindow, AddWindowTarget, LayoutElement as _};
@@ -41,7 +41,7 @@ index da24b4c..2f505bf 100644
  use crate::utils::transaction::Transaction;
  use crate::utils::{is_mapped, send_scale_transform};
  use crate::window::{InitialConfigureState, Mapped, ResolvedWindowRules, Unmapped};
-@@ -92,6 +92,32 @@ impl CompositorHandler for State {
+@@ -91,6 +91,32 @@ impl CompositorHandler for State {
  
                      let toplevel = window.toplevel().expect("no X11 support");
  
@@ -74,7 +74,7 @@ index da24b4c..2f505bf 100644
                      let (
                          rules,
                          width,
-@@ -158,16 +184,20 @@ impl CompositorHandler for State {
+@@ -157,16 +183,20 @@ impl CompositorHandler for State {
                      let is_floating = rules.compute_open_floating(toplevel);
  
                      // Figure out if we should activate the window. One a workspace was asked
@@ -105,7 +105,7 @@ index da24b4c..2f505bf 100644
                      let activate = activate.unwrap_or_else(|| {
                          // Check the token timestamp again in case the window took a while between
                          // requesting activation and mapping.
-@@ -186,8 +216,10 @@ impl CompositorHandler for State {
+@@ -185,8 +215,10 @@ impl CompositorHandler for State {
                          }
                      });
  
@@ -117,19 +117,22 @@ index da24b4c..2f505bf 100644
                          // Only consider the parent if we configured the window for the same
                          // output.
 diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
-index e56104e..31e8632 100644
+index eddae86c..a1170982 100644
 --- a/src/handlers/mod.rs
 +++ b/src/handlers/mod.rs
-@@ -86,7 +86,7 @@ use smithay::{
- pub use crate::handlers::xdg_shell::KdeDecorationsModeState;
+@@ -79,7 +79,10 @@ use crate::input::click_grab::ClickGrab;
+ use crate::input::has_bind_shadowing_xx_hotkey;
  use crate::layout::workspace::WorkspaceId;
- use crate::layout::ActivateWindow;
--use crate::niri::{DndIcon, NewClient, State};
-+use crate::niri::{client_id_is_restricted, client_is_restricted, DndIcon, NewClient, State};
+ use crate::layout::{ActivateWindow, LayoutElement};
+-use crate::niri::{ClientState, DndIcon, LockState, NewClient, State};
++use crate::niri::{
++    client_id_is_restricted, client_is_restricted, ClientState, DndIcon, LockState, NewClient,
++    State,
++};
  use crate::protocols::ext_workspace::{self, ExtWorkspaceHandler, ExtWorkspaceManagerState};
  use crate::protocols::foreign_toplevel::{
      self, ForeignToplevelHandler, ForeignToplevelManagerState,
-@@ -827,12 +827,26 @@ delegate_gamma_control!(State);
+@@ -902,12 +905,26 @@ impl GammaControlHandler for State {
  
  struct UrgentOnlyMarker;
  
@@ -156,7 +159,7 @@ index e56104e..31e8632 100644
          // Tokens without a serial are urgency-only. This is not specified, but it seems to be the
          // common client behavior.
          //
-@@ -878,10 +892,16 @@ impl XdgActivationHandler for State {
+@@ -973,10 +990,22 @@ impl XdgActivationHandler for State {
          token_data: XdgActivationTokenData,
          surface: WlSurface,
      ) {
@@ -169,14 +172,20 @@ index e56104e..31e8632 100644
          if token_data.timestamp.elapsed() < XDG_ACTIVATION_TOKEN_TIMEOUT {
              if let Some((mapped, _)) = self.niri.layout.find_window_and_output_mut(&surface) {
                  let window = mapped.window.clone();
--                if token_data.user_data.get::<UrgentOnlyMarker>().is_some() {
-+                if sandboxed || token_data.user_data.get::<UrgentOnlyMarker>().is_some() {
-                     mapped.set_urgent(true);
-                     self.niri.queue_redraw_all();
-                 } else {
-@@ -889,7 +909,12 @@ impl XdgActivationHandler for State {
-                     self.niri.layer_shell_on_demand_focus = None;
-                     self.niri.queue_redraw_all();
+-                match mapped.rules().on_xdg_activate {
++                // A sandbox's token or window is marked urgent at most, whatever its rules say.
++                let rule = if sandboxed {
++                    Some(niri_config::OnXdgActivate::SetUrgent)
++                } else {
++                    mapped.rules().on_xdg_activate
++                };
++                match rule {
+                     Some(niri_config::OnXdgActivate::Ignore) => {}
+                     Some(niri_config::OnXdgActivate::SetUrgent) => {
+                         mapped.set_urgent(true);
+@@ -998,7 +1027,12 @@ impl XdgActivationHandler for State {
+                         }
+                     }
                  }
 -            } else if let Some(unmapped) = self.niri.unmapped_windows.get_mut(&surface) {
 +            } else if let Some(unmapped) = self
@@ -189,19 +198,19 @@ index e56104e..31e8632 100644
              }
          }
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index d25ded1..7d36d46 100644
+index d706e250..44a9f3ca 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -42,7 +42,7 @@ use crate::input::resize_grab::ResizeGrab;
- use crate::input::touch_resize_grab::TouchResizeGrab;
- use crate::input::{PointerOrTouchStartData, DOUBLE_CLICK_TIME};
+@@ -40,7 +40,7 @@ use crate::input::move_grab::MoveGrab;
+ use crate::input::resize_grab::ResizeGrab;
+ use crate::input::{AnyStartData, DOUBLE_CLICK_TIME};
  use crate::layout::ActivateWindow;
 -use crate::niri::{CastTarget, PopupGrabState, State};
 +use crate::niri::{client_is_restricted, CastTarget, PopupGrabState, State, WindowOpening};
  use crate::utils::transaction::Transaction;
  use crate::utils::{
      get_monotonic_time, output_matches_name, send_scale_transform, update_tiled_state,
-@@ -628,7 +628,13 @@ impl XdgShellHandler for State {
+@@ -692,7 +692,13 @@ impl XdgShellHandler for State {
  
              let window = mapped.window.clone();
  
@@ -216,7 +225,7 @@ index d25ded1..7d36d46 100644
                  if Some(&requested_output) != current_output {
                      self.niri.layout.move_to_output(
                          Some(&window),
-@@ -1040,10 +1046,27 @@ impl State {
+@@ -1104,10 +1110,27 @@ impl State {
  
          // A workspace asked for this window's app ID (OpenNextWindowOn) goes before every rule,
          // so the window opens there from its first frame rather than being moved after.
@@ -249,10 +258,10 @@ index d25ded1..7d36d46 100644
          let Some(unmapped) = self.niri.unmapped_windows.get_mut(toplevel.wl_surface()) else {
              error!("window must be present in unmapped_windows in send_initial_configure()");
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index cd61c59..0588f3f 100644
+index b6c9d7f3..b76e7558 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
-@@ -1280,6 +1280,24 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1321,6 +1321,24 @@ impl<W: LayoutElement> Layout<W> {
          }
      }
  
@@ -278,11 +287,11 @@ index cd61c59..0588f3f 100644
          match &self.monitor_set {
              MonitorSet::Normal { ref monitors, .. } => {
 diff --git a/src/niri.rs b/src/niri.rs
-index 1e4d82f..e566242 100644
+index 57b34b25..c39a364b 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -6952,6 +6952,30 @@ impl ClientData for ClientState {
-     fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+@@ -8593,6 +8593,30 @@ impl ClientState {
+     }
  }
  
 +/// Whether a client connected through a security context, as a sandbox's does, and so must never
@@ -309,6 +318,6 @@ index 1e4d82f..e566242 100644
 +        .unwrap_or(false)
 +}
 +
- /// The output a window's own surface was last drawn on, or none where no output's last frame
- /// held it, as each render keeps it.
- fn primary_output(mapped: &Mapped) -> Option<Output> {
+ fn scale_relocate_crop<E: Element>(
+     elem: E,
+     output_scale: Scale<f64>,
