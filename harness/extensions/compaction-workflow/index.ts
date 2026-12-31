@@ -162,12 +162,14 @@ import {
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { registerAsItGoes } from "./as-it-goes.ts";
 import { askAtSettle } from "./at-settle.ts";
+import { claudeCodeProvider } from "./claude-code-summary.ts";
 import { ceilingTokens } from "./context-ceiling.ts";
 import { conversationProvider } from "./conversation.ts";
 import { registerFirstHead } from "./head.ts";
 import { registerCompactionHost } from "./host.ts";
 import { idleTimer } from "./idle.ts";
 import { lastEndOfKept } from "./last-end.ts";
+import { ratesOf } from "./listed-rates.ts";
 import {
 	compactionFailureNotice,
 	compactionNotice,
@@ -400,16 +402,13 @@ function floorTokens(): number {
 function pricesOf(ctx: ExtensionContext): CompactionPrices | undefined {
 	const model = ctx.model;
 	if (!model) return undefined;
-	const cache = cachePrices(
-		model.cost,
-		model.api,
-		process.env.PI_CACHE_RETENTION,
-	);
+	const rates = ratesOf(model, ctx.modelRegistry);
+	const cache = cachePrices(rates, model.api, process.env.PI_CACHE_RETENTION);
 	if (!cache) return undefined;
 	return {
 		readPrice: cache.readPrice / TOKENS_PER_PRICE_UNIT,
 		writePrice: cache.writePrice / TOKENS_PER_PRICE_UNIT,
-		outputPrice: model.cost.output / TOKENS_PER_PRICE_UNIT,
+		outputPrice: rates.output / TOKENS_PER_PRICE_UNIT,
 	};
 }
 
@@ -458,11 +457,13 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 	// and a warm both send the request as it went.
 	registerAsItGoes(pi);
 	const conversation = conversationProvider(pi, { taken: lastEndOfKept });
+	registerFirstHead(pi);
+	// After the first head, so the transcript it keeps is the one sent.
+	const claudeCode = claudeCodeProvider(pi);
 	const host = registerCompactionHost(pi, {
-		providers: [conversation, piSummaryProvider(pi)],
+		providers: [conversation, claudeCode, piSummaryProvider(pi)],
 		expectedOutputTokens: () => summaryOutput ?? DEFAULT_SUMMARY_OUTPUT_TOKENS,
 	});
-	registerFirstHead(pi);
 	// The turn that paid the first prompt stays in the parent log.
 	pi.events.on(ROLLOVER_CARRY, (data) =>
 		carryFirstPrompt(data, firstTurnTokens),

@@ -289,7 +289,7 @@ function plan(request: CompactionRequest, sent: SentRequest | null): Planned {
  * The output the window leaves room for beside the conversation, or
  * nothing when the model does not say how large its window is.
  */
-function windowRoom(
+export function windowRoom(
 	request: CompactionRequest,
 	model: Model<Api>,
 ): number | undefined {
@@ -303,7 +303,7 @@ function windowRoom(
  * takes, thinking included, but never less than a floor nor more than
  * the summary is allowed anyway.
  */
-function neededRoom(request: CompactionRequest): number {
+export function neededRoom(request: CompactionRequest): number {
 	return Math.min(
 		request.maxSummaryTokens,
 		Math.max(MIN_SUMMARY_ROOM_TOKENS, 2 * request.expectedOutputTokens),
@@ -427,7 +427,7 @@ type Tail =
  * the reply to it and any tool results since. The first has to be that
  * reply, or the request is not the one this conversation continues.
  */
-function unsentMessages(
+export function unsentMessages(
 	branch: readonly SessionEntry[],
 	leafId: string | null,
 ): Tail {
