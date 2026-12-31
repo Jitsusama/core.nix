@@ -25,10 +25,10 @@ rest, by a launcher's line reading "asking for keys" whose frame's
 render began at once. It adds no setting. Ours, made on the rest.
 
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index 20a54677..de2994eb 100644
+index c47df1fa..58bfab55 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
-@@ -172,10 +172,29 @@ impl State {
+@@ -177,10 +177,29 @@ impl State {
  
                      // The first new buffer after a quiet spell, taken now its fence has
                      // signalled, waits for the frame that carries it (utils/layer_wake.rs).
@@ -59,7 +59,7 @@ index 20a54677..de2994eb 100644
                          }
                      }
  
-@@ -280,20 +299,15 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -288,20 +307,15 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
          });
  
          // A new buffer is stamped as the client commits it, before niri waits on its fence. It's
