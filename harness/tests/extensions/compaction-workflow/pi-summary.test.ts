@@ -157,6 +157,18 @@ describe("pi's summariser as a provider", () => {
 		expect(thinking).toBe("high");
 	});
 
+	it("streams through the model registry, which knows extension APIs", async () => {
+		compact.mockResolvedValue({ summary: "s", usage: {} });
+		const streamSimple = vi.fn().mockReturnValue("stream");
+		const base = request();
+		Object.assign(base.ctx.modelRegistry, { streamSimple });
+		await piSummaryProvider(pi).write(base, new AbortController().signal);
+
+		const streamFn = compact.mock.calls[0]?.[7];
+		expect(streamFn(model, "context", "options")).toBe("stream");
+		expect(streamSimple).toHaveBeenCalledWith(model, "context", "options");
+	});
+
 	it("answers a failure rather than rejecting when pi's summariser throws", async () => {
 		compact.mockRejectedValue(new Error("summarization failed"));
 		expect(

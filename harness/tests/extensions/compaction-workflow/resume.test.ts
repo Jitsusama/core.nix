@@ -1481,6 +1481,32 @@ describe("resuming from the log a run another runtime owed", () => {
 		}
 	});
 
+	it("waits for nothing, and says nothing, on a reload mid-run whose last ask is settled", async () => {
+		const written: string[] = [];
+		const spy = vi
+			.spyOn(process.stderr, "write")
+			.mockImplementation((chunk: string | Uint8Array) => {
+				written.push(String(chunk));
+				return true;
+			});
+		vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+		try {
+			const now = Date.now();
+			const { calls } = await startOn(
+				[...owing(now), settledEntry(now - 7700)],
+				"reload",
+				{ isIdle: () => false },
+			);
+			await vi.advanceTimersByTimeAsync(61_000);
+
+			expect(calls.sendUserMessage).toEqual([]);
+			expect(written).toEqual([]);
+		} finally {
+			vi.useRealTimers();
+			spy.mockRestore();
+		}
+	});
+
 	it("resumes though a message waits to go, which only a run delivers", async () => {
 		const { calls } = await startOn(owing(), "reload", {
 			hasPendingMessages: () => true,

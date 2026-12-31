@@ -182,6 +182,19 @@ pub fn of(item: &Value, quest: &str) -> Option<ToDo> {
 /// Every to-do in `folder`'s files, in the order of their names; a file
 /// that can't be read holds none, as one being replaced.
 pub fn in_folder(folder: &Path) -> Vec<ToDo> {
+    in_folder_knowing(folder, &[])
+}
+
+/// Every to-do in `folder`'s files, as `in_folder` reads them, with each
+/// file `known` names (a quest's file, by its stem) looked for by its
+/// name too. A listing taken while a file in it is renamed over can leave
+/// that file out on btrfs (about one in a hundred, on a loaded machine),
+/// so a file the last look found would read as gone, and its to-dos with
+/// it: a done kept for one was let go and its check run again, to be
+/// taken back when it failed. A file looked for by its name is found
+/// whichever side of the rename the look falls on, and one that is truly
+/// gone is found by neither.
+pub fn in_folder_knowing(folder: &Path, known: &[&str]) -> Vec<ToDo> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };
@@ -190,6 +203,14 @@ pub fn in_folder(folder: &Path) -> Vec<ToDo> {
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|e| e == "json"))
         .collect();
+    // A name that is no plain file name is no file of this folder's.
+    let plain = |stem: &&&str| !stem.is_empty() && !stem.contains('/') && !stem.starts_with('.');
+    for stem in known.iter().filter(plain) {
+        let path = folder.join(format!("{stem}.json"));
+        if !files.contains(&path) && path.is_file() {
+            files.push(path);
+        }
+    }
     files.sort();
     files
         .iter()
@@ -251,6 +272,22 @@ pub fn seconds(iso: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_known_file_is_read_once_and_a_gone_one_not_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |quest: &str| {
+            format!(r#"{{"v":2,"quest":"{quest}","items":[{{"id":"a","title":"A"}}]}}"#)
+        };
+        fs::write(dir.path().join("Q-1.json"), file("Q-1")).unwrap();
+        let keys = |known: &[&str]| -> Vec<String> {
+            in_folder_knowing(dir.path(), known)
+                .into_iter()
+                .map(|todo| todo.key)
+                .collect()
+        };
+        assert_eq!(keys(&["Q-1", "Q-2", "../Q-1", ""]), ["Q-1:a"]);
+    }
 
     #[test]
     fn each_signal_is_read_from_its_words() {

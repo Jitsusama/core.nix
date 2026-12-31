@@ -200,6 +200,49 @@ export const PASS_AFTER_MS = 5 * 60_000;
  */
 export const KEEPS_LINE_FOR_MS = 5 * 60_000;
 
+/**
+ * Whether nothing the queue could wait on is running: no job, no VM and
+ * no daemon build. No run is then due to hand memory back, so waiting
+ * can only wait on what the machine's other programs hold, which no
+ * ending frees. A job booked past what such a machine ever has free sat
+ * waiting for 19 builds on a 7 GiB laptop on 30 December, every one
+ * booked at 4 GiB with 2.4 GiB available and nothing running, so none
+ * could start and none could end to free room.
+ */
+export function nothingRuns(jobs: readonly Job[], room: Room): boolean {
+	return (
+		room.vms === 0 &&
+		(room.builds ?? []).length === 0 &&
+		!jobs.some((job) => job.started !== undefined && !job.answered)
+	);
+}
+
+/**
+ * Whether a job's booking fits the memory left, less what running jobs
+ * have yet to take. A job that has waited on memory past
+ * {@link PASS_AFTER_MS} with nothing running ({@link nothingRuns}) fits
+ * anyway, one at a time, since the next turn then sees it running: the
+ * wait has shown the room won't come, so the line moves. Only a job
+ * booked no higher than its kind's standing estimate does, a guess a
+ * small machine can be under; one measured or judged larger, as a whole
+ * evaluation, keeps waiting for room. A machine only briefly short
+ * still waits the five minutes. The pressure and
+ * CPU holds still apply before this is asked.
+ */
+function fitsIn(
+	jobs: readonly Job[],
+	room: Room,
+	growing: number,
+	now: number,
+): (job: Job) => boolean {
+	const alone = nothingRuns(jobs, room);
+	return (job) =>
+		room.availableGib - growing >= needsGibOf(job) ||
+		(alone &&
+			needsGibOf(job) <= NEEDS_GIB[job.kind] &&
+			memoryWaitedMs(job, now) > PASS_AFTER_MS);
+}
+
 /** Which of the jobs behind it a job holds back. */
 type Holds = (job: Job) => boolean;
 
@@ -398,9 +441,11 @@ function memoryWaitedMs(job: Job, now: number): number {
  * 34: an `elsewhere run` is marked sent no longer, since core.nix
  * deleted the program (f9813c8b) and a run of it is made here; one a
  * session on older code still marks sent skips the CPU hold as every
- * sent job does, and waits on memory as other work does.
+ * sent job does, and waits on memory as other work does. 35: a job
+ * starts whatever its booking when nothing runs here ({@link nothingRuns}),
+ * which older code held for room no ending could free.
  */
-export const RULES_VERSION = 34;
+export const RULES_VERSION = 35;
 
 /**
  * The job to start now, if any: the first waiting in order that its
@@ -428,7 +473,7 @@ export function nextTurn(
 	if (floorsBusy(room)) return undefined;
 	const { growing, vmsHere, vmsElsewhere, settling, builds, quick, walks } =
 		standing(jobs, room, now, rules);
-	const fits = (job: Job) => room.availableGib - growing >= needsGibOf(job);
+	const fits = fitsIn(jobs, room, growing, now);
 	const waiting = waitingInOrder(jobs, now, awaited, first);
 	const fetching = fetchingMain(jobs, now);
 	// Quick work passes older work, one job at a time: it ends in seconds,
@@ -571,7 +616,7 @@ export function judgeWaits(
 	}
 	const { growing, vmsHere, vmsElsewhere, settling, builds, quick, walks } =
 		standing(jobs, room, now, rules);
-	const fits = (job: Job) => room.availableGib - growing >= needsGibOf(job);
+	const fits = fitsIn(jobs, room, growing, now);
 	const fetching = fetchingMain(jobs, now);
 	const passes = (job: Job) =>
 		waiting.some(

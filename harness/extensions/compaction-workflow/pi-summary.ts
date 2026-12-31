@@ -106,7 +106,10 @@ export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
 					kinds === undefined ? focus : focusNamingKind(focus, kinds),
 					signal,
 					pi.getThinkingLevel(),
-					undefined,
+					// Through the registry, since the global streamer knows
+					// no API an extension registered, such as Claude Code's.
+					(streamModel, context, options) =>
+						ctx.modelRegistry.streamSimple(streamModel, context, options),
 					undefined,
 					undefined,
 					undefined,
