@@ -162,6 +162,7 @@ import {
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { registerAsItGoes } from "./as-it-goes.ts";
 import { askAtSettle } from "./at-settle.ts";
+import { claudeCodeProvider } from "./claude-code-summary.ts";
 import { ceilingTokens } from "./context-ceiling.ts";
 import { conversationProvider } from "./conversation.ts";
 import { registerFirstHead } from "./head.ts";
@@ -458,11 +459,13 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 	// and a warm both send the request as it went.
 	registerAsItGoes(pi);
 	const conversation = conversationProvider(pi, { taken: lastEndOfKept });
+	registerFirstHead(pi);
+	// After the first head, so the transcript it keeps is the one sent.
+	const claudeCode = claudeCodeProvider(pi);
 	const host = registerCompactionHost(pi, {
-		providers: [conversation, piSummaryProvider(pi)],
+		providers: [conversation, claudeCode, piSummaryProvider(pi)],
 		expectedOutputTokens: () => summaryOutput ?? DEFAULT_SUMMARY_OUTPUT_TOKENS,
 	});
-	registerFirstHead(pi);
 	// The turn that paid the first prompt stays in the parent log.
 	pi.events.on(ROLLOVER_CARRY, (data) =>
 		carryFirstPrompt(data, firstTurnTokens),

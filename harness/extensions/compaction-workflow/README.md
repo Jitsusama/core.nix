@@ -535,8 +535,10 @@ message_stop" alone, and each fell to a compaction on the spot that
 kept somebody waiting up to a minute; the provider next down is slower
 and dearer than a second try.
 
-Two ship here. `conversation` (precedence 100) writes from the cached
-conversation, below. `pi` (precedence 1000) calls pi's own summariser,
+Three ship here. `conversation` (precedence 100) writes from the cached
+conversation, below. `claude-code` (precedence 110) does the same for a
+session on a Claude Code model, ahead as well as on the spot, below.
+`pi` (precedence 1000) calls pi's own summariser,
 on the spot only, since it needs pi's preparation of the compaction.
 It differs from letting pi compact in that contributions are kept and
 the attempt is recorded. Another extension adds a provider by calling
@@ -800,6 +802,31 @@ is one pi writes with no extension: that compaction names no kind and
 moves nothing, nothing else is asked in its place, and the next
 compaction asks again.
 
+## The Claude Code Provider
+
+A session on a Claude Code model never builds the Anthropic request
+`conversation` splices: Claude Code makes its own request in its own
+process, so pi's payload hook never fires and `conversation` declines
+every such model. Until `claude-code-summary.ts`, each of those
+sessions' compactions waited on pi's summariser on the spot: all 37 in
+the three days to 30 December 2026, none written ahead.
+
+It keeps the transcript the session last handed the model, as pi's
+`context_with_system` hook gives it after the first head is put back,
+and asks for the summary by sending that transcript again with the
+reply, any tool results since, and the same closing instruction,
+through the model registry, which routes it to Claude Code. Claude
+Code marks its breakpoints for an hour's cache, so the prefix is read
+back from cache and the model sees every token it summarises. It asks
+with no session id, since Claude Code keeps a warm process for each
+session and a summary sent through it would leave the session's next
+turn a history it never had; the one-shot process it gets reads the
+same cache. It declines what `conversation` declines (an overflow,
+nothing sent, a changed model, a cache that may have expired, a
+session that moved on, too little of the window), and the kept
+transcript lives only in the process, so the first compaction after a
+reload or a restart goes to `pi`.
+
 ## Contributions
 
 Another extension can add to whichever summary is written through
@@ -943,6 +970,8 @@ and keeps sessions its own way:
   a compaction.
 - `conversation.ts`: the `conversation` provider, the summary written
   from the cached conversation.
+- `claude-code-summary.ts`: the `claude-code` provider, the summary
+  of a Claude Code session written from the transcript it last sent.
 - `kind.ts`: the kind of work a summary names for a session that may
   be moved up: which are asked, the line read off the reply, and the
   kind said once the compaction lands.
