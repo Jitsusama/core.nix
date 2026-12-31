@@ -42,7 +42,11 @@ judgement, which is why this is a skill and not a script.
    builds on this lock's nixpkgs, so a nixpkgs that breaks it fails its
    checks here, and step 3 fixes it in this branch with the rest.
 
-3. **Fix what breaks.** Evaluate before building anything:
+3. **Fix what breaks.** Follow the `meet-a-new-upstream` skill
+   ([its steps][meet]) for every package core patches whose version the
+   lock moved: list every place each is changed, on every machine, read
+   what its release brought, and judge each patch by what it is for, not
+   by whether it applies. Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
    renamed package or an assertion. For each break:
    - Read why upstream changed it, in the nixpkgs or home-manager commit
@@ -147,6 +151,7 @@ is gated by `changed-checks` alone where `merge-net needs` names no VM
 test ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
+[meet]: ../meet-a-new-upstream/SKILL.md
 [kernel]: ../../../docs/kernel.md
 [machines]: ../../../docs/machines.md
 [net]: ../../../docs/net.md
