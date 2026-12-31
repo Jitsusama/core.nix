@@ -32,7 +32,12 @@ model's under `hardware/<model>/` (the XPS 14's `kernel/local.nix`,
 `kernel/next.nix` and `camera/camera.nix`, the Surface Laptop 4's
 `nixos.nix`), each in its own order. Search for the package's name and for
 `patches`, `kernelPatches`, `overrideAttrs`, `postPatch` and
-`substituteInPlace` across `modules/` and `hardware/`, and read the lists
+`substituteInPlace` across `modules/` and `hardware/`, and for what core
+reads from inside the package: a file under its `share/` it rewrites, or a
+private header a plugin compiles against. Neovim 0.13 renamed its desktop
+entry to `org.neovim.nvim.desktop`, which the neovim module rewrote by its
+old name, and Qt 6.12 made private a call the shell's heap reader made.
+Read the lists
 that apply them, in the order they apply. Write the list down with each
 entry's purpose, in a word, taken from its header or the comment beside
 it. A later build failure in a list you never read is the costliest way
@@ -103,7 +108,9 @@ watch waits for the end. When one appears, read why (`nix log` on the
 derivation), go back to step 3 for the change at fault, and check the
 same kind of change on every other machine before building again. A
 dependency failure is not a cause: find the one derivation whose builder
-failed.
+failed. A test failing in core's own code, where the change moved nothing
+it reads, is first checked against main: a fix for a flaky test may have
+landed there since the branch was cut, and merging main in takes it.
 
 ## 6. Say What Changed, Change by Change
 
