@@ -8,11 +8,14 @@ series posted as 20261019095655.3501 (patches 1 to 4), in order:
 4ab4fb32bfbb drm/xe: Split the bo shrinker into purgeable and non-purgea
 f4e86e1f5ab5 drm/xe: Update non-purgeable shrinker batch size based on a
 
+7.3.11 took the first of them, 846f333b3e0b, as a stable fix, so it is
+left out here; the other three are rebased onto 7.3.11, where the
+device's sysfs file has gained a unique ID's group above them.
+
 diff --git a/drivers/gpu/drm/xe/Kconfig.profile b/drivers/gpu/drm/xe/Kconfig.profile
-index e07517d..23045ed 100644
 --- a/drivers/gpu/drm/xe/Kconfig.profile
 +++ b/drivers/gpu/drm/xe/Kconfig.profile
-@@ -74,3 +74,15 @@ config DRM_XE_ENABLE_SCHEDTIMEOUT_LIMIT
+@@ -74,3 +74,15 @@
  	  to apply to applicable user. For elevated user, all above MIN
  	  and MAX values will apply when this configuration is enable to
  	  apply limitation. By default limitation is applied.
@@ -29,10 +32,9 @@ index e07517d..23045ed 100644
 +	  GPU idling and writeback to be reclaimed, in favour of purgeable
 +	  ones and other kernel caches.
 diff --git a/drivers/gpu/drm/xe/xe_bo.c b/drivers/gpu/drm/xe/xe_bo.c
-index 93554c3..92d6294 100644
 --- a/drivers/gpu/drm/xe/xe_bo.c
 +++ b/drivers/gpu/drm/xe/xe_bo.c
-@@ -446,9 +446,9 @@ static void xe_ttm_tt_account_add(struct xe_device *xe, struct ttm_tt *tt)
+@@ -446,9 +446,9 @@
  	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
  
  	if (xe_tt->purgeable)
@@ -44,7 +46,7 @@ index 93554c3..92d6294 100644
  }
  
  static void xe_ttm_tt_account_subtract(struct xe_device *xe, struct ttm_tt *tt)
-@@ -456,9 +456,9 @@ static void xe_ttm_tt_account_subtract(struct xe_device *xe, struct ttm_tt *tt)
+@@ -456,9 +456,9 @@
  	struct xe_ttm_tt *xe_tt = container_of(tt, struct xe_ttm_tt, ttm);
  
  	if (xe_tt->purgeable)
@@ -56,7 +58,7 @@ index 93554c3..92d6294 100644
  }
  
  static bool xe_ttm_bo_is_imported(struct ttm_buffer_object *tbo)
-@@ -974,11 +974,11 @@ static void xe_bo_set_purgeable_shrinker(struct xe_bo *bo,
+@@ -974,11 +974,11 @@
  	if (!xe_tt->purgeable && new_state == XE_MADV_PURGEABLE_DONTNEED) {
  		xe_tt->purgeable = true;
  		/* Transfer pages from shrinkable to purgeable count */
@@ -71,10 +73,9 @@ index 93554c3..92d6294 100644
  }
  
 diff --git a/drivers/gpu/drm/xe/xe_device_sysfs.c b/drivers/gpu/drm/xe/xe_device_sysfs.c
-index a73e0e9..457b2cd 100644
 --- a/drivers/gpu/drm/xe/xe_device_sysfs.c
 +++ b/drivers/gpu/drm/xe/xe_device_sysfs.c
-@@ -14,6 +14,7 @@
+@@ -15,6 +15,7 @@
  #include "xe_pcode_api.h"
  #include "xe_pcode.h"
  #include "xe_pm.h"
@@ -82,7 +83,7 @@ index a73e0e9..457b2cd 100644
  
  /**
   * DOC: Xe device sysfs
-@@ -30,6 +31,12 @@
+@@ -31,6 +32,12 @@
   *
   * lb_voltage_regulator_version - Voltage regulator version provisioned by late
   * binding. Exposed only if supported by the device.
@@ -95,8 +96,8 @@ index a73e0e9..457b2cd 100644
   */
  
  static ssize_t
-@@ -264,11 +271,54 @@ static const struct attribute_group auto_link_downgrade_attr_group = {
- 	.attrs = auto_link_downgrade_attrs,
+@@ -294,11 +301,54 @@
+ 	.attrs = device_uid_attrs,
  };
  
 +static ssize_t
@@ -151,7 +152,6 @@ index a73e0e9..457b2cd 100644
  		ret = devm_device_add_group(dev, &vram_attr_group);
  		if (ret)
 diff --git a/drivers/gpu/drm/xe/xe_shrinker.c b/drivers/gpu/drm/xe/xe_shrinker.c
-index deb4378..772dab9 100644
 --- a/drivers/gpu/drm/xe/xe_shrinker.c
 +++ b/drivers/gpu/drm/xe/xe_shrinker.c
 @@ -14,13 +14,30 @@
@@ -186,7 +186,7 @@ index deb4378..772dab9 100644
   * @pm_worker: Worker to wake up the device if required.
   */
  struct xe_shrinker {
-@@ -28,7 +45,10 @@ struct xe_shrinker {
+@@ -28,7 +45,10 @@
  	rwlock_t lock;
  	long shrinkable_pages;
  	long purgeable_pages;
@@ -197,7 +197,7 @@ index deb4378..772dab9 100644
  	struct work_struct pm_worker;
  };
  
-@@ -38,19 +58,23 @@ static struct xe_shrinker *to_xe_shrinker(struct shrinker *shrink)
+@@ -38,19 +58,23 @@
  }
  
  /**
@@ -225,21 +225,10 @@ index deb4378..772dab9 100644
  	write_unlock(&shrinker->lock);
  }
  
-@@ -113,6 +137,9 @@ static int __xe_shrinker_walk(struct xe_shrinker *shrinker,
- 				continue;
- 
- 			lret = xe_bo_shrink(ctx, ttm_bo, flags, scanned);
-+			/* Like the TTM LRU walk, skip bos we can't shrink now. */
-+			if (lret == -EBUSY)
-+				continue;
- 			if (lret < 0) {
- 				ret = lret;
- 				goto out;
-@@ -170,6 +197,41 @@ static int xe_shrinker_walk(struct xe_shrinker *shrinker,
- 	return ret;
+@@ -174,22 +198,67 @@
  }
  
-+static unsigned long
+ static unsigned long
 +xe_shrinker_count_purgeable(struct shrinker *shrink, struct shrink_control *sc)
 +{
 +	struct xe_shrinker *shrinker = to_xe_shrinker(shrink);
@@ -274,10 +263,10 @@ index deb4378..772dab9 100644
 + * reclaimed without writeback or GPU idling, so shrinking them is cheap
 + * enough that the core default batch size is fine.
 + */
- static unsigned long
++static unsigned long
  xe_shrinker_count(struct shrinker *shrink, struct shrink_control *sc)
  {
-@@ -177,16 +239,26 @@ xe_shrinker_count(struct shrinker *shrink, struct shrink_control *sc)
+ 	struct xe_shrinker *shrinker = to_xe_shrinker(shrink);
  	unsigned long num_pages;
  	bool can_backup = !!(sc->gfp_mask & __GFP_FS);
  
@@ -311,7 +300,7 @@ index deb4378..772dab9 100644
  
  	return num_pages ? num_pages : SHRINK_EMPTY;
  }
-@@ -198,8 +270,7 @@ xe_shrinker_count(struct shrinker *shrink, struct shrink_control *sc)
+@@ -201,8 +270,7 @@
   * If bo shrinking needs an rpm reference and we don't have it (yet),
   * that bo will be skipped anyway.
   */
@@ -321,7 +310,7 @@ index deb4378..772dab9 100644
  {
  	struct xe_device *xe = shrinker->xe;
  
-@@ -207,17 +278,29 @@ static bool xe_shrinker_runtime_pm_get(struct xe_shrinker *shrinker, bool force,
+@@ -210,63 +278,52 @@
  	    !ttm_backup_bytes_avail())
  		return false;
  
@@ -336,56 +325,35 @@ index deb4378..772dab9 100644
  	return __xe_shrinker_runtime_pm_get(shrinker);
  }
  
+-static unsigned long xe_shrinker_scan(struct shrinker *shrink, struct shrink_control *sc)
 +static unsigned long xe_shrinker_scan_purgeable(struct shrinker *shrink,
 +						struct shrink_control *sc)
-+{
-+	struct xe_shrinker *shrinker = to_xe_shrinker(shrink);
-+	struct ttm_operation_ctx ctx = {
-+		.interruptible = false,
-+		.no_wait_gpu = ttm_bo_shrink_avoid_wait(),
-+	};
-+	unsigned long nr_to_scan = sc->nr_to_scan, nr_scanned = 0, freed = 0;
-+	struct xe_bo_shrink_flags shrink_flags = {
-+		.purge = true,
-+	};
-+
-+	xe_shrinker_walk(shrinker, &ctx, shrink_flags, nr_to_scan, &nr_scanned, &freed);
-+
-+	sc->nr_scanned = nr_scanned;
-+
-+	return nr_scanned ? freed : SHRINK_STOP;
-+}
-+
- static unsigned long xe_shrinker_scan(struct shrinker *shrink, struct shrink_control *sc)
  {
  	struct xe_shrinker *shrinker = to_xe_shrinker(shrink);
-@@ -225,45 +308,22 @@ static unsigned long xe_shrinker_scan(struct shrinker *shrink, struct shrink_con
+ 	struct ttm_operation_ctx ctx = {
  		.interruptible = false,
  		.no_wait_gpu = ttm_bo_shrink_avoid_wait(),
  	};
 -	unsigned long nr_to_scan, nr_scanned = 0, freed = 0;
 +	unsigned long nr_to_scan = sc->nr_to_scan, nr_scanned = 0, freed = 0;
  	struct xe_bo_shrink_flags shrink_flags = {
--		.purge = true,
-+		.purge = false,
- 		/* Don't request writeback without __GFP_IO. */
- 		.writeback = !ctx.no_wait_gpu && (sc->gfp_mask & __GFP_IO),
+ 		.purge = true,
+-		/* Don't request writeback without __GFP_IO. */
+-		.writeback = !ctx.no_wait_gpu && (sc->gfp_mask & __GFP_IO),
  	};
- 	bool runtime_pm;
+-	bool runtime_pm;
 -	bool purgeable;
 -	bool can_backup = !!(sc->gfp_mask & __GFP_FS);
- 
+-
 -	nr_to_scan = sc->nr_to_scan;
-+	/* Might need runtime PM to access backed-up or CCS-compressed data. */
-+	runtime_pm = xe_shrinker_runtime_pm_get(shrinker);
- 
+-
 -	read_lock(&shrinker->lock);
 -	purgeable = !!shrinker->purgeable_pages;
 -	read_unlock(&shrinker->lock);
 -
 -	/* Might need runtime PM. Try to wake early if it looks like it. */
 -	runtime_pm = xe_shrinker_runtime_pm_get(shrinker, false, nr_to_scan, can_backup);
--
+ 
 -	if (purgeable && nr_scanned < nr_to_scan)
 -		xe_shrinker_walk(shrinker, &ctx, shrink_flags,
 -				 nr_to_scan, &nr_scanned, &freed);
@@ -394,24 +362,44 @@ index deb4378..772dab9 100644
  	sc->nr_scanned = nr_scanned;
 -	if (nr_scanned >= nr_to_scan || !can_backup)
 -		goto out;
--
+ 
 -	/* If we didn't wake before, try to do it now if needed. */
 -	if (!runtime_pm)
 -		runtime_pm = xe_shrinker_runtime_pm_get(shrinker, true, 0, can_backup);
--
++	return nr_scanned ? freed : SHRINK_STOP;
++}
+ 
 -	shrink_flags.purge = false;
--
++static unsigned long xe_shrinker_scan(struct shrinker *shrink, struct shrink_control *sc)
++{
++	struct xe_shrinker *shrinker = to_xe_shrinker(shrink);
++	struct ttm_operation_ctx ctx = {
++		.interruptible = false,
++		.no_wait_gpu = ttm_bo_shrink_avoid_wait(),
++	};
++	unsigned long nr_to_scan = sc->nr_to_scan, nr_scanned = 0, freed = 0;
++	struct xe_bo_shrink_flags shrink_flags = {
++		.purge = false,
++		/* Don't request writeback without __GFP_IO. */
++		.writeback = !ctx.no_wait_gpu && (sc->gfp_mask & __GFP_IO),
++	};
++	bool runtime_pm;
++
++	/* Might need runtime PM to access backed-up or CCS-compressed data. */
++	runtime_pm = xe_shrinker_runtime_pm_get(shrinker);
+ 
 -	xe_shrinker_walk(shrinker, &ctx, shrink_flags,
 -			 nr_to_scan, &nr_scanned, &freed);
--
--	sc->nr_scanned = nr_scanned;
++	xe_shrinker_walk(shrinker, &ctx, shrink_flags, nr_to_scan, &nr_scanned, &freed);
+ 
+ 	sc->nr_scanned = nr_scanned;
 -out:
  	xe_shrinker_runtime_pm_put(shrinker, runtime_pm);
 +
  	return nr_scanned ? freed : SHRINK_STOP;
  }
  
-@@ -283,11 +343,47 @@ static void xe_shrinker_fini(struct drm_device *drm, void *arg)
+@@ -286,12 +343,48 @@
  
  	xe_assert(shrinker->xe, !shrinker->shrinkable_pages);
  	xe_assert(shrinker->xe, !shrinker->purgeable_pages);
@@ -422,7 +410,7 @@ index deb4378..772dab9 100644
  	kfree(shrinker);
  }
  
-+/**
+ /**
 + * xe_shrinker_non_purgeable_seeks() - Get the non-purgeable shrinker seeks
 + * @shrinker: Pointer to the struct xe_shrinker.
 + *
@@ -456,10 +444,11 @@ index deb4378..772dab9 100644
 +	return 0;
 +}
 +
- /**
++/**
   * xe_shrinker_create() - Create an xe per-device shrinker
   * @xe: Pointer to the xe device.
-@@ -301,8 +397,15 @@ int xe_shrinker_create(struct xe_device *xe)
+  *
+@@ -304,8 +397,15 @@
  	if (!shrinker)
  		return -ENOMEM;
  
@@ -476,7 +465,7 @@ index deb4378..772dab9 100644
  		kfree(shrinker);
  		return -ENOMEM;
  	}
-@@ -310,10 +413,18 @@ int xe_shrinker_create(struct xe_device *xe)
+@@ -313,10 +413,18 @@
  	INIT_WORK(&shrinker->pm_worker, xe_shrinker_pm);
  	shrinker->xe = xe;
  	rwlock_init(&shrinker->lock);
@@ -496,7 +485,6 @@ index deb4378..772dab9 100644
  
  	return drmm_add_action_or_reset(&xe->drm, xe_shrinker_fini, shrinker);
 diff --git a/drivers/gpu/drm/xe/xe_shrinker.h b/drivers/gpu/drm/xe/xe_shrinker.h
-index 5132ae5..4b3c736 100644
 --- a/drivers/gpu/drm/xe/xe_shrinker.h
 +++ b/drivers/gpu/drm/xe/xe_shrinker.h
 @@ -9,8 +9,13 @@
