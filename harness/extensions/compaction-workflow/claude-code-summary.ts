@@ -26,7 +26,6 @@
 
 import type { Api, Model } from "@earendil-works/pi-ai";
 import {
-	type AgentMessage,
 	convertToLlm,
 	type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
@@ -64,6 +63,9 @@ const CACHE_EXPIRY_MARGIN_MS = 30_000;
 
 /** pi prices models in dollars per million tokens. */
 const TOKENS_PER_PRICE_UNIT = 1_000_000;
+
+/** A message as pi holds it, before it is turned into the model's. */
+type AgentMessage = Parameters<typeof convertToLlm>[0][number];
 
 /** The transcript the session last sent, as the model was handed it. */
 interface SentTranscript {
