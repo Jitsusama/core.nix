@@ -2,7 +2,7 @@ From: Joel Gerber <Jitsusama@users.noreply.github.com>
 Subject: [PATCH] Focus the window a sync asks for, whatever is queued
 
 A Wayland window's activation is settled once a wl_display.sync after
-the keyboard's enter or leave comes back, and Qt 6.12.0 then asks for
+the keyboard's enter or leave comes back, and Qt 6.12 then asks for
 a focus change only when the window it wants differs from
 QGuiApplication::focusWindow(). That function changes only once the
 window-system queue is processed. When a surface's leave and enter
@@ -20,17 +20,18 @@ once.
 
 --- a/src/plugins/platforms/wayland/qwaylanddisplay.cpp
 +++ b/src/plugins/platforms/wayland/qwaylanddisplay.cpp
-@@ -1076,8 +1076,13 @@
+@@ -1081,8 +1081,13 @@
      QWindow *activeWindow = mActiveWindows.empty() ? nullptr : mActiveWindows.last()->window();
      if (mActiveSubSurface)
          activeWindow = mActiveSubSurface->window();
 -    if (activeWindow != QGuiApplication::focusWindow())
+-        QWindowSystemInterface::handleFocusWindowChanged(activeWindow, Qt::ActiveWindowFocusReason);
 +    // focusWindow() changes only once the queue is processed, so a leave's sync and an enter's
 +    // answered before then would find the window still focused and send nothing, leaving the
 +    // leave's queued change last. Comparing with what was last asked too sends the enter's.
 +    if (activeWindow != QGuiApplication::focusWindow() || activeWindow != mFocusAsked) {
 +        mFocusAsked = activeWindow;
-         QWindowSystemInterface::handleFocusWindowChanged(activeWindow);
++        QWindowSystemInterface::handleFocusWindowChanged(activeWindow, Qt::ActiveWindowFocusReason);
 +    }
  }
  
