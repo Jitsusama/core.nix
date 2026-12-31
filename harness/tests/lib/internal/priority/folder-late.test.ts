@@ -18,6 +18,13 @@ freshFolderEachTest();
 
 const MINUTE_MS = 60_000;
 
+/**
+ * 1 GiB free with a VM running beside, so the memory the queue waits for
+ * may still come back: past the wait with nothing running, a job starts
+ * whatever its booking (next-turn.ts's `nothingRuns`).
+ */
+const HELD = { ...TIGHT, vms: 1 };
+
 /** A time as a late job's line says it: the machine's own hours. */
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
@@ -88,7 +95,7 @@ describe("the machine's queue folder telling a late job's waiter", () => {
 
 	it("marks an older harness's job past its kind's bound, by the reading that holds it", () => {
 		const queue = waitingThree();
-		queue.keep(TIGHT, NOW + 6 * MINUTE_MS, () => undefined);
+		queue.keep(HELD, NOW + 6 * MINUTE_MS, () => undefined);
 		expect(recorded("first")).toMatchObject({
 			overdue: true,
 			late: {
@@ -104,7 +111,7 @@ describe("the machine's queue folder telling a late job's waiter", () => {
 
 	it("says a late job overdue only until it starts", () => {
 		const queue = waitingThree();
-		queue.keep(TIGHT, NOW + 6 * MINUTE_MS, () => undefined);
+		queue.keep(HELD, NOW + 6 * MINUTE_MS, () => undefined);
 		expect(recorded("first")).toMatchObject({ overdue: true });
 		queue.keep(ROOMY, NOW + 7 * MINUTE_MS, () => undefined);
 		expect(jobFile("first").started, "first has its turn").toBeDefined();
@@ -152,5 +159,14 @@ describe("the machine's queue folder telling a late job's waiter", () => {
 			existsSync(join(dir, "due.late")),
 			"a gone job's line is cleared",
 		).toBe(false);
+	});
+});
+
+describe("a machine with too little memory ever to fit a job", () => {
+	it("starts the oldest once it has waited past the wait with nothing running", () => {
+		const queue = waitingThree();
+		queue.keep(TIGHT, NOW + 6 * MINUTE_MS, () => undefined);
+		expect(jobFile("first").started, "first starts alone").toBeDefined();
+		expect(jobFile("due").started, "due waits for first to be seen").toBeUndefined();
 	});
 });

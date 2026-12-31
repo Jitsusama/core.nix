@@ -21,6 +21,16 @@
   nixpkgs.hostPlatform = "x86_64-linux";
   jitsusama.kernel.cpu = "znver2";
 
+  # It has 8 GiB of memory, 7.2 of it usable, where session.slice's default
+  # floor of 4.5 GiB was sized on a 62 GiB laptop. With that floor, the
+  # mycelium node's and the sessions' windows', the hard floors came to 9.6
+  # GiB, more than the machine has, and on 30 December the agents' queue,
+  # which subtracts each floor's unused part from what it counts free, saw
+  # none for a day with 19 builds waiting. This holds the compositor's
+  # 256 MiB, the shell's 1 GiB and a gibibyte for the portals and the rest,
+  # which the-desktop-comes-first-in-its-session requires.
+  jitsusama.slices.sessionFloor = "2304M";
+
   # The devices this laptop always has, each where its driver binds it where
   # it has one, since a device the kernel found but no driver took works no
   # better than one that's gone: every device a driver binds, read from the

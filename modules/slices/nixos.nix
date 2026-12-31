@@ -292,7 +292,7 @@ let
       map (heldIn "agents.slice") (lib.attrValues (config.home-manager.users or { }))
     );
   agentsHeld = "${toString agentsHeldMib}M";
-  session = "4608M";
+  session = config.jitsusama.slices.sessionFloor;
 
   # Past a ceiling, the sessions reclaim their own memory rather than the
   # machine's. With 83 of them open on 10 November they held 27 GiB, 40
@@ -629,6 +629,22 @@ in
       nvme0n1 = 0;
     };
     type = lib.types.attrsOf lib.types.ints.unsigned;
+  };
+
+  options.jitsusama.slices.sessionFloor = lib.mkOption {
+    description = ''
+      The hard floor of session.slice, in M or G: the memory the compositor,
+      the shell and the portals keep whatever else wants it. The default
+      suits a 62 GiB laptop, where 4.5 GiB is 7% of memory. On a machine
+      with a tenth of that it is most of memory, and the queue of agents'
+      builds, which counts every floor's unused part as taken, finds nothing
+      free and waits for room that never comes. A small machine names what
+      its desktop holds with a gibibyte to spare, as
+      the-desktop-comes-first-in-its-session requires.
+    '';
+    default = "4608M";
+    example = "2560M";
+    type = lib.types.strMatching "[0-9]+[MG]";
   };
 
   options.jitsusama.slices.workCache = lib.mkOption {

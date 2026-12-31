@@ -1453,6 +1453,47 @@
       "Agents' sessions don't sit beside the apps: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
+  # session.slice's floor was sized on a 62 GiB laptop, where 4.5 GiB is 7%
+  # of memory. On a laptop with 8 GiB it was most of it, and the agents'
+  # queue, which takes each floor's unused part off what it counts free, saw
+  # none for a day with 19 builds waiting. A machine names its own, the
+  # default is the 4.5 GiB it was, a figure that isn't a size is refused,
+  # and the account's floor, which covers it, follows it down.
+  a-small-machine-sets-its-sessions-memory-floor =
+    let
+      machine =
+        floor:
+        (bareNixos [
+          self.nixosModules.nix-daemon
+          self.nixosModules.slices
+          { jitsusama.slices.sessionFloor = floor; }
+        ]).config;
+      bare =
+        (bareNixos [
+          self.nixosModules.nix-daemon
+          self.nixosModules.slices
+        ]).config;
+      floorOf = config: config.systemd.user.slices.session.sliceConfig;
+      percentOf = share: lib.toInt (lib.removeSuffix "%" share);
+      claims = {
+        "the default is 4.5 GiB, hard and soft" =
+          (floorOf bare).MemoryMin == "4608M" && (floorOf bare).MemoryLow == "4608M";
+        "a machine's own floor is kept, hard and soft" =
+          (floorOf (machine "2304M")).MemoryMin == "2304M"
+          && (floorOf (machine "2304M")).MemoryLow == "2304M";
+        "a size said in G is kept" = (floorOf (machine "2G")).MemoryMin == "2G";
+        "a smaller floor lowers the account's, which covers it" =
+          percentOf (machine "2304M").systemd.slices.user.sliceConfig.MemoryMin
+          < percentOf bare.systemd.slices.user.sliceConfig.MemoryMin;
+        "a figure that isn't a size is refused" =
+          !(builtins.tryEval (machine "plenty").systemd.user.slices.session.sliceConfig.MemoryMin).success;
+      };
+      broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
+    in
+    holds "a-small-machine-sets-its-sessions-memory-floor"
+      "session.slice's floor isn't the machine's to set, or the account's doesn't follow it: ${lib.concatStringsSep "; " broken}."
+      (broken == [ ]);
+
   # A call's brake is the machine's to set: a share it gives a slice
   # reaches the sorter as --brake, and a slice no call brakes is refused
   # as the machine is evaluated, where the sorter would refuse it at each
