@@ -12,10 +12,10 @@ NewColumnAt places it, so it opens where it goes without the focus
 moving. Without it, the window is added as before.
 
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index a3551a8..1e8d068 100644
+index 49c7ef99..a6af2212 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
-@@ -266,6 +266,7 @@ pub enum Action {
+@@ -454,6 +454,7 @@ pub enum Action {
      OpenNextWindowOn {
          app_id: String,
          reference: WorkspaceReference,
@@ -23,7 +23,7 @@ index a3551a8..1e8d068 100644
      },
      FocusMonitorLeft,
      FocusMonitorRight,
-@@ -561,9 +562,14 @@ impl From<niri_ipc::Action> for Action {
+@@ -831,9 +832,14 @@ impl From<niri_ipc::Action> for Action {
              niri_ipc::Action::UnsetWorkspaceName {
                  reference: Some(reference),
              } => Self::UnsetWorkSpaceNameByRef(WorkspaceReference::from(reference)),
@@ -40,10 +40,10 @@ index a3551a8..1e8d068 100644
              niri_ipc::Action::FocusMonitorLeft {} => Self::FocusMonitorLeft,
              niri_ipc::Action::FocusMonitorRight {} => Self::FocusMonitorRight,
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 2a9b314..18a1706 100644
+index a0e558f7..1ac3c23f 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -606,8 +606,8 @@ pub enum Action {
+@@ -893,8 +893,8 @@ pub enum Action {
      /// Open the next window with an app ID on a workspace.
      ///
      /// The window opens there from its first frame, rather than on the focused workspace and
@@ -54,7 +54,7 @@ index 2a9b314..18a1706 100644
      #[cfg_attr(
          feature = "clap",
          clap(about = "Open the next window with an app ID on a workspace")
-@@ -620,6 +620,10 @@ pub enum Action {
+@@ -907,6 +907,10 @@ pub enum Action {
          /// Reference (index or name) of the workspace to open it on.
          #[cfg_attr(feature = "clap", arg())]
          reference: WorkspaceReferenceArg,
@@ -66,10 +66,10 @@ index 2a9b314..18a1706 100644
      /// Focus the monitor to the left.
      FocusMonitorLeft {},
 diff --git a/src/handlers/compositor.rs b/src/handlers/compositor.rs
-index 0c0d6fa..1163610 100644
+index 729cafdf..ed1cd78e 100644
 --- a/src/handlers/compositor.rs
 +++ b/src/handlers/compositor.rs
-@@ -21,7 +21,7 @@ use smithay::{delegate_compositor, delegate_shm};
+@@ -20,7 +20,7 @@ use smithay::wayland::shm::{ShmHandler, ShmState};
  use super::xdg_shell::add_mapped_toplevel_pre_commit_hook;
  use crate::handlers::XDG_ACTIVATION_TOKEN_TIMEOUT;
  use crate::layout::{ActivateWindow, AddWindowTarget, LayoutElement as _};
@@ -78,7 +78,7 @@ index 0c0d6fa..1163610 100644
  use crate::utils::transaction::Transaction;
  use crate::utils::{is_mapped, send_scale_transform};
  use crate::window::{InitialConfigureState, Mapped, ResolvedWindowRules, Unmapped};
-@@ -119,6 +119,7 @@ impl CompositorHandler for State {
+@@ -118,6 +118,7 @@ impl CompositorHandler for State {
                          // Check that the workspace still exists: the one asked for the window,
                          // else the one its rules named.
                          let workspace_id = opens_on
@@ -86,7 +86,7 @@ index 0c0d6fa..1163610 100644
                              .filter(|id| self.niri.layout.find_workspace_by_id(*id).is_some())
                              .or_else(|| {
                                  workspace_name
-@@ -214,7 +215,14 @@ impl CompositorHandler for State {
+@@ -213,7 +214,14 @@ impl CompositorHandler for State {
                          // Open dialogs next to their parent window.
                          AddWindowTarget::NextTo(p)
                      } else if let Some(id) = workspace_id {
@@ -103,10 +103,10 @@ index 0c0d6fa..1163610 100644
                          AddWindowTarget::Output(output)
                      } else {
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index 7a8a56a..b4dd085 100644
+index b571de18..68ec1c72 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -1068,7 +1068,7 @@ impl State {
+@@ -1132,7 +1132,7 @@ impl State {
          // Pick the target monitor. First, check if a workspace was asked for the window, then if
          // we had a workspace set in the window rules.
          let mon = opens_on
@@ -115,7 +115,7 @@ index 7a8a56a..b4dd085 100644
              .or_else(|| {
                  rules
                      .open_on_workspace
-@@ -1132,7 +1132,8 @@ impl State {
+@@ -1196,7 +1196,8 @@ impl State {
          let is_floating = rules.compute_open_floating(toplevel);
  
          // Tell the surface the preferred size and bounds for its likely output.
@@ -126,19 +126,19 @@ index 7a8a56a..b4dd085 100644
              rules
                  .open_on_workspace
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 22423fa..df8ebb1 100644
+index 3795b819..9b32305c 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -49,7 +49,7 @@ use self::spatial_movement_grab::SpatialMovementGrab;
- use crate::dbus::freedesktop_a11y::KbMonBlock;
+@@ -59,7 +59,7 @@ use crate::dbus::gnome_shell::GlobalShortcutsPortalBinds;
+ use crate::input::click_grab::ClickGrab;
  use crate::layout::scrolling::ScrollDirection;
  use crate::layout::{ActivateWindow, LayoutElement as _};
--use crate::niri::{CastTarget, PointerVisibility, State};
-+use crate::niri::{CastTarget, PointerVisibility, State, WindowOpening};
+-use crate::niri::{CastTarget, Niri, PointerVisibility, State};
++use crate::niri::{CastTarget, Niri, PointerVisibility, State, WindowOpening};
+ use crate::protocols::xx_hotkey::XxHotkeyManagerState;
  use crate::ui::mru::{WindowMru, WindowMruUi};
  use crate::ui::screenshot_ui::ScreenshotUi;
- use crate::utils::spawning::{spawn, spawn_sh};
-@@ -1534,10 +1534,17 @@ impl State {
+@@ -1981,10 +1981,17 @@ impl State {
              Action::UnsetWorkSpaceNameByRef(reference) => {
                  self.niri.layout.unset_workspace_name(Some(reference));
              }
@@ -160,10 +160,10 @@ index 22423fa..df8ebb1 100644
              }
              Action::ConsumeWindowIntoColumn => {
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 8e4a323..cd61c59 100644
+index 6d58e2e5..b6c9d7f3 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
-@@ -521,6 +521,8 @@ pub enum AddWindowTarget<'a, W: LayoutElement> {
+@@ -527,6 +527,8 @@ pub enum AddWindowTarget<'a, W: LayoutElement> {
      Output(&'a Output),
      /// On this workspace.
      Workspace(WorkspaceId),
@@ -172,7 +172,7 @@ index 8e4a323..cd61c59 100644
      /// Next to this existing window.
      NextTo(&'a W::Id),
  }
-@@ -968,6 +970,27 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1008,6 +1010,27 @@ impl<W: LayoutElement> Layout<W> {
                              },
                          )
                      }
@@ -200,7 +200,7 @@ index 8e4a323..cd61c59 100644
                      AddWindowTarget::NextTo(next_to) => {
                          if let Some(output) = self
                              .interactive_move
-@@ -1050,6 +1073,14 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1090,6 +1113,14 @@ impl<W: LayoutElement> Layout<W> {
                          let ws_idx = workspaces.iter().position(|ws| ws.id() == ws_id).unwrap();
                          (ws_idx, WorkspaceAddWindowTarget::Auto)
                      }
@@ -216,10 +216,10 @@ index 8e4a323..cd61c59 100644
                          if self
                              .interactive_move
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
-index 49548a8..c3c2f60 100644
+index 9625754f..6e224eb9 100644
 --- a/src/layout/workspace.rs
 +++ b/src/layout/workspace.rs
-@@ -1977,6 +1977,11 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -2011,6 +2011,10 @@ impl<W: LayoutElement> Workspace<W> {
          self.layout_config.as_ref()
      }
  
@@ -227,15 +227,14 @@ index 49548a8..c3c2f60 100644
 +    pub fn column_count(&self) -> usize {
 +        self.scrolling.columns().count()
 +    }
-+
-     #[cfg(test)]
      pub fn scrolling(&self) -> &ScrollingSpace<W> {
          &self.scrolling
+     }
 diff --git a/src/niri.rs b/src/niri.rs
-index f803b88..82d88f9 100644
+index e9e0ed77..398274a9 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -205,6 +205,14 @@ const FRAME_CALLBACK_THROTTLE: Option<Duration> = Some(Duration::from_millis(995
+@@ -233,6 +233,14 @@ const HOLD_FIRST_FRAME_VARIABLE: &str = "NIRI_HOLD_FIRST_FRAME";
  // shouldn't leave the next window with its app ID opening somewhere unasked, hours later.
  const WINDOW_OPENING_TIMEOUT: Duration = Duration::from_secs(30);
  
@@ -250,7 +249,7 @@ index f803b88..82d88f9 100644
  pub struct Niri {
      pub config: Rc<RefCell<Config>>,
  
-@@ -262,7 +270,7 @@ pub struct Niri {
+@@ -290,7 +298,7 @@ pub struct Niri {
  
      /// Workspaces the next window with an app ID opens on, as OpenNextWindowOn asked, with when
      /// each was asked.
@@ -259,7 +258,7 @@ index f803b88..82d88f9 100644
  
      /// Layer surfaces which don't have a buffer attached yet.
      pub unmapped_layer_surfaces: HashSet<WlSurface>,
-@@ -2295,20 +2303,22 @@ impl State {
+@@ -2763,20 +2771,22 @@ fn reset_damage_tracker_if_changed(
  impl Niri {
      /// Expects the next window with this app ID to open on this workspace, in place of any
      /// expectation for it before.
@@ -290,25 +289,26 @@ index f803b88..82d88f9 100644
  
      pub fn new(
 diff --git a/src/tests/window_opening.rs b/src/tests/window_opening.rs
-index a20c14e..f2e1549 100644
+index 92b06af6..6f43ba0d 100644
 --- a/src/tests/window_opening.rs
 +++ b/src/tests/window_opening.rs
-@@ -943,6 +943,7 @@ fn opens_on_the_workspace_asked_for_its_app_id() {
+@@ -944,6 +944,7 @@ fn opens_on_the_workspace_asked_for_its_app_id() {
          Action::OpenNextWindowOn {
              app_id: String::from("spawned.1"),
              reference: WorkspaceReference::Id(asked.get()),
 +            column: None,
          },
          false,
-     );
-@@ -959,9 +960,69 @@ fn opens_on_the_workspace_asked_for_its_app_id() {
+         InputTime::now(),
+@@ -961,6 +962,7 @@ fn opens_on_the_workspace_asked_for_its_app_id() {
          Action::OpenNextWindowOn {
              app_id: String::from("spawned.2"),
              reference: WorkspaceReference::Id(asked.get()),
 +            column: None,
          },
          false,
-     );
+         InputTime::now(),
+@@ -968,3 +970,63 @@ fn opens_on_the_workspace_asked_for_its_app_id() {
      open_with_app_id(&mut f, id, "spawned.3", "other");
      assert_eq!(workspace_of(&mut f, "other"), focused);
  }
@@ -341,6 +341,7 @@ index a20c14e..f2e1549 100644
 +            column: Some(column),
 +        },
 +        false,
++        InputTime::now(),
 +    );
 +}
 +
@@ -354,7 +355,7 @@ index a20c14e..f2e1549 100644
 +    open_with_app_id(&mut f, id, "left", "left");
 +    open_with_app_id(&mut f, id, "right", "right");
 +    let asked = workspace_of(&mut f, "left");
-+    f.niri_state().do_action(Action::FocusWorkspaceDown, false);
++    f.niri_state().do_action(Action::FocusWorkspaceDown(false), false, InputTime::now());
 +    let focused = f.niri().layout.active_workspace().unwrap().id();
 +
 +    // The first column asked for opens before both, the second between them, and one past
@@ -372,7 +373,7 @@ index a20c14e..f2e1549 100644
 +    assert_eq!(f.niri().layout.active_workspace().unwrap().id(), focused);
 +}
 diff --git a/src/window/unmapped.rs b/src/window/unmapped.rs
-index d3167f1..a791d60 100644
+index d3167f11..a791d60e 100644
 --- a/src/window/unmapped.rs
 +++ b/src/window/unmapped.rs
 @@ -5,7 +5,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;

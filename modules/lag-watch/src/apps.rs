@@ -256,8 +256,10 @@ impl Apps {
 
     /// Whether a process is one Joel opened, from its cgroup: an app's unit
     /// in his own `app.slice`, as systemd names those a desktop starts, and
-    /// which their children stay in. One niri, gio or the portal launches
-    /// is in an `app-*.scope`, an autostarted one in an `app-*.service`;
+    /// which their children stay in. One gio or the portal launches is in
+    /// an `app-*.scope`, one niri launches in a `niri-spawn-*.scope` (an
+    /// `app-niri-*.scope` before niri 26.12), an autostarted one in an
+    /// `app-*.service`;
     /// a launcher may group them in an `app-*.slice` first, as uwsm does.
     /// Another account's browser, an agent's, a test's Chrome, or one from
     /// his terminal, which jobs-sorter moves to the jobs slice once it's
@@ -283,7 +285,8 @@ impl Apps {
                 Some(_) => return false,
             };
             match unit.rsplit_once('.') {
-                Some((name, "scope" | "service")) => name.starts_with("app-"),
+                Some((name, "service")) => name.starts_with("app-"),
+                Some((_, "scope")) => launched_scope(unit),
                 _ => false,
             }
         })
@@ -382,9 +385,7 @@ impl Apps {
                         // A run's own cgroups under it, a delegated one's,
                         // are the run's.
                         let unit = path.split('/').next().unwrap_or(path);
-                        let launched = unit
-                            .strip_prefix("app-")
-                            .is_some_and(|rest| rest.strip_suffix(".scope").is_some());
+                        let launched = launched_scope(unit);
                         !NOT_HIS.iter().any(|name| unit.starts_with(name))
                             && (launched || !self.transient.join(unit).exists())
                     })
@@ -392,15 +393,27 @@ impl Apps {
     }
 }
 
-/// A scope named for a process, `app-<name>-<pid>.scope`, from a cgroup
-/// file: the scope's path and the pid.
+/// What a launcher's scope is named before the process it holds: systemd's
+/// `app-` for a desktop's, and niri's own since 26.12, which keeps `app-`
+/// for scopes that name an application.
+const LAUNCHED: [&str; 2] = ["app-", "niri-spawn-"];
+
+/// Whether a unit is a scope a launcher made as it ran a process.
+fn launched_scope(unit: &str) -> bool {
+    unit.ends_with(".scope") && LAUNCHED.iter().any(|prefix| unit.starts_with(prefix))
+}
+
+/// A scope named for a process, `app-<name>-<pid>.scope` or niri's
+/// `niri-spawn-<pid>.scope`, from a cgroup file: the scope's path and the
+/// pid.
 fn named_scope(cgroup: &str) -> Option<(&str, &str)> {
     let path = cgroup.lines().find_map(|line| line.strip_prefix("0::"))?;
     let unit = path.rsplit('/').next()?;
-    let (_, pid) = unit
-        .strip_prefix("app-")?
-        .strip_suffix(".scope")?
-        .rsplit_once('-')?;
+    let named = LAUNCHED
+        .iter()
+        .find_map(|prefix| unit.strip_prefix(prefix))?
+        .strip_suffix(".scope")?;
+    let pid = named.rsplit('-').next()?;
     (!pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())).then_some((path, pid))
 }
 
@@ -736,6 +749,9 @@ mod tests {
             "app-slack@autostart.service",
             // An app a launcher grouped in a slice of its own, as uwsm does.
             "app-graphical.slice/app-niri-a-70.scope",
+            // One niri 26.12 started, from a key or the shell.
+            "niri-spawn-70.scope",
+            "niri-spawn-kitty-70.scope",
         ] {
             assert!(joels(&format!("{mine}/{unit}")), "{unit} is Joel's");
         }
@@ -751,6 +767,10 @@ mod tests {
             format!("{mine}/kitty-70-0.scope"),
             // A unit in a slice that isn't an app's, or two slices down.
             format!("{mine}/tests.slice/app-niri-a-70.scope"),
+            format!("{mine}/tests.slice/niri-spawn-70.scope"),
+            // A unit merely named like niri's, and niri's own service.
+            format!("{mine}/niri-spawnx-70.scope"),
+            format!("{mine}/niri-spawn-70.service"),
             format!("{mine}/app-a.slice/app-b.slice/app-niri-a-70.scope"),
             // Another account's app, and one in a container's account.
             format!("{theirs}/app-niri-a-70.scope"),
@@ -767,7 +787,11 @@ mod tests {
         let mut apps = Apps::of_account(ACCOUNT);
         let mut calls = |path: &str| apps.may_call(&format!("0::{path}\n"), Path::new("/nowhere"));
         let mine = format!("{ACCOUNT}/app.slice");
-        for unit in ["app-niri-a-70.scope", "kitty-70-0.scope"] {
+        for unit in [
+            "app-niri-a-70.scope",
+            "niri-spawn-70.scope",
+            "kitty-70-0.scope",
+        ] {
             assert!(
                 calls(&format!("{mine}/{unit}")),
                 "{unit} carries Joel's call"

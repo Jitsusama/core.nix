@@ -1,4 +1,4 @@
-Clears out niri 26.04's dead imports as each new client buffer arrives.
+Clears out niri's dead imports as each new client buffer arrives.
 
 The renderer keeps every buffer it imports until it cleans up, and it
 cleans up only after drawing a frame. With every monitor off, or with the
@@ -9,9 +9,11 @@ thousands of them: 6,686 buffers, 66 GB, after three hours of a locked
 laptop with its screen off. Cleaning up before each import keeps only
 the imports of buffers clients still hold.
 
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index efaf3c90..7f064abe 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -32,7 +32,7 @@
+@@ -33,7 +33,7 @@ use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface}
  use smithay::backend::renderer::gles::GlesRenderer;
  use smithay::backend::renderer::multigpu::gbm::GbmGlesBackend;
  use smithay::backend::renderer::multigpu::{GpuManager, MultiFrame, MultiRenderer};
@@ -20,7 +22,7 @@ the imports of buffers clients still hold.
  use smithay::backend::session::libseat::LibSeatSession;
  use smithay::backend::session::{Event as SessionEvent, Session};
  use smithay::backend::udev::{self, UdevBackend, UdevEvent};
-@@ -2039,6 +2039,14 @@
+@@ -2077,6 +2077,14 @@ impl Tty {
              }
          };
  
@@ -34,4 +36,4 @@ the imports of buffers clients still hold.
 +
          match renderer.import_dmabuf(dmabuf, None) {
              Ok(_texture) => {
-                 dmabuf.set_node(Some(self.primary_render_node));
+                 if dmabuf.node().is_none() {

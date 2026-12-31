@@ -10,10 +10,10 @@ with it, so it keeps the capability in its permitted and effective sets
 and spawns programs without it.
 
 diff --git a/src/main.rs b/src/main.rs
-index e80992e..2065cb5 100644
+index dc748520..2af06b72 100644
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -58,6 +58,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+@@ -72,6 +72,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          .with_ansi_sanitization(false)
          .init();
  
@@ -21,14 +21,14 @@ index e80992e..2065cb5 100644
 +    // run at high priority. A wrapper granting a capability puts it in the
 +    // inheritable and ambient sets too, which every program niri spawns
 +    // would inherit, so it's dropped from both before anything is spawned,
-+    // and niri alone keeps it.
++    // the spawn server included, and niri alone keeps it.
 +    drop_inherited_capabilities();
 +
-     if env::var_os("NOTIFY_SOCKET").is_some() {
-         IS_SYSTEMD_SERVICE.store(true, Ordering::Relaxed);
- 
-@@ -408,3 +415,57 @@ fn set_default_max_buffer_size(display: &Display<State>, size: usize) {
-         libc::dlclose(lib);
+     #[cfg(not(feature = "systemd"))]
+     if IS_SYSTEMD_SERVICE.load(Ordering::Relaxed) {
+         warn!(
+@@ -454,3 +461,57 @@ impl Drop for ShutdownTracy {
+         }
      }
  }
 +

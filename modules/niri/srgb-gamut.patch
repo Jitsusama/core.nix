@@ -15,10 +15,10 @@ ramp alone, so it sets GAMMA_LUT alone: the degamma curve and the matrix
 are set again only when the matrix changes.
 
 diff --git a/docs/wiki/Configuration:-Outputs.md b/docs/wiki/Configuration:-Outputs.md
-index 73a0220..0113813 100644
+index 0f809845..a168611a 100644
 --- a/docs/wiki/Configuration:-Outputs.md
 +++ b/docs/wiki/Configuration:-Outputs.md
-@@ -225,6 +225,24 @@ output "HDMI-A-1" {
+@@ -243,6 +243,24 @@ output "Your VR Headset Name" {
  }
  ```
  
@@ -44,10 +44,10 @@ index 73a0220..0113813 100644
  
  <sup>Since: 25.05</sup>
 diff --git a/niri-config/src/lib.rs b/niri-config/src/lib.rs
-index 329b766..e1ef640 100644
+index 9f4933ce..064949ad 100644
 --- a/niri-config/src/lib.rs
 +++ b/niri-config/src/lib.rs
-@@ -740,6 +740,7 @@ mod tests {
+@@ -1232,6 +1232,7 @@ mod tests {
  
              output "eDP-1" {
                  focus-at-startup
@@ -55,36 +55,36 @@ index 329b766..e1ef640 100644
                  scale 2
                  transform "flipped-90"
                  position x=10 y=20
-@@ -1177,6 +1178,7 @@ mod tests {
-                             },
+@@ -1694,6 +1695,7 @@ mod tests {
                          ),
+                         drm_lease: false,
                          focus_at_startup: true,
 +                        srgb_gamut: true,
                          background_color: Some(
                              Color {
                                  r: 0.09803922,
-@@ -1218,6 +1220,7 @@ mod tests {
-                         modeline: None,
+@@ -1737,6 +1739,7 @@ mod tests {
                          variable_refresh_rate: None,
+                         drm_lease: false,
                          focus_at_startup: false,
 +                        srgb_gamut: false,
                          background_color: None,
                          backdrop_color: None,
                          hot_corners: None,
-@@ -1247,6 +1250,7 @@ mod tests {
-                         ),
+@@ -1768,6 +1771,7 @@ mod tests {
                          variable_refresh_rate: None,
+                         drm_lease: false,
                          focus_at_startup: false,
 +                        srgb_gamut: false,
                          background_color: None,
                          backdrop_color: None,
                          hot_corners: None,
 diff --git a/niri-config/src/output.rs b/niri-config/src/output.rs
-index 5d6565f..ca9305a 100644
+index 93f44a60..dd13f4c6 100644
 --- a/niri-config/src/output.rs
 +++ b/niri-config/src/output.rs
-@@ -67,6 +67,8 @@ pub struct Output {
-     pub variable_refresh_rate: Option<Vrr>,
+@@ -71,6 +71,8 @@ pub struct Output {
+     pub drm_lease: bool,
      #[knuffel(child)]
      pub focus_at_startup: bool,
 +    #[knuffel(child)]
@@ -92,33 +92,42 @@ index 5d6565f..ca9305a 100644
      // Deprecated; use layout.background_color.
      #[knuffel(child)]
      pub background_color: Option<Color>,
-@@ -97,6 +99,7 @@ impl Default for Output {
-         Self {
+@@ -102,6 +104,7 @@ impl Default for Output {
              off: false,
+             drm_lease: false,
              focus_at_startup: false,
 +            srgb_gamut: false,
              name: String::new(),
              scale: None,
              transform: Transform::Normal,
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 0f61eb7..3b6f2be 100644
+index 12b4a9a4..e83955b6 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -70,6 +70,8 @@ use crate::render_helpers::renderer::AsGlesRenderer;
+@@ -11,7 +11,7 @@ use std::time::Duration;
+ use std::{io, mem};
+ 
+ use anyhow::{anyhow, bail, ensure, Context};
+-use bytemuck::{bytes_of_mut, cast_slice_mut};
++use bytemuck::cast_slice_mut;
+ use drm_ffi::drm_mode_modeinfo;
+ use libc::dev_t;
+ use niri_config::output::{MaxBpc, Modeline};
+@@ -71,6 +71,8 @@ use crate::render_helpers::renderer::AsGlesRenderer;
  use crate::render_helpers::{resources, shaders, RenderCtx, RenderTarget};
  use crate::utils::{get_monotonic_time, is_laptop_panel, logical_output, PanelOrientation};
  
 +mod gamut;
 +
- const SUPPORTED_COLOR_FORMATS: [Fourcc; 4] = [
-     Fourcc::Xrgb8888,
-     Fourcc::Xbgr8888,
-@@ -399,6 +401,29 @@ struct GammaProps {
-     gamma_lut: property::Handle,
-     gamma_lut_size: property::Handle,
-     previous_blob: Option<NonZeroU64>,
-+    /// The degamma curve and colour matrix, where the CRTC has them, which
-+    /// hold a wide-gamut screen to sRGB (gamut.rs).
+ // When copying from rendering Nvidia dGPU to target iGPU,
+ // it only understands X/Abgr and not X/Argb.
+ const SUPPORTED_COLOR_FORMATS_10BIT: [Fourcc; 3] =
+@@ -399,6 +401,29 @@ pub struct SurfaceDmabufFeedback {
+ struct GammaProps {
+     crtc: crtc::Handle,
+     mode: GammaMode,
++    /// The degamma curve and colour matrix, where the CRTC has them beside
++    /// its gamma LUT, which hold a wide-gamut screen to sRGB (gamut.rs).
 +    colour: Option<ColourProps>,
 +    /// Whether the screen's config asks to hold it to sRGB.
 +    srgb_wanted: bool,
@@ -142,32 +151,33 @@ index 0f61eb7..3b6f2be 100644
 +    set_for: Option<Option<gamut::Matrix>>,
  }
  
- struct ConnectorProperties<'a> {
-@@ -1322,10 +1347,21 @@ impl Tty {
+ enum GammaMode {
+@@ -1357,11 +1382,22 @@ impl Tty {
              .map_err(|err| debug!("couldn't get gamma properties: {err:?}"))
              .ok();
  
 -        // Reset gamma in case it was set before.
 +        // Reset gamma in case it was set before, holding the screen to sRGB
 +        // if its config asks.
-         let res = if let Some(gamma_props) = &mut gamma_props {
--            gamma_props.set_gamma(&device.drm, None)
-+            gamma_props.set_gamma(&device.drm, None).and_then(|()| {
+         if let Some(gamma_props) = &mut gamma_props {
+-            if let Err(err) = gamma_props.set_gamma(&device.drm, None) {
++            let res = gamma_props.set_gamma(&device.drm, None).and_then(|()| {
 +                gamma_props.hold_to_srgb(
 +                    &device.drm,
 +                    connector.handle(),
 +                    &connector_name,
 +                    config.srgb_gamut,
 +                )
-+            })
-         } else {
-+            if config.srgb_gamut {
-+                warn!("output {connector_name:?}: can't hold it to sRGB without a GAMMA_LUT");
-+            }
-             set_gamma_for_crtc(&device.drm, crtc, None)
-         };
-         if let Err(err) = res {
-@@ -2422,6 +2458,20 @@ impl Tty {
++            });
++            if let Err(err) = res {
+                 debug!("couldn't reset gamma: {err:?}");
+             }
++        } else if config.srgb_gamut {
++            warn!("output {connector_name:?}: can't hold it to sRGB without gamma control");
+         }
+ 
+         let surface = device
+@@ -2495,6 +2531,20 @@ impl Tty {
  
                  let change_mode = surface.compositor.pending_mode() != mode;
  
@@ -188,17 +198,16 @@ index 0f61eb7..3b6f2be 100644
                  let vrr_enabled = surface.compositor.vrr_enabled();
                  let change_always_vrr = vrr_enabled != config.is_vrr_always_on();
                  let is_on_demand_vrr = config.is_vrr_on_demand();
-@@ -2586,6 +2636,9 @@ impl GammaProps {
+@@ -2696,6 +2746,8 @@ impl GammaProps {
      fn new(device: &DrmDevice, crtc: crtc::Handle) -> anyhow::Result<Self> {
          let mut gamma_lut = None;
          let mut gamma_lut_size = None;
 +        let mut degamma_lut = None;
 +        let mut degamma_lut_size = None;
-+        let mut ctm = None;
+         let mut ctm = None;
  
          let props = device
-             .get_properties(crtc)
-@@ -2599,21 +2652,21 @@ impl GammaProps {
+@@ -2710,33 +2762,53 @@ impl GammaProps {
                  continue;
              };
  
@@ -206,69 +215,86 @@ index 0f61eb7..3b6f2be 100644
 +            let range = matches!(info.value_type(), property::ValueType::UnsignedRange(_, _));
              match name {
                  "GAMMA_LUT" => {
--                    ensure!(
--                        matches!(info.value_type(), property::ValueType::Blob),
--                        "wrong GAMMA_LUT value type"
--                    );
-+                    ensure!(blob, "wrong GAMMA_LUT value type");
-                     gamma_lut = Some(prop);
+-                    if matches!(info.value_type(), property::ValueType::Blob) {
++                    if blob {
+                         gamma_lut = Some(prop);
+                     } else {
+                         debug!("wrong GAMMA_LUT value type");
+                     }
                  }
                  "GAMMA_LUT_SIZE" => {
--                    ensure!(
--                        matches!(info.value_type(), property::ValueType::UnsignedRange(_, _)),
--                        "wrong GAMMA_LUT_SIZE value type"
--                    );
-+                    ensure!(range, "wrong GAMMA_LUT_SIZE value type");
-                     gamma_lut_size = Some(prop);
+-                    if matches!(info.value_type(), property::ValueType::UnsignedRange(_, _)) {
++                    if range {
+                         gamma_lut_size = Some(value as u32);
+                     } else {
+                         debug!("wrong GAMMA_LUT_SIZE value type");
+                     }
+                 }
+                 "CTM" => {
+-                    if matches!(info.value_type(), property::ValueType::Blob) {
++                    if blob {
+                         ctm = Some(prop);
+                     } else {
+                         debug!("wrong CTM value type");
+                     }
                  }
 +                // Optional: without them, a screen can't be held to sRGB.
 +                "DEGAMMA_LUT" if blob => degamma_lut = Some(prop),
 +                "DEGAMMA_LUT_SIZE" if range => degamma_lut_size = Some(prop),
-+                "CTM" if blob => ctm = Some(prop),
                  _ => (),
              }
          }
-@@ -2621,11 +2674,27 @@ impl GammaProps {
-         let gamma_lut = gamma_lut.context("missing GAMMA_LUT property")?;
-         let gamma_lut_size = gamma_lut_size.context("missing GAMMA_LUT_SIZE property")?;
  
-+        let colour = match (degamma_lut, degamma_lut_size, ctm) {
-+            (Some(degamma_lut), Some(degamma_lut_size), Some(ctm)) => Some(ColourProps {
-+                degamma_lut,
-+                degamma_lut_size,
-+                ctm,
-+                degamma_blob: None,
-+                ctm_blob: None,
-+                set_for: None,
-+            }),
-+            _ => None,
-+        };
-+
-         Ok(Self {
-             crtc,
-             gamma_lut,
-             gamma_lut_size,
-             previous_blob: None,
++        let mut colour = None;
+         let mode = if let (Some(gamma_lut), Some(gamma_lut_size)) = (gamma_lut, gamma_lut_size) {
++            // Only a CRTC with a gamma LUT holds a screen to sRGB, since the
++            // matrix it needs is the one the CTM fallback would take.
++            if let (Some(degamma_lut), Some(degamma_lut_size), Some(ctm)) =
++                (degamma_lut, degamma_lut_size, ctm)
++            {
++                colour = Some(ColourProps {
++                    degamma_lut,
++                    degamma_lut_size,
++                    ctm,
++                    degamma_blob: None,
++                    ctm_blob: None,
++                    set_for: None,
++                });
++            }
+             GammaMode::Lut {
+                 gamma_lut,
+                 gamma_lut_size,
+@@ -2763,7 +2835,14 @@ impl GammaProps {
+             }
+         };
+ 
+-        Ok(Self { crtc, mode })
++        Ok(Self {
++            crtc,
++            mode,
 +            colour,
 +            srgb_wanted: false,
 +            srgb: None,
 +            client_ramp: None,
-         })
++        })
      }
  
-@@ -2638,26 +2707,64 @@ impl GammaProps {
-     fn set_gamma(&mut self, device: &DrmDevice, gamma: Option<&[u16]>) -> anyhow::Result<()> {
+     fn gamma_size(&self) -> u32 {
+@@ -2777,9 +2856,141 @@ impl GammaProps {
+     fn set_gamma(&mut self, device: &DrmDevice, gamma: Option<Vec<u16>>) -> anyhow::Result<()> {
          let _span = tracy_client::span!("GammaProps::set_gamma");
  
--        let blob = if let Some(gamma) = gamma {
--            let gamma_size = self
--                .gamma_size(device)
--                .context("error getting gamma size")? as usize;
-+        self.client_ramp = gamma.map(<[u16]>::to_vec);
+-        let (prop, prop_name) = match &mut self.mode {
+-            GammaMode::Lut { gamma_lut, .. } => (*gamma_lut, "GAMMA_LUT"),
+-            GammaMode::Ctm { ctm, .. } => (*ctm, "CTM"),
++        if let Some(gamma) = &gamma {
++            let gamma_size = self.gamma_size() as usize;
++            ensure!(gamma.len() == gamma_size * 3, "wrong gamma length");
++        }
++        self.client_ramp = gamma;
 +        self.apply(device)
 +    }
- 
--            ensure!(gamma.len() == gamma_size * 3, "wrong gamma length");
++
 +    /// Holds the screen to sRGB, or lets it go, as its config says.
 +    fn hold_to_srgb(
 +        &mut self,
@@ -284,7 +310,7 @@ index 0f61eb7..3b6f2be 100644
 +        if wanted && self.colour.is_none() {
 +            warn!(
 +                "output {connector_name:?}: can't hold it to sRGB, \
-+                 since its CRTC has no DEGAMMA_LUT and CTM"
++                 since its CRTC has no GAMMA_LUT, DEGAMMA_LUT and CTM"
 +            );
 +            return Ok(());
 +        }
@@ -293,78 +319,51 @@ index 0f61eb7..3b6f2be 100644
 +            .flatten();
 +        self.apply(device)
 +    }
- 
--            #[allow(non_camel_case_types)]
--            #[repr(C)]
--            #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
--            pub struct drm_color_lut {
--                pub red: u16,
--                pub green: u16,
--                pub blue: u16,
--                pub reserved: u16,
++
 +    /// Sends the CRTC its gamma curve, and its degamma curve and colour
 +    /// matrix: sRGB's curves and the matrix while the screen is held to
 +    /// sRGB, with a client's ramp after them, and otherwise the client's
 +    /// ramp alone, or nothing.
 +    fn apply(&mut self, device: &DrmDevice) -> anyhow::Result<()> {
-+        let srgb = self.srgb.filter(|_| self.colour.is_some());
-+
-+        let ramp = match (srgb, &self.client_ramp) {
-+            (None, None) => None,
-+            (None, Some(ramp)) => {
-+                let gamma_size = self
-+                    .gamma_size(device)
-+                    .context("error getting gamma size")? as usize;
-+                ensure!(ramp.len() == gamma_size * 3, "wrong gamma length");
-+                Some(ramp.clone())
-             }
-+            (Some(_), ramp) => {
-+                let gamma_size = self
-+                    .gamma_size(device)
-+                    .context("error getting gamma size")? as usize;
-+                Some(gamut::gamma(gamma_size, ramp.as_deref()))
-+            }
++        let GammaMode::Lut {
++            gamma_lut,
++            gamma_lut_size,
++            ..
++        } = self.mode
++        else {
++            return self.apply_without_lut(device);
 +        };
- 
++
++        let srgb = self.srgb.filter(|_| self.colour.is_some());
++        let gamma_size = gamma_lut_size as usize;
++        let ramp = match (srgb, &self.client_ramp) {
++            (None, ramp) => ramp.clone(),
++            (Some(_), ramp) => Some(gamut::gamma(gamma_size, ramp.as_deref())),
++        };
++
 +        let blob = if let Some(gamma) = ramp {
-+            let gamma_size = gamma.len() / 3;
-             let (red, rest) = gamma.split_at(gamma_size);
--            let (blue, green) = rest.split_at(gamma_size);
--            let mut data = zip(zip(red, blue), green)
++            let (red, rest) = gamma.split_at(gamma_size);
 +            let (green, blue) = rest.split_at(gamma_size);
 +            let data = zip(zip(red, green), blue)
-                 .map(|((&red, &green), &blue)| drm_color_lut {
-                     red,
-                     green,
-@@ -2665,40 +2772,62 @@ impl GammaProps {
-                     reserved: 0,
-                 })
-                 .collect::<Vec<_>>();
--            let data = cast_slice_mut(&mut data);
--
--            let blob = drm_ffi::mode::create_property_blob(device.as_fd(), data)
--                .context("error creating property blob")?;
--            NonZeroU64::new(u64::from(blob.blob_id))
++                .map(|((&red, &green), &blue)| drm_color_lut {
++                    red,
++                    green,
++                    blue,
++                    reserved: 0,
++                })
++                .collect::<Vec<_>>();
 +            create_blob(device, &data)?
-         } else {
-             None
-         };
- 
-+        let mut sets = vec![(self.gamma_lut, blob, "GAMMA_LUT")];
++        } else {
++            None
++        };
++
++        let mut sets = vec![(gamma_lut, blob, "GAMMA_LUT")];
 +        let mut colour_blobs = None;
 +        if let Some(colour) = self
 +            .colour
 +            .as_ref()
 +            .filter(|colour| gamut::colour_changes(colour.set_for, srgb))
-         {
--            let _span = tracy_client::span!("set_property");
--
--            let blob = blob.map(NonZeroU64::get).unwrap_or(0);
--            device
--                .set_property(
--                    self.crtc,
--                    self.gamma_lut,
--                    property::Value::Blob(blob).into(),
++        {
 +            let made = if let Some(matrix) = srgb {
 +                let size = get_drm_property(device, self.crtc, colour.degamma_lut_size)
 +                    .context("missing DEGAMMA_LUT_SIZE property")?;
@@ -383,27 +382,15 @@ index 0f61eb7..3b6f2be 100644
 +                (
 +                    create_blob(device, &data)?,
 +                    create_blob(device, std::slice::from_ref(&ctm))?,
-                 )
--                .context("error setting GAMMA_LUT")
--                .inspect_err(|_| {
--                    if blob != 0 {
--                        // Destroy the blob we just allocated.
--                        if let Err(err) = device.destroy_property_blob(blob) {
--                            warn!("error destroying GAMMA_LUT property blob: {err:?}");
--                        }
--                    }
--                })?;
++                )
 +            } else {
 +                (None, None)
 +            };
 +            sets.push((colour.degamma_lut, made.0, "DEGAMMA_LUT"));
 +            sets.push((colour.ctm, made.1, "CTM"));
 +            colour_blobs = Some(made);
-         }
- 
--        if let Some(blob) = mem::replace(&mut self.previous_blob, blob) {
--            if let Err(err) = device.destroy_property_blob(blob.get()) {
--                warn!("error destroying previous GAMMA_LUT blob: {err:?}");
++        }
++
 +        if let Err(err) = set_blobs(device, self.crtc, &sets) {
 +            // Destroy the blobs we just allocated.
 +            for (_, blob, name) in sets {
@@ -412,40 +399,198 @@ index 0f61eb7..3b6f2be 100644
 +                        warn!("error destroying {name} property blob: {err:?}");
 +                    }
 +                }
-             }
++            }
 +            return Err(err);
 +        }
 +
-+        replace_blob(device, &mut self.previous_blob, blob);
++        if let GammaMode::Lut { previous_blob, .. } = &mut self.mode {
++            replace_blob(device, previous_blob, blob);
++        }
 +        if let (Some(colour), Some((degamma, ctm))) = (&mut self.colour, colour_blobs) {
 +            replace_blob(device, &mut colour.degamma_blob, degamma);
 +            replace_blob(device, &mut colour.ctm_blob, ctm);
 +            colour.set_for = Some(srgb);
++        }
++
++        Ok(())
++    }
++
++    /// Sends a client's ramp, or none, where the CRTC has no gamma LUT: by
++    /// the legacy call, or approximated by the colour matrix.
++    fn apply_without_lut(&mut self, device: &DrmDevice) -> anyhow::Result<()> {
++        let gamma = self.client_ramp.clone();
++        let gamma_size = self.gamma_size() as usize;
++        let ctm = match &mut self.mode {
++            GammaMode::Lut { .. } => unreachable!(),
+             GammaMode::Legacy {
+                 gamma_size,
+                 previous_ramp,
+@@ -2788,104 +2999,53 @@ impl GammaProps {
+                 *previous_ramp = gamma;
+                 return Ok(());
+             }
++            GammaMode::Ctm { ctm, .. } => *ctm,
+         };
+ 
+         let blob = if let Some(gamma) = gamma {
+-            let gamma_size = self.gamma_size() as usize;
+-
+-            ensure!(gamma.len() == gamma_size * 3, "wrong gamma length");
+-
+-            #[allow(non_camel_case_types)]
+-            #[repr(C)]
+-            #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+-            pub struct drm_color_lut {
+-                pub red: u16,
+-                pub green: u16,
+-                pub blue: u16,
+-                pub reserved: u16,
+-            }
+-            #[allow(non_camel_case_types)]
+-            #[repr(C)]
+-            #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+-            pub struct drm_color_ctm {
+-                pub matrix: [u64; 9],
+-            }
+-
+             let (red, rest) = gamma.split_at(gamma_size);
+             let (green, blue) = rest.split_at(gamma_size);
+-            let blob = if let GammaMode::Lut { .. } = self.mode {
+-                let mut data = zip(zip(red, green), blue)
+-                    .map(|((&red, &green), &blue)| drm_color_lut {
+-                        red,
+-                        green,
+-                        blue,
+-                        reserved: 0,
+-                    })
+-                    .collect::<Vec<_>>();
+-
+-                drm_ffi::mode::create_property_blob(device.as_fd(), cast_slice_mut(&mut data))
+-                    .context("error creating property blob")?
+-            } else {
+-                /// Transforms a u16 gamma value into a S31.32 value for the CTM matrix.
+-                fn from_u16_to_s31_32(value: u16) -> u64 {
+-                    let normalized = value as f64 / u16::MAX as f64;
+-                    (normalized * (1u64 << 32) as f64) as u64
+-                }
+-
+-                // See https://invent.kde.org/plasma/kwin/-/commit/f2417a85233e1b7c1c68039230c45554f1069694
+-                // and https://melissawen.github.io/blog/2023/08/21/amd-steamdeck-colors
+-                // for context. Create an approximation for color conversion based on
+-                // a linear interpretation of the gamma ramp received.
+-                let mut data = drm_color_ctm {
+-                    matrix: [
+-                        from_u16_to_s31_32(red[gamma_size - 1]),
+-                        0,
+-                        0,
+-                        0,
+-                        from_u16_to_s31_32(green[gamma_size - 1]),
+-                        0,
+-                        0,
+-                        0,
+-                        from_u16_to_s31_32(blue[gamma_size - 1]),
+-                    ],
+-                };
+ 
+-                drm_ffi::mode::create_property_blob(device.as_fd(), bytes_of_mut(&mut data))
+-                    .context("error creating property blob")?
++            /// Transforms a u16 gamma value into a S31.32 value for the CTM matrix.
++            fn from_u16_to_s31_32(value: u16) -> u64 {
++                let normalized = value as f64 / u16::MAX as f64;
++                (normalized * (1u64 << 32) as f64) as u64
++            }
++
++            // See https://invent.kde.org/plasma/kwin/-/commit/f2417a85233e1b7c1c68039230c45554f1069694
++            // and https://melissawen.github.io/blog/2023/08/21/amd-steamdeck-colors
++            // for context. Create an approximation for color conversion based on
++            // a linear interpretation of the gamma ramp received.
++            let data = drm_color_ctm {
++                matrix: [
++                    from_u16_to_s31_32(red[gamma_size - 1]),
++                    0,
++                    0,
++                    0,
++                    from_u16_to_s31_32(green[gamma_size - 1]),
++                    0,
++                    0,
++                    0,
++                    from_u16_to_s31_32(blue[gamma_size - 1]),
++                ],
+             };
+-            NonZeroU64::new(u64::from(blob.blob_id))
++            create_blob(device, std::slice::from_ref(&data))?
+         } else {
+             None
+         };
+ 
+-        {
+-            let _span = tracy_client::span!("set_property");
+-
+-            let blob = blob.map(NonZeroU64::get).unwrap_or(0);
+-            device
+-                .set_property(self.crtc, prop, property::Value::Blob(blob).into())
+-                .with_context(|| format!("error setting {prop_name}"))
+-                .inspect_err(|_| {
+-                    if blob != 0 {
+-                        // Destroy the blob we just allocated.
+-                        if let Err(err) = device.destroy_property_blob(blob) {
+-                            warn!("error destroying {prop_name} property blob: {err:?}");
+-                        }
+-                    }
+-                })?;
+-        }
+-
+-        if let GammaMode::Lut { previous_blob, .. } | GammaMode::Ctm { previous_blob, .. } =
+-            &mut self.mode
+-        {
+-            if let Some(blob) = mem::replace(previous_blob, blob) {
++        let sets = [(ctm, blob, "CTM")];
++        if let Err(err) = set_blobs(device, self.crtc, &sets) {
++            if let Some(blob) = blob {
+                 if let Err(err) = device.destroy_property_blob(blob.get()) {
+-                    warn!("error destroying previous {prop_name} blob: {err:?}");
++                    warn!("error destroying CTM property blob: {err:?}");
+                 }
+             }
+-        } else {
+-            // Legacy early-returns at the start of the function.
+-            unreachable!();
++            return Err(err);
++        }
++
++        if let GammaMode::Ctm { previous_blob, .. } = &mut self.mode {
++            replace_blob(device, previous_blob, blob);
          }
  
          Ok(())
-@@ -2707,16 +2836,107 @@ impl GammaProps {
-     fn restore_gamma(&self, device: &DrmDevice) -> anyhow::Result<()> {
-         let _span = tracy_client::span!("GammaProps::restore_gamma");
+@@ -2900,16 +3060,15 @@ impl GammaProps {
+                 previous_blob,
+                 ..
+             } => {
+-                let blob = previous_blob.map(NonZeroU64::get).unwrap_or(0);
+-                device
+-                    .set_property(self.crtc, *gamma_lut, property::Value::Blob(blob).into())
+-                    .context("error setting GAMMA_LUT")?;
++                let mut sets = vec![(*gamma_lut, *previous_blob, "GAMMA_LUT")];
++                if let Some(colour) = &self.colour {
++                    sets.push((colour.degamma_lut, colour.degamma_blob, "DEGAMMA_LUT"));
++                    sets.push((colour.ctm, colour.ctm_blob, "CTM"));
++                }
++                set_blobs(device, self.crtc, &sets)?;
+             }
+             GammaMode::Ctm { ctm, previous_blob } => {
+-                let blob = previous_blob.map(NonZeroU64::get).unwrap_or(0);
+-                device
+-                    .set_property(self.crtc, *ctm, property::Value::Blob(blob).into())
+-                    .context("error setting CTM")?;
++                set_blobs(device, self.crtc, &[(*ctm, *previous_blob, "CTM")])?;
+             }
+             GammaMode::Legacy {
+                 gamma_size,
+@@ -2923,6 +3082,102 @@ impl GammaProps {
+     }
+ }
  
--        let blob = self.previous_blob.map(NonZeroU64::get).unwrap_or(0);
--        device
--            .set_property(
--                self.crtc,
--                self.gamma_lut,
--                property::Value::Blob(blob).into(),
--            )
--            .context("error setting GAMMA_LUT")?;
-+        let mut sets = vec![(self.gamma_lut, self.previous_blob, "GAMMA_LUT")];
-+        if let Some(colour) = &self.colour {
-+            sets.push((colour.degamma_lut, colour.degamma_blob, "DEGAMMA_LUT"));
-+            sets.push((colour.ctm, colour.ctm_blob, "CTM"));
-+        }
-+        set_blobs(device, self.crtc, &sets)
-+    }
-+}
- 
--        Ok(())
 +#[allow(non_camel_case_types)]
 +#[repr(C)]
 +#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -538,10 +683,39 @@ index 0f61eb7..3b6f2be 100644
 +            warn!("output {connector_name:?}: its EDID gives no primaries to hold it to sRGB");
 +            None
 +        }
-     }
++    }
++}
++
++
+ fn primary_node_from_render_node(path: &Path) -> Option<(DrmNode, DrmNode)> {
+     match DrmNode::from_path(path) {
+         Ok(node) => {
+@@ -3075,6 +3330,24 @@ fn find_drm_property(
+     })
  }
  
-@@ -3211,10 +3431,7 @@ fn pick_mode(
++fn get_drm_property(
++    drm: &DrmDevice,
++    resource: impl ResourceHandle,
++    prop: property::Handle,
++) -> Option<property::RawValue> {
++    let props = match drm.get_properties(resource) {
++        Ok(props) => props,
++        Err(err) => {
++            warn!("error getting properties: {err:?}");
++            return None;
++        }
++    };
++
++    props
++        .into_iter()
++        .find_map(|(handle, value)| (handle == prop).then_some(value))
++}
++
+ fn refresh_interval(mode: DrmMode) -> Duration {
+     let clock = mode.clock() as u64;
+     let htotal = mode.hsync().2 as u64;
+@@ -3352,10 +3625,7 @@ fn pick_mode(
      mode.map(|m| (*m, fallback))
  }
  
@@ -553,7 +727,7 @@ index 0f61eb7..3b6f2be 100644
      let (_, info, value) =
          find_drm_property(device, connector, "EDID").context("no EDID property")?;
      let blob = info
-@@ -3222,9 +3439,16 @@ fn get_edid_info(
+@@ -3363,9 +3633,16 @@ fn get_edid_info(
          .convert_value(value)
          .as_blob()
          .context("EDID was not blob type")?;
@@ -574,7 +748,7 @@ index 0f61eb7..3b6f2be 100644
  
 diff --git a/src/backend/tty/gamut.rs b/src/backend/tty/gamut.rs
 new file mode 100644
-index 0000000..5216ce6
+index 00000000..5216ce63
 --- /dev/null
 +++ b/src/backend/tty/gamut.rs
 @@ -0,0 +1,440 @@

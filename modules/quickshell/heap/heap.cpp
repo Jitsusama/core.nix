@@ -952,10 +952,13 @@ void eachHolder(QV4::ExecutionEngine *v4, OnFound onFound, OnHeld onHeld) {
             return;
         found.insert(object);
         const QMetaObject *meta = object->metaObject();
-        for (QQmlVMEMetaObject *vme = QQmlVMEMetaObject::get(object); vme != nullptr;
+        // Qt 6.12 keeps only the lookup that takes the engine public: it
+        // finds nothing for another engine's object, whose storage sits in
+        // chunks whose marks this engine never clears, as Qt's own marking
+        // skips it (QQmlVMEMetaObject::mark). A parent's storage is checked
+        // the same way.
+        for (QQmlVMEMetaObject *vme = QQmlVMEMetaObject::get(object, v4); vme != nullptr;
              vme = vme->parentVMEMetaObject()) {
-            // Another engine's storage sits in chunks whose marks it never
-            // clears, as Qt's own marking skips it (QQmlVMEMetaObject::mark).
             if (vme->engine() != v4)
                 continue;
             QV4::MemberData *storage = vme->propertyAndMethodStorageAsMemberData();

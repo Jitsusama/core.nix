@@ -1,0 +1,32 @@
+Name the program behind a virtual pointer
+
+smithay's virtual keyboard device says which client made it, and its
+virtual pointer device says nothing of the kind, so niri can't name
+the program whose pointer moved on an idle seat
+(says-what-woke-a-seat.patch). client() gives the pointer what the
+keyboard has. Ours.
+
+diff -ru a/src/wayland/virtual_pointer/input.rs b/src/wayland/virtual_pointer/input.rs
+--- a/src/wayland/virtual_pointer/input.rs	2026-12-30 22:50:49.647489566 -0500
++++ b/src/wayland/virtual_pointer/input.rs	2026-12-30 22:50:56.599994649 -0500
+@@ -4,7 +4,7 @@
+ use std::sync::Arc;
+ 
+ use wayland_protocols_wlr::virtual_pointer::v1::server::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
+-use wayland_server::Resource;
++use wayland_server::{Client, Resource};
+ use wayland_server::protocol::wl_seat::WlSeat;
+ 
+ use crate::backend::input::{self, Axis, AxisSource, InputBackend, InputTime, UnusedEvent};
+@@ -94,6 +94,11 @@
+     pub fn output(&self) -> Option<Output> {
+         self.data.output.as_ref().and_then(WeakOutput::upgrade)
+     }
++
++    /// The client that created this virtual pointer, if it's still alive.
++    pub fn client(&self) -> Option<Client> {
++        self.pointer.client()
++    }
+ }
+ 
+ impl input::Device for VirtualPointerDevice {

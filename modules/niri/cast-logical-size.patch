@@ -17,13 +17,13 @@ casts are unchanged.
 
 ---
 diff --git a/src/screencasting/mod.rs b/src/screencasting/mod.rs
-index 85b3180..03589bd 100644
+index 3224d8cc..a35abde2 100644
 --- a/src/screencasting/mod.rs
 +++ b/src/screencasting/mod.rs
-@@ -8,7 +8,9 @@ use calloop::LoopHandle;
+@@ -7,7 +7,9 @@ use anyhow::Context as _;
+ use calloop::LoopHandle;
  use smithay::backend::allocator::format::FormatSet;
  use smithay::backend::allocator::gbm::GbmDevice;
- use smithay::backend::drm::DrmDeviceFd;
 -use smithay::backend::renderer::element::utils::{Relocate, RelocateRenderElement};
 +use smithay::backend::renderer::element::utils::{
 +    Relocate, RelocateRenderElement, RescaleRenderElement,
@@ -31,7 +31,7 @@ index 85b3180..03589bd 100644
  use smithay::backend::renderer::gles::GlesRenderer;
  use smithay::desktop::Window;
  use smithay::output::Output;
-@@ -541,9 +543,8 @@ impl Niri {
+@@ -530,9 +532,8 @@ impl Niri {
          let _span = tracy_client::span!("Niri::render_for_screen_cast");
  
          let weak = output.downgrade();
@@ -43,7 +43,7 @@ index 85b3180..03589bd 100644
  
          let scale = Scale::from(output.current_scale().fractional_scale());
  
-@@ -587,6 +588,7 @@ impl Niri {
+@@ -576,6 +577,7 @@ impl Niri {
                      if output_geo.contains(pointer_loc) {
                          pointer_pos = pointer_loc - output_geo.loc;
                          self.render_pointer(renderer, output, &mut |elem| {
@@ -51,7 +51,7 @@ index 85b3180..03589bd 100644
                              elements.push(elem.into())
                          });
                      }
-@@ -598,12 +600,15 @@ impl Niri {
+@@ -587,12 +589,15 @@ impl Niri {
                      target: RenderTarget::Screencast,
                      xray: None,
                  };
@@ -69,7 +69,7 @@ index 85b3180..03589bd 100644
                      scale,
                  ));
              }
-@@ -787,18 +792,106 @@ impl Niri {
+@@ -775,18 +780,106 @@ impl Niri {
  }
  
  fn cast_params_for_output(output: &Output) -> (Size<i32, Physical>, u32) {

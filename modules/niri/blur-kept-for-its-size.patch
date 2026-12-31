@@ -14,7 +14,7 @@ textures change, it says its size, how many it made and took, and how
 long that took on the CPU. It adds no setting.
 
 diff --git a/src/render_helpers/blur.rs b/src/render_helpers/blur.rs
-index f6a10ed..656de88 100644
+index 9a92b771..075be643 100644
 --- a/src/render_helpers/blur.rs
 +++ b/src/render_helpers/blur.rs
 @@ -107,6 +107,16 @@ impl Blur {
@@ -35,18 +35,19 @@ index f6a10ed..656de88 100644
          &mut self,
          mut create_texture: impl FnMut(Fourcc, Size<i32, Buffer>) -> Result<GlesTexture, GlesError>,
 diff --git a/src/render_helpers/framebuffer_effect.rs b/src/render_helpers/framebuffer_effect.rs
-index 4dc529d..dbe2740 100644
+index 775e400e..fb37fb11 100644
 --- a/src/render_helpers/framebuffer_effect.rs
 +++ b/src/render_helpers/framebuffer_effect.rs
-@@ -1,4 +1,6 @@
+@@ -1,5 +1,7 @@
  use std::cell::RefCell;
 +use std::rc::{Rc, Weak};
+ use std::sync::Once;
 +use std::time::Instant;
  
  use glam::{Mat3, Vec2};
  use niri_config::CornerRadius;
-@@ -8,7 +10,7 @@ use smithay::backend::renderer::gles::{
-     ffi, GlesError, GlesFrame, GlesRenderer, GlesTexture, Uniform,
+@@ -9,7 +11,7 @@ use smithay::backend::renderer::gles::{
+     ffi, Capability, GlesError, GlesFrame, GlesRenderer, GlesTexture, Uniform,
  };
  use smithay::backend::renderer::utils::CommitCounter;
 -use smithay::backend::renderer::{Frame as _, FrameContext, Offscreen, Texture as _};
@@ -54,7 +55,7 @@ index 4dc529d..dbe2740 100644
  use smithay::gpu_span_location;
  use smithay::utils::user_data::UserDataMap;
  use smithay::utils::{Buffer, Logical, Physical, Rectangle, Scale, Transform};
-@@ -18,6 +20,7 @@ use crate::render_helpers::background_effect::RenderParams;
+@@ -19,6 +21,7 @@ use crate::render_helpers::background_effect::RenderParams;
  use crate::render_helpers::blur::{Blur, BlurOptions};
  use crate::render_helpers::renderer::AsGlesFrame as _;
  use crate::render_helpers::shaders::{mat3_uniform, Shaders};
@@ -62,7 +63,7 @@ index 4dc529d..dbe2740 100644
  use crate::utils::region::TransformedRegion;
  
  #[derive(Debug)]
-@@ -47,6 +50,8 @@ struct Inner {
+@@ -48,6 +51,8 @@ struct Inner {
      intermediate: Option<GlesTexture>,
      /// Reusable storage for subregion-filtered damage rects.
      subregion_damage: Vec<Rectangle<i32, Physical>>,
@@ -71,7 +72,7 @@ index 4dc529d..dbe2740 100644
  }
  
  impl FramebufferEffect {
-@@ -214,20 +219,42 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
+@@ -224,20 +229,42 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
  
              let size = size.to_logical(1).to_buffer(1, Transform::Normal);
  
@@ -117,7 +118,7 @@ index 4dc529d..dbe2740 100644
                  inner.framebuffer.insert(texture)
              };
  
-@@ -235,8 +262,13 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
+@@ -245,8 +272,13 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
              let mut blur = Option::zip(inner.blur.as_mut(), self.blur_options);
              if let Some((b, options)) = &mut blur {
                  let renderer = guard.as_mut();
@@ -132,7 +133,7 @@ index 4dc529d..dbe2740 100644
                      framebuffer,
                      *options,
                  ) {
-@@ -244,6 +276,19 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
+@@ -254,6 +286,19 @@ impl RenderElement<GlesRenderer> for FramebufferEffectElement {
                      blur = None;
                  }
              }
@@ -152,14 +153,14 @@ index 4dc529d..dbe2740 100644
  
              // We can't use renderer.with_context() as that will reset the GlesFrame binding that we
              // want to blit from.
-@@ -452,6 +497,25 @@ impl Inner {
+@@ -462,6 +507,25 @@ impl Inner {
              blur: Blur::new(renderer),
              intermediate: None,
              subregion_damage: Vec::new(),
 +            pool: Rc::downgrade(&TexturePool::of(renderer)),
-         }
-     }
- }
++        }
++    }
++}
 +
 +impl Drop for Inner {
 +    fn drop(&mut self) {
@@ -174,12 +175,12 @@ index 4dc529d..dbe2740 100644
 +        let mut set: Vec<_> = self.framebuffer.take().into_iter().collect();
 +        if let Some(blur) = &mut self.blur {
 +            set.append(&mut blur.take_textures());
-+        }
+         }
 +        pool.keep(set);
-+    }
-+}
+     }
+ }
 diff --git a/src/render_helpers/mod.rs b/src/render_helpers/mod.rs
-index 474437a..afce62f 100644
+index 4caf50e2..3586e9fc 100644
 --- a/src/render_helpers/mod.rs
 +++ b/src/render_helpers/mod.rs
 @@ -49,6 +49,7 @@ pub mod snapshot;
@@ -192,7 +193,7 @@ index 474437a..afce62f 100644
  /// A rendering context.
 diff --git a/src/render_helpers/texture_pool.rs b/src/render_helpers/texture_pool.rs
 new file mode 100644
-index 0000000..ebca275
+index 00000000..ebca2756
 --- /dev/null
 +++ b/src/render_helpers/texture_pool.rs
 @@ -0,0 +1,140 @@

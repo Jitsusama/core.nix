@@ -40,8 +40,8 @@ let
   # only while nixpkgs's is older, so it never holds the kernel back.
   # docs/kernel.md says why this release.
   stable = {
-    version = "7.3.6";
-    hash = "sha256-gYPUdadqD6/6ktbNUAr0IfWJ39AwCg8QYLuHXhHUVyM=";
+    version = "7.3.11";
+    hash = "sha256-gROyLUDzuXEoPhNOXGZrOtfzh02cHpu8A1bKP/bPxl4=";
   };
 in
 linux_7_3.override {
@@ -86,8 +86,8 @@ linux_7_3.override {
       name = "bore";
       patch = fetchpatch {
         name = "bore.patch";
-        url = "https://raw.githubusercontent.com/firelzrd/bore-scheduler/1e2f57ad74e8b8b1d315c03b7abd8d74e40448b4/patches/stable/0001-linux7.3-rc2-bore-7.0.0.patch";
-        hash = "sha256-InVLknDvy4C144bGV2MVw4PKOKXq2gJfcSc2vTnohqE=";
+        url = "https://raw.githubusercontent.com/firelzrd/bore-scheduler/84da188d86c5a055f6c913b737dec1093d93ae84/patches/stable/0001-linux7.3.10-bore-7.0.6.patch";
+        hash = "sha256-d1e6gxuqJr2UNfevEw77dSFuccoizKpOT+myFMmomWs=";
       };
     }
     {

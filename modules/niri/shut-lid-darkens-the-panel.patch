@@ -15,10 +15,10 @@ switch next changes. A touch or a pen doesn't, since a shut lid can
 press the screen.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 741f218..0f61eb7 100644
+index 7f064abe..12b4a9a4 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -2352,19 +2352,9 @@ impl Tty {
+@@ -2408,19 +2408,9 @@ impl Tty {
              return false;
          }
  
@@ -42,10 +42,10 @@ index 741f218..0f61eb7 100644
  
      pub fn on_output_config_changed(&mut self, niri: &mut Niri) {
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index be0f99c..bae7000 100644
+index 51ebb79b..7606eb6e 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -142,6 +142,10 @@ impl State {
+@@ -205,6 +205,10 @@ impl State {
              self.niri.reset_pointer_inactivity_timer();
          }
  
@@ -56,7 +56,7 @@ index be0f99c..bae7000 100644
          let hide_hotkey_overlay =
              self.niri.hotkey_overlay.is_open() && should_hide_hotkey_overlay(&event);
  
-@@ -4727,6 +4731,21 @@ fn modifiers_from_state(mods: ModifiersState) -> Modifiers {
+@@ -5846,6 +5850,21 @@ fn modifiers_from_state(mods: ModifiersState) -> Modifiers {
      modifiers
  }
  
@@ -79,10 +79,10 @@ index be0f99c..bae7000 100644
      match event {
          InputEvent::Keyboard { event } if event.state() == KeyState::Pressed => true,
 diff --git a/src/niri.rs b/src/niri.rs
-index ff041ec..d1e05e8 100644
+index d9687943..cfa335a9 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -803,6 +803,19 @@ impl State {
+@@ -903,6 +903,19 @@ impl State {
          self.backend.on_output_config_changed(&mut self.niri);
      }
  
@@ -104,7 +104,7 @@ index ff041ec..d1e05e8 100644
  
 diff --git a/src/tests/lid.rs b/src/tests/lid.rs
 new file mode 100644
-index 0000000..2207cf1
+index 00000000..2207cf12
 --- /dev/null
 +++ b/src/tests/lid.rs
 @@ -0,0 +1,29 @@
@@ -138,14 +138,14 @@ index 0000000..2207cf1
 +    assert!(!f.niri().is_lid_closed);
 +}
 diff --git a/src/tests/mod.rs b/src/tests/mod.rs
-index 92a4056..c61484e 100644
+index 3d725bc6..c7393888 100644
 --- a/src/tests/mod.rs
 +++ b/src/tests/mod.rs
-@@ -8,6 +8,7 @@ mod animations;
+@@ -10,6 +10,7 @@ mod binds;
  mod floating;
  mod fullscreen;
  mod layer_shell;
 +mod lid;
+ mod pointer_warping;
  mod remove_output;
  mod transactions;
- mod window_opening;

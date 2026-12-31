@@ -1,8 +1,8 @@
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index 38440c9..ea86550 100644
+index d553e3b0..aea553af 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -878,7 +878,13 @@ impl XdgShellHandler for State {
+@@ -942,7 +942,13 @@ impl XdgShellHandler for State {
          }
  
          if was_active {

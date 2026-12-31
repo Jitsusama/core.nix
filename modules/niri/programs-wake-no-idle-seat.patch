@@ -1,7 +1,7 @@
 A program's input keeps the seat awake and wakes nobody
 
 niri told every listener the seat had resumed for a virtual keyboard's
-key (virtual-keys-are-activity.patch), for a virtual pointer's event,
+key, for a virtual pointer's event,
 for the lock let go by its client and for the session made active again
 after a sleep or a switch of terminals, as for a key or a mouse of the
 person's. So a program typing or pointing with nobody at the machine, a
@@ -19,8 +19,10 @@ only from a device's event: an unlock the person types has come as his
 keys already, and his lid, power key or key after a sleep come as events
 of their own. The unlock and the session's return still light the
 screens themselves. With every screen off a program's input keeps
-nobody awake, as the virtual keyboard's never did, and a virtual
-pointer's no longer lights them. A burst of it begins the waits again
+nobody awake, and neither a virtual keyboard's key nor a virtual
+pointer's event lights them. Both reach niri's input path as a
+device's would, and niri tells them apart by the backend they come
+from. A burst of it begins the waits again
 once a turn of the loop, and not at all in a turn the person's input
 already did. It adds no setting.
 
@@ -41,10 +43,10 @@ vm-screens-come-and-go, since only the tty backend has one. Ours, made
 on the rest.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index add7ea4..314a7c0 100644
+index ae58c196..d843c660 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -764,8 +764,10 @@ impl Tty {
+@@ -794,8 +794,10 @@ impl Tty {
  
                  self.refresh_ipc_outputs(niri);
  
@@ -57,36 +59,10 @@ index add7ea4..314a7c0 100644
                  niri.queue_redraw_all();
              }
 diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
-index 6312d67..51c6b94 100644
+index fc7e70de..d3756841 100644
 --- a/src/handlers/mod.rs
 +++ b/src/handlers/mod.rs
-@@ -378,8 +378,10 @@ delegate_keyboard_shortcuts_inhibit!(State);
- // past process_input_event(), so typing through one, as wtype does, never
- // counted as activity and the session went idle under it. The keyboard's
- // requests are dispatched here rather than by
--// delegate_virtual_keyboard_manager!(), to count each key as activity, as
--// a real key counts while the monitors are on, before smithay handles it.
-+// delegate_virtual_keyboard_manager!(), so each key, while a screen is lit
-+// and before smithay handles it, keeps awake whoever hasn't been told the
-+// seat went idle. It's a program's key, so it tells nobody the person came
-+// back (Niri::keep_awake).
- delegate_global_dispatch!(State: [ZwpVirtualKeyboardManagerV1: VirtualKeyboardManagerGlobalData] => VirtualKeyboardManagerState);
- delegate_dispatch!(State: [ZwpVirtualKeyboardManagerV1: ()] => VirtualKeyboardManagerState);
- 
-@@ -393,10 +395,8 @@ impl Dispatch<ZwpVirtualKeyboardV1, VirtualKeyboardUserData<State>> for State {
-         dh: &DisplayHandle,
-         data_init: &mut DataInit<'_, Self>,
-     ) {
--        if matches!(request, zwp_virtual_keyboard_v1::Request::Key { .. })
--            && state.niri.monitors_active
--        {
--            state.niri.notify_activity();
-+        if matches!(request, zwp_virtual_keyboard_v1::Request::Key { .. }) {
-+            state.niri.keep_awake();
-         }
- 
-         <VirtualKeyboardManagerState as Dispatch<
-@@ -617,7 +617,9 @@ impl SessionLockHandler for State {
+@@ -696,7 +696,9 @@ impl SessionLockHandler for State {
      fn unlock(&mut self) {
          self.niri.unlock();
          self.niri.activate_monitors(&mut self.backend);
@@ -98,42 +74,49 @@ index 6312d67..51c6b94 100644
  
      fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 4f0226a..8245c09 100644
+index 99943230..c905986d 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
 @@ -1,4 +1,4 @@
 -use std::any::Any;
 +use std::any::{Any, TypeId};
- use std::cmp::min;
  use std::collections::hash_map::Entry;
- use std::collections::HashSet;
-@@ -50,6 +50,7 @@ use crate::dbus::freedesktop_a11y::KbMonBlock;
- use crate::layout::scrolling::ScrollDirection;
- use crate::layout::{ActivateWindow, LayoutElement as _};
- use crate::niri::{CastTarget, PointerVisibility, State, WindowOpening};
-+use crate::protocols::virtual_pointer::VirtualPointerInputBackend;
- use crate::ui::mru::{WindowMru, WindowMruUi};
- use crate::ui::screenshot_ui::ScreenshotUi;
- use crate::utils::spawning::{spawn, spawn_sh};
-@@ -125,7 +126,12 @@ impl State {
+ use std::collections::{HashMap, HashSet};
+ use std::time::Duration;
+@@ -44,7 +44,8 @@ use smithay::utils::{Logical, Point, Rectangle, Transform, SERIAL_COUNTER};
+ use smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor;
+ use smithay::wayland::pointer_constraints::{with_pointer_constraint, PointerConstraint};
+ use smithay::wayland::shell::wlr_layer::{self, Layer};
+-use smithay::wayland::virtual_keyboard::VirtualKeyboardDevice;
++use smithay::wayland::virtual_keyboard::{VirtualKeyboardBackend, VirtualKeyboardDevice};
++use smithay::wayland::virtual_pointer::VirtualPointerBackend;
+ use touch_overview_grab::TouchOverviewGrab;
+ 
+ use self::move_grab::MoveGrab;
+@@ -188,7 +189,17 @@ impl State {
          // Make sure some logic like workspace clean-up has a chance to run before doing actions.
          self.niri.advance_animations();
  
 -        if self.niri.is_any_output_lit() {
-+        // A virtual pointer's events are a program's, so they keep awake whoever is and wake
-+        // nothing, as a virtual keyboard's keys do: no screen that's off, and no listener
-+        // told the seat went idle.
-+        if TypeId::of::<I>() == TypeId::of::<VirtualPointerInputBackend>() {
-+            self.niri.keep_awake();
++        // A virtual keyboard's keys and a virtual pointer's events are a program's, so they keep
++        // awake whoever is and wake nothing: no screen that's off, and no listener told the seat
++        // went idle.
++        if TypeId::of::<I>() == TypeId::of::<VirtualKeyboardBackend>()
++            || TypeId::of::<I>() == TypeId::of::<VirtualPointerBackend>()
++        {
++            // A program making or letting go of its device is no input of it.
++            if should_notify_activity(&event) {
++                self.niri.keep_awake();
++            }
 +        } else if self.niri.is_any_output_lit() {
              // Notify the idle-notifier of activity.
              if should_notify_activity(&event) {
                  self.niri.notify_activity();
 diff --git a/src/niri.rs b/src/niri.rs
-index 0bafe98..aa487d4 100644
+index b527531f..33204da1 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -429,6 +429,9 @@ pub struct Niri {
+@@ -503,6 +503,9 @@ pub struct Niri {
      /// Used for limiting the notify to once per iteration, so that it's not spammed with high
      /// resolution mice.
      pub notified_activity_this_iteration: bool,
@@ -141,9 +124,9 @@ index 0bafe98..aa487d4 100644
 +    /// a burst of it restarts their timers once.
 +    pub kept_awake_this_iteration: bool,
      pub pointer_inside_hot_corner: bool,
+     pub pointer_constraint_position_hint: Option<Point<f64, Logical>>,
      pub tablet_cursor_location: Option<Point<f64, Logical>>,
-     pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
-@@ -932,6 +935,7 @@ impl State {
+@@ -1033,6 +1036,7 @@ impl State {
          self.niri.clock.clear();
          self.niri.pointer_inactivity_timer_got_reset = false;
          self.niri.notified_activity_this_iteration = false;
@@ -151,15 +134,15 @@ index 0bafe98..aa487d4 100644
      }
  
      // We monitor both libinput and logind: libinput is always there (including without DBus), but
-@@ -2869,6 +2873,7 @@ impl Niri {
+@@ -3429,6 +3433,7 @@ impl Niri {
              pointer_inactivity_timer: None,
              pointer_inactivity_timer_got_reset: false,
              notified_activity_this_iteration: false,
 +            kept_awake_this_iteration: false,
              pointer_inside_hot_corner: false,
+             pointer_constraint_position_hint: None,
              tablet_cursor_location: None,
-             gesture_swipe_3f_cumulative: None,
-@@ -7056,6 +7061,27 @@ impl Niri {
+@@ -8675,6 +8680,27 @@ impl Niri {
          self.notified_activity_this_iteration = true;
      }
  
@@ -189,7 +172,7 @@ index 0bafe98..aa487d4 100644
              return None;
 diff --git a/src/tests/idle.rs b/src/tests/idle.rs
 new file mode 100644
-index 0000000..1a04fa8
+index 00000000..1a04fa8e
 --- /dev/null
 +++ b/src/tests/idle.rs
 @@ -0,0 +1,292 @@
@@ -486,14 +469,14 @@ index 0000000..1a04fa8
 +    assert_eq!(awake, Some(false));
 +}
 diff --git a/src/tests/mod.rs b/src/tests/mod.rs
-index bd4f727..f5ccbe4 100644
+index 05dc4886..062948a2 100644
 --- a/src/tests/mod.rs
 +++ b/src/tests/mod.rs
-@@ -8,6 +8,7 @@ mod animations;
+@@ -10,6 +10,7 @@ mod binds;
  mod first_frame;
  mod floating;
  mod fullscreen;
 +mod idle;
  mod layer_shell;
  mod lid;
- mod power;
+ mod pointer_warping;

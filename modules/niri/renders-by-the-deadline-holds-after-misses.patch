@@ -24,7 +24,7 @@ need, one slow frame within it, or a GPU too slow for the deadline,
 misses as many as before. Ours, made on the rest.
 
 diff --git a/src/render_deadline.rs b/src/render_deadline.rs
-index 4b884dc..1da5848 100644
+index 4b884dc8..1da58486 100644
 --- a/src/render_deadline.rs
 +++ b/src/render_deadline.rs
 @@ -20,6 +20,12 @@ const MAX_IDLE_TIME: Duration = Duration::from_millis(35);

@@ -19,23 +19,36 @@ window opening on its own leave focus with the surface that asked, as
 exclusive focus did, so a shell moving windows from its open launcher
 keeps the launcher's keys.
 
+Only a surface going from none to on-demand asks: one going from
+exclusive to on-demand lets go of the keys, as niri has it. In the
+overview, a surface the focus-on-type-in-overview rule names waits to be
+typed into, as that rule says, rather than taking the keys as it asks.
+niri's own tests of a mapped surface turning on-demand say it gets the
+keys, and that one turning none and on-demand again keeps them.
+
 It sets NIRI_ON_DEMAND_WHEN_ASKED=1 for its children and imports it
 into the session, so a shell restarted by a switch, under a niri still
 running without this patch, keeps asking exclusively until niri
 restarts.
 
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index 0c5c1cd..dda321b 100644
+index d9edfe31..47abb25f 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
-@@ -146,6 +146,17 @@ impl State {
+@@ -149,7 +149,23 @@ impl State {
+                 }
              } else {
                  // The surface remains mapped.
++                let overview_open = self.niri.layout.is_overview_open();
                  if let Some(mapped) = self.niri.mapped_layer_surfaces.get_mut(layer) {
 +                    // A mapped surface turning on-demand asks for focus as a newly mapped one
 +                    // gets it, so a shell that keeps its launcher mapped while closed gives it
-+                    // focus by asking as it opens, and the newest to ask has it.
-+                    if mapped.take_asked_for_focus_on_commit() {
++                    // focus by asking as it opens, and the newest to ask has it. One the
++                    // focus-on-type-in-overview rule names waits in the overview to be typed
++                    // into, as that rule says, since it turns on-demand only to be ready.
++                    let waits_for_typing =
++                        overview_open && mapped.rules().focus_on_type_in_overview;
++                    if mapped.take_asked_for_focus_on_commit() && !waits_for_typing {
 +                        // As note_on_demand_ask, on the field, since `mapped` borrows niri.
 +                        let asked = &mut self.niri.layer_shell_on_demand_asked;
 +                        asked.retain(|one| one != layer);
@@ -46,15 +59,15 @@ index 0c5c1cd..dda321b 100644
                      // Check if the layer changed.
                      if mapped.take_recompute_rules_on_commit() {
                          let config = self.niri.config.borrow();
-@@ -179,6 +190,7 @@ impl State {
+@@ -183,6 +199,7 @@ impl State {
                  // has focus, but Smithay's Layer doesn't implement Ord so this would be a
                  // little annoying.
                  self.niri.layer_shell_on_demand_focus = Some(layer.clone());
 +                self.niri.note_on_demand_ask(layer);
              }
-         } else {
-             // The surface is unmapped.
-@@ -223,17 +235,27 @@ impl State {
+ 
+             // If a mapped surface switches from on-demand to none, drop its focus immediately,
+@@ -236,17 +253,30 @@ impl State {
  
  fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
      add_pre_commit_hook::<State, _>(layer.wl_surface(), move |state, _dh, surface| {
@@ -70,7 +83,10 @@ index 0c5c1cd..dda321b 100644
 +            let on_demand = wlr_layer::KeyboardInteractivity::OnDemand;
 +            (
 +                pending_layer != current.layer,
-+                pending_keys == on_demand && current.keyboard_interactivity != on_demand,
++                // From none alone: a surface going from exclusive to on-demand lets go of the
++                // keys, as niri has it, rather than asking for them.
++                pending_keys == on_demand
++                    && current.keyboard_interactivity == wlr_layer::KeyboardInteractivity::None,
 +            )
          });
  
@@ -89,10 +105,10 @@ index 0c5c1cd..dda321b 100644
                  }
              }
 diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
-index 58e070a..e56104e 100644
+index 4e960f5f..eddae86c 100644
 --- a/src/handlers/mod.rs
 +++ b/src/handlers/mod.rs
-@@ -428,6 +428,7 @@ impl DndGrabHandler for State {
+@@ -517,6 +517,7 @@ impl DndGrabHandler for State {
                  let window = mapped.window.clone();
                  self.niri.layout.activate_window(&window);
                  self.niri.layer_shell_on_demand_focus = None;
@@ -101,10 +117,10 @@ index 58e070a..e56104e 100644
              }
          }
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index b4dd085..892347b 100644
+index 68ec1c72..9da8502c 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -219,10 +219,12 @@ impl XdgShellHandler for State {
+@@ -269,10 +269,12 @@ impl XdgShellHandler for State {
                      // FIXME: don't activate once we can pass specific windows to actions.
                      self.niri.layout.activate_window(&window);
                      self.niri.layer_shell_on_demand_focus = None;
@@ -118,7 +134,7 @@ index b4dd085..892347b 100644
                  }
                  // FIXME: granular.
 diff --git a/src/layer/mapped.rs b/src/layer/mapped.rs
-index fbaa6fc..50499b6 100644
+index 176b001e..4ebd8128 100644
 --- a/src/layer/mapped.rs
 +++ b/src/layer/mapped.rs
 @@ -36,6 +36,12 @@ pub struct MappedLayer {
@@ -158,10 +174,10 @@ index fbaa6fc..50499b6 100644
          if !self.rules.place_within_backdrop {
              return false;
 diff --git a/src/main.rs b/src/main.rs
-index 2065cb5..c1da3f6 100644
+index 2af06b72..e24aaeba 100644
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -207,6 +207,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+@@ -232,6 +232,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
          info!("IPC listening on: {}", socket_path.to_string_lossy());
      }
  
@@ -172,7 +188,7 @@ index 2065cb5..c1da3f6 100644
      // Setup xwayland-satellite integration.
      xwayland::satellite::setup(&mut state);
      if let Some(satellite) = &state.niri.satellite {
-@@ -287,6 +291,7 @@ fn import_environment() {
+@@ -316,6 +320,7 @@ fn import_environment() {
          "XDG_CURRENT_DESKTOP",
          "XDG_SESSION_TYPE",
          SOCKET_PATH_ENV,
@@ -181,11 +197,11 @@ index 2065cb5..c1da3f6 100644
      .join(" ");
  
 diff --git a/src/niri.rs b/src/niri.rs
-index 82d88f9..b8f1919 100644
+index 398274a9..06b43958 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -364,6 +364,9 @@ pub struct Niri {
-     pub bind_repeat_timer: Option<RegistrationToken>,
+@@ -420,6 +420,9 @@ pub struct Niri {
+     pub key_repeat: KeyRepeat<State>,
      pub keyboard_focus: KeyboardFocus,
      pub layer_shell_on_demand_focus: Option<LayerSurface>,
 +    /// On-demand layer surfaces that asked for focus, oldest first, since a pointer last gave a
@@ -194,7 +210,7 @@ index 82d88f9..b8f1919 100644
      pub idle_inhibiting_surfaces: HashSet<WlSurface>,
      pub is_fdo_idle_inhibited: Arc<AtomicBool>,
      pub keyboard_shortcuts_inhibiting_surfaces: HashMap<WlSurface, KeyboardShortcutsInhibitor>,
-@@ -1189,26 +1192,29 @@ impl State {
+@@ -1437,26 +1440,29 @@ impl State {
      }
  
      pub fn update_keyboard_focus(&mut self) {
@@ -243,7 +259,7 @@ index 82d88f9..b8f1919 100644
          }
  
          // Compute the current focus.
-@@ -2676,6 +2682,7 @@ impl Niri {
+@@ -3230,6 +3236,7 @@ impl Niri {
              seat,
              keyboard_focus: KeyboardFocus::Layout { surface: None },
              layer_shell_on_demand_focus: None,
@@ -251,7 +267,7 @@ index 82d88f9..b8f1919 100644
              idle_inhibiting_surfaces: HashSet::new(),
              is_fdo_idle_inhibited: Arc::new(AtomicBool::new(false)),
              keyboard_shortcuts_inhibiting_surfaces: HashMap::new(),
-@@ -6281,11 +6288,26 @@ impl Niri {
+@@ -7857,11 +7864,26 @@ impl Niri {
          });
      }
  
@@ -278,7 +294,7 @@ index 82d88f9..b8f1919 100644
                  if self.layer_shell_on_demand_focus.as_ref() != Some(&surface) {
                      self.layer_shell_on_demand_focus = Some(surface);
  
-@@ -6298,6 +6320,7 @@ impl Niri {
+@@ -7874,6 +7896,7 @@ impl Niri {
          }
  
          // Something else got clicked, clear on-demand layer-shell focus.
@@ -287,12 +303,14 @@ index 82d88f9..b8f1919 100644
              self.layer_shell_on_demand_focus = None;
  
 diff --git a/src/tests/layer_shell.rs b/src/tests/layer_shell.rs
-index 72caf72..465f08a 100644
+index 8f817402..d9f316d9 100644
 --- a/src/tests/layer_shell.rs
 +++ b/src/tests/layer_shell.rs
-@@ -1,11 +1,15 @@
+@@ -1,13 +1,16 @@
  use insta::assert_snapshot;
-+use niri_config::Action;
+-use niri_config::Config;
++use niri_config::{Action, Config};
+ use smithay::backend::input::{InputEvent, InputTime, KeyState};
  use smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::Layer;
  use smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::{
      Anchor, KeyboardInteractivity,
@@ -304,12 +322,37 @@ index 72caf72..465f08a 100644
 -use crate::tests::client::{LayerConfigureProps, LayerMargin};
 +use crate::niri::KeyboardFocus;
 +use crate::tests::client::{ClientId, LayerConfigureProps, LayerMargin};
+ use crate::tests::test_input_backend::{TestInputBackend, TestKeyboardKeyEvent};
  
  #[test]
- fn simple_top_anchor() {
-@@ -256,3 +260,116 @@ fn multiple_commits_before_mapping() {
-     // Configure with new size.
-     assert_snapshot!(layer.format_recent_configures(), @"size: 1920 × 50");
+@@ -290,7 +293,12 @@ fn keyboard_interactivity_none_then_on_demand() {
+ 
+     f.double_roundtrip(id);
+ 
+-    assert_snapshot!(f.client(id).state.format_recent_keyboard_events(&surface), @"");
++    // A mapped surface turning on-demand asks for the keys and gets them, as a newly mapped one
++    // does (on-demand-when-asked).
++    assert_snapshot!(f.client(id).state.format_recent_keyboard_events(&surface), @"
++    enter: []
++    modifiers: depressed=0, latched=0, locked=0, group=0
++    ");
+ }
+ 
+ #[test]
+@@ -334,7 +342,9 @@ fn keyboard_interactivity_on_demand_to_none_then_on_demand() {
+     layer.commit();
+     f.double_roundtrip(id);
+ 
+-    assert_snapshot!(f.client(id).state.format_recent_keyboard_events(&surface), @"leave");
++    // Turning on-demand again asks for the keys again, so the surface keeps them, as a shell's
++    // launcher closed and opened in one go does (on-demand-when-asked).
++    assert_snapshot!(f.client(id).state.format_recent_keyboard_events(&surface), @"");
+ }
+ 
+ #[test]
+@@ -538,3 +548,116 @@ fn focus_on_type_in_overview() {
+     key released: 16
+     ");
  }
 +
 +/// Maps a layer surface on the overlay layer, asking for no keyboard focus, as a shell keeps a
@@ -421,6 +464,6 @@ index 72caf72..465f08a 100644
 +
 +    // A shell moves windows from its open launcher with actions, which clear on-demand focus;
 +    // the launcher still asks, so it keeps focus.
-+    f.niri_state().do_action(Action::FocusWorkspaceDown, false);
++    f.niri_state().do_action(Action::FocusWorkspaceDown(false), false, InputTime::now());
 +    assert_eq!(focused(&mut f), "launcher");
 +}
