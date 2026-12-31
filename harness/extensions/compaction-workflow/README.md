@@ -827,6 +827,13 @@ session that moved on, too little of the window), and the kept
 transcript lives only in the process, so the first compaction after a
 reload or a restart goes to `pi`.
 
+Claude Code's models take their prices from pi's Anthropic list, so one
+newer than the list comes with every rate zero, and with no cache read
+price the trigger never weighs compacting ahead. `listed-rates.ts`
+weighs such a model at its own listed Anthropic rates, else at the
+newest listed model of its family, and leaves it unpriced where neither
+is listed.
+
 ## Contributions
 
 Another extension can add to whichever summary is written through
@@ -972,6 +979,7 @@ and keeps sessions its own way:
   from the cached conversation.
 - `claude-code-summary.ts`: the `claude-code` provider, the summary
   of a Claude Code session written from the transcript it last sent.
+- `listed-rates.ts`: the rates a model reporting none is weighed at.
 - `kind.ts`: the kind of work a summary names for a session that may
   be moved up: which are asked, the line read off the reply, and the
   kind said once the compaction lands.

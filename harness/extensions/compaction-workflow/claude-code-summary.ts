@@ -45,6 +45,7 @@ import { isTransientFailure } from "../../lib/internal/errors/model-failure.ts";
 import { summaryCeiling } from "./ceiling.ts";
 import { neededRoom, unsentMessages, windowRoom } from "./conversation.ts";
 import { kindRead, kindsToName, sayKindOf } from "./kind.ts";
+import { ratesOf } from "./listed-rates.ts";
 
 /** Marks a compaction entry's details as written by this provider. */
 export const CLAUDE_CODE_PROVIDER_ID = "claude-code";
@@ -186,11 +187,11 @@ function plan(
 
 /** Reading the context back from cache, and writing the summary. */
 function priced(request: CompactionRequest, model: Model<Api>): number {
-	const read =
-		model.cost.cacheRead > 0 ? model.cost.cacheRead : model.cost.input;
+	const rates = ratesOf(model, request.ctx.modelRegistry);
+	const read = rates.cacheRead > 0 ? rates.cacheRead : rates.input;
 	return (
 		(request.contextTokens * read +
-			request.expectedOutputTokens * model.cost.output) /
+			request.expectedOutputTokens * rates.output) /
 		TOKENS_PER_PRICE_UNIT
 	);
 }

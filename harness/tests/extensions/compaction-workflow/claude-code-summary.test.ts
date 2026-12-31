@@ -68,7 +68,7 @@ function setUp(
 	const ctx = (leaf: string, branch: unknown[], on = model) =>
 		({
 			model: on,
-			modelRegistry: { streamSimple },
+			modelRegistry: { streamSimple, find: () => undefined, getAll: () => [] },
 			sessionManager: {
 				getLeafId: () => leaf,
 				getBranch: () => branch,

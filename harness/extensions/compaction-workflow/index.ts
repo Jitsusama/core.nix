@@ -169,6 +169,7 @@ import { registerFirstHead } from "./head.ts";
 import { registerCompactionHost } from "./host.ts";
 import { idleTimer } from "./idle.ts";
 import { lastEndOfKept } from "./last-end.ts";
+import { ratesOf } from "./listed-rates.ts";
 import {
 	compactionFailureNotice,
 	compactionNotice,
@@ -401,16 +402,13 @@ function floorTokens(): number {
 function pricesOf(ctx: ExtensionContext): CompactionPrices | undefined {
 	const model = ctx.model;
 	if (!model) return undefined;
-	const cache = cachePrices(
-		model.cost,
-		model.api,
-		process.env.PI_CACHE_RETENTION,
-	);
+	const rates = ratesOf(model, ctx.modelRegistry);
+	const cache = cachePrices(rates, model.api, process.env.PI_CACHE_RETENTION);
 	if (!cache) return undefined;
 	return {
 		readPrice: cache.readPrice / TOKENS_PER_PRICE_UNIT,
 		writePrice: cache.writePrice / TOKENS_PER_PRICE_UNIT,
-		outputPrice: model.cost.output / TOKENS_PER_PRICE_UNIT,
+		outputPrice: rates.output / TOKENS_PER_PRICE_UNIT,
 	};
 }
 
