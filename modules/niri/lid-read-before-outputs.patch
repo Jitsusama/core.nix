@@ -13,11 +13,11 @@ watchers carry on as before; when they report the same, nothing
 changes. If logind can't be asked, niri goes on as it did.
 
 diff --git a/src/dbus/freedesktop_login1.rs b/src/dbus/freedesktop_login1.rs
-index 5964d45..3a4b93f 100644
+index 6e3bbc71..2a11d6fe 100644
 --- a/src/dbus/freedesktop_login1.rs
 +++ b/src/dbus/freedesktop_login1.rs
-@@ -6,6 +6,27 @@ pub enum Login1ToNiri {
-     LidClosedChanged(bool),
+@@ -7,6 +7,27 @@ pub enum Login1ToNiri {
+     PrepareForSleep(bool),
  }
  
 +/// Whether logind says the lid is shut now, asked and answered before niri goes on.
@@ -45,10 +45,10 @@ index 5964d45..3a4b93f 100644
      to_niri: calloop::channel::Sender<Login1ToNiri>,
  ) -> anyhow::Result<zbus::blocking::Connection> {
 diff --git a/src/niri.rs b/src/niri.rs
-index 937f1c6..8cfc3be 100644
+index 29ee0962..85c0ef6b 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -770,6 +770,22 @@ impl State {
+@@ -860,6 +860,22 @@ impl State {
              create_wayland_socket,
              is_session_instance,
          );
@@ -70,4 +70,4 @@ index 937f1c6..8cfc3be 100644
 +
          backend.init(&mut niri);
  
-         let mut state = Self { backend, niri };
+         let mut state = Self {

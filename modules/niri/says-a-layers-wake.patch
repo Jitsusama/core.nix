@@ -20,10 +20,10 @@ The client's namespace is quoted and escaped, so it can't write a log
 line of its own, and nothing is stamped unless niri logs at debug.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index e1b0425..93daf9d 100644
+index a6d90ded..9cc2a5ce 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -69,6 +69,7 @@ use crate::render_helpers::debug::draw_damage;
+@@ -70,6 +70,7 @@ use crate::render_helpers::debug::draw_damage;
  use crate::render_helpers::renderer::AsGlesRenderer;
  use crate::render_helpers::{resources, shaders, RenderCtx, RenderTarget};
  use crate::utils::frame_steps::FrameSteps;
@@ -31,7 +31,7 @@ index e1b0425..93daf9d 100644
  use crate::utils::{get_monotonic_time, is_laptop_panel, logical_output, PanelOrientation};
  
  mod gamut;
-@@ -1844,8 +1845,27 @@ impl Tty {
+@@ -1897,8 +1898,27 @@ impl Tty {
                  .unwrap()
                  .plot(surface.sequence_delta_plot_name, delta);
          }
@@ -59,7 +59,7 @@ index e1b0425..93daf9d 100644
          // Said before the clock takes this presentation, by the time clients are told of it.
          if let Some(steps) = output_state.frame_after_idle.take() {
              if !presentation_time.is_zero() {
-@@ -2040,15 +2060,27 @@ impl Tty {
+@@ -2073,15 +2093,27 @@ impl Tty {
                      match drm_compositor.queue_frame(data) {
                          Ok(()) => {
                              let output_state = niri.output_state.get_mut(output).unwrap();
@@ -89,10 +89,10 @@ index e1b0425..93daf9d 100644
                                  redraw_needed: false,
                              };
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index be5e95c..b065b46 100644
+index 143cba1c..c47df1fa 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
-@@ -2,7 +2,10 @@ use smithay::delegate_layer_shell;
+@@ -1,7 +1,10 @@
  use smithay::desktop::{layer_map_for_output, LayerSurface, PopupKind, WindowSurfaceType};
  use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
  use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -104,7 +104,7 @@ index be5e95c..b065b46 100644
  use smithay::wayland::shell::wlr_layer::{
      self, Layer, LayerSurface as WlrLayerSurface, LayerSurfaceCachedState, LayerSurfaceData,
      WlrLayerShellHandler, WlrLayerShellState,
-@@ -11,7 +14,7 @@ use smithay::wayland::shell::xdg::PopupSurface;
+@@ -10,7 +13,7 @@ use smithay::wayland::shell::xdg::PopupSurface;
  
  use crate::layer::{MappedLayer, ResolvedLayerRules};
  use crate::niri::State;
@@ -113,7 +113,7 @@ index be5e95c..b065b46 100644
  
  impl WlrLayerShellHandler for State {
      fn shell_state(&mut self) -> &mut WlrLayerShellState {
-@@ -163,6 +166,15 @@ impl State {
+@@ -172,6 +175,15 @@ impl State {
                          self.niri.layer_shell_on_demand_focus = Some(layer.clone());
                      }
  
@@ -129,7 +129,7 @@ index be5e95c..b065b46 100644
                      // Check if the layer changed.
                      if mapped.take_recompute_rules_on_commit() {
                          let config = self.niri.config.borrow();
-@@ -254,7 +266,23 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -275,7 +287,23 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
              )
          });
  
@@ -154,7 +154,7 @@ index be5e95c..b065b46 100644
              for mapped in state.niri.mapped_layer_surfaces.values_mut() {
                  if mapped.surface().wl_surface() == surface {
                      if layer_changed {
-@@ -263,6 +291,9 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -284,6 +312,9 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
                      if asked_for_focus {
                          mapped.set_asked_for_focus_on_commit();
                      }
@@ -165,7 +165,7 @@ index be5e95c..b065b46 100644
                  }
              }
 diff --git a/src/layer/mapped.rs b/src/layer/mapped.rs
-index 0cba091..ce4e2df 100644
+index 4f3c7626..1d47494b 100644
 --- a/src/layer/mapped.rs
 +++ b/src/layer/mapped.rs
 @@ -1,4 +1,5 @@
@@ -233,18 +233,18 @@ index 0cba091..ce4e2df 100644
          if !self.rules.place_within_backdrop {
              return false;
 diff --git a/src/niri.rs b/src/niri.rs
-index 2bb52e6..669cb38 100644
+index 2044dc53..65fdcbc8 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -174,6 +174,7 @@ use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
+@@ -193,6 +193,7 @@ use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
  use crate::ui::screen_transition::{self, ScreenTransition};
  use crate::ui::screenshot_ui::{OutputScreenshot, ScreenshotUi, ScreenshotUiRenderElement};
  use crate::utils::frame_steps::FrameSteps;
 +use crate::utils::layer_wake::LayerWake;
  use crate::utils::refresh_pacer::RefreshPacer;
  use crate::utils::scale::{closest_representable_scale, guess_monitor_scale};
- use crate::utils::spawning::{CHILD_DISPLAY, CHILD_ENV};
-@@ -561,9 +562,30 @@ pub struct OutputState {
+ use crate::utils::spawning::{self, CHILD_DISPLAY, CHILD_ENV};
+@@ -647,9 +648,30 @@ pub struct OutputState {
      /// The steps of the frame in flight, when it was asked for after an idle spell, said once it
      /// reaches the screen (utils/frame_steps.rs).
      pub frame_after_idle: Option<FrameSteps>,
@@ -275,7 +275,7 @@ index 2bb52e6..669cb38 100644
      /// Schedules an immediate redraw if one is not already scheduled, noting when one was asked
      /// with no frame in flight, so the frame can say what it spent after a client's commit woke
      /// an idle output.
-@@ -594,6 +616,21 @@ pub enum RedrawState {
+@@ -680,6 +702,21 @@ pub enum RedrawState {
      WaitingForEstimatedVBlankAndQueued(RegistrationToken),
  }
  
@@ -297,7 +297,7 @@ index 2bb52e6..669cb38 100644
  pub struct PopupGrabState {
      pub root: WlSurface,
      pub grab: PopupGrab<State>,
-@@ -3127,6 +3164,9 @@ impl Niri {
+@@ -3700,6 +3737,9 @@ impl Niri {
              debug_damage_tracker: OutputDamageTracker::from_output(&output),
              redraw_asked_at: None,
              frame_after_idle: None,
@@ -307,7 +307,7 @@ index 2bb52e6..669cb38 100644
          };
          let rv = self.output_state.insert(output.clone(), state);
          assert!(rv.is_none(), "output was already tracked");
-@@ -5144,6 +5184,11 @@ impl Niri {
+@@ -5946,6 +5986,11 @@ impl Niri {
  
          // A frame queued took the ask with it; a redraw that queued none leaves nothing to say.
          state.redraw_asked_at = None;
@@ -320,7 +320,7 @@ index 2bb52e6..669cb38 100644
          if res == RenderResult::Skipped {
              // Update the redraw state on failed render.
 diff --git a/src/utils/frame_steps.rs b/src/utils/frame_steps.rs
-index 939a9be..570dbce 100644
+index 939a9be5..570dbce1 100644
 --- a/src/utils/frame_steps.rs
 +++ b/src/utils/frame_steps.rs
 @@ -14,6 +14,14 @@ use std::time::Duration;
@@ -356,7 +356,7 @@ index 939a9be..570dbce 100644
              })
 diff --git a/src/utils/layer_wake.rs b/src/utils/layer_wake.rs
 new file mode 100644
-index 0000000..02b3ca4
+index 00000000..02b3ca49
 --- /dev/null
 +++ b/src/utils/layer_wake.rs
 @@ -0,0 +1,243 @@
@@ -604,10 +604,10 @@ index 0000000..02b3ca4
 +    }
 +}
 diff --git a/src/utils/mod.rs b/src/utils/mod.rs
-index f1da535..797be9f 100644
+index c1cc441b..3f2cafc5 100644
 --- a/src/utils/mod.rs
 +++ b/src/utils/mod.rs
-@@ -38,6 +38,7 @@ use crate::niri::ClientState;
+@@ -39,6 +39,7 @@ use crate::niri::ClientState;
  
  pub mod frame_steps;
  pub mod id;

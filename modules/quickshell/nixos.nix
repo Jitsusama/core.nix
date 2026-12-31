@@ -116,10 +116,9 @@ let
   # getter's setter lives into a table other objects' shapes share, so a
   # later such turn in a longer shape stored its setter over one of its
   # fields, or past the object's end, which crashed the shell on
-  # 2026-11-11 (qtdeclarative-accessor-keeps-its-own-table.patch). The
-  # three fixes to its collector that Qt's 6.12 branch has since 6.12.0
-  # come with it, and a Map or a Set finds a string or a number key by
-  # its hash rather than comparing it with every key it holds
+  # 2026-11-11 (qtdeclarative-accessor-keeps-its-own-table.patch). A Map
+  # or a Set finds a string or a number key by its hash rather than
+  # comparing it with every key it holds
   # (qtdeclarative-maps-find-keys-by-hash.patch). Quickshell serves the
   # shell's folder on its own qs: scheme, which stock Qt never keeps
   # compiled, so each restart compiled all of it and each place again at
@@ -237,9 +236,6 @@ let
           # written over the one before it.
           patches = (old.patches or [ ]) ++ [
             ./qtdeclarative-accessor-keeps-its-own-table.patch
-            ./qtdeclarative-sweep-keeps-what-it-allocates.patch
-            ./qtdeclarative-generator-frames-marked.patch
-            ./qtdeclarative-generator-frames-checked.patch
             ./qtdeclarative-maps-find-keys-by-hash.patch
             ./qtdeclarative-caches-what-is-served.patch
             ./qtdeclarative-caches-without-syncing.patch

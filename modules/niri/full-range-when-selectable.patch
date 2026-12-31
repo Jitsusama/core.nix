@@ -12,23 +12,23 @@ config, so a config written for this niri still parses in one without
 the patch.
 
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 3b6f2be..1739ef8 100644
+index e83955b6..94336497 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -71,6 +71,7 @@ use crate::render_helpers::{resources, shaders, RenderCtx, RenderTarget};
+@@ -72,6 +72,7 @@ use crate::render_helpers::{resources, shaders, RenderCtx, RenderTarget};
  use crate::utils::{get_monotonic_time, is_laptop_panel, logical_output, PanelOrientation};
  
  mod gamut;
 +mod range;
  
- const SUPPORTED_COLOR_FORMATS: [Fourcc; 4] = [
-     Fourcc::Xrgb8888,
-@@ -1333,6 +1334,17 @@ impl Tty {
-                 Err(err) => debug!("couldn't reset HDR properties: {err:?}"),
-             }
+ // When copying from rendering Nvidia dGPU to target iGPU,
+ // it only understands X/Abgr and not X/Argb.
+@@ -1368,6 +1369,17 @@ impl Tty {
+         if let Ok(mut props) = ConnectorProperties::try_new(&device.drm, connector.handle()) {
+             set_connector_properties(&mut props, config.max_bpc, true);
  
 +            if full_range_wanted() {
-+                match full_range_where_selectable(&device.drm, &props) {
++                match full_range_where_selectable(&device.drm, &mut props) {
 +                    Ok(true) => info!(
 +                        "output {connector_name:?}: sending full-range RGB, as its EDID \
 +                         says it takes either range"
@@ -38,10 +38,10 @@ index 3b6f2be..1739ef8 100644
 +                }
 +            }
 +
-             match get_panel_orientation(&props) {
+             match props.get_panel_orientation() {
                  Ok(x) => orientation = Some(x),
                  Err(err) => {
-@@ -3486,6 +3498,44 @@ impl<'a> ConnectorProperties<'a> {
+@@ -3769,6 +3781,47 @@ impl<'a> ConnectorProperties<'a> {
      }
  }
  
@@ -58,7 +58,7 @@ index 3b6f2be..1739ef8 100644
 +/// with grey blacks. It says whether it set it.
 +fn full_range_where_selectable(
 +    device: &DrmDevice,
-+    props: &ConnectorProperties,
++    props: &mut ConnectorProperties,
 +) -> anyhow::Result<bool> {
 +    let edid = get_edid(device, props.connector)?;
 +    if !range::rgb_range_selectable(&edid) {
@@ -75,20 +75,23 @@ index 3b6f2be..1739ef8 100644
 +        .context("no Full range")?
 +        .value();
 +    if *value != full {
++        let handle = info.handle();
 +        props
-+            .device
-+            .set_property(props.connector, info.handle(), full)
-+            .context("error setting property")?;
++            .requests
++            .add_raw_property(props.connector.into(), handle, full);
++        props.has_change = true;
++        props.commit().context("error setting property")?;
++        props.has_change = false;
 +    }
 +    Ok(true)
 +}
 +
- const DRM_MODE_COLORIMETRY_DEFAULT: u64 = 0;
- 
- fn reset_hdr(props: &ConnectorProperties) -> anyhow::Result<()> {
+ fn set_connector_properties(
+     props: &mut ConnectorProperties,
+     max_bpc: Option<MaxBpc>,
 diff --git a/src/backend/tty/range.rs b/src/backend/tty/range.rs
 new file mode 100644
-index 0000000..91960d6
+index 00000000..91960d61
 --- /dev/null
 +++ b/src/backend/tty/range.rs
 @@ -0,0 +1,104 @@

@@ -20,19 +20,14 @@ one that just failed rather than trying it once more. Some access points
 ignore a station's first authentication after it boots, and trying the same
 one again fails too, after which a full scan, about six seconds on a card
 with 6 GHz, comes before its neighbour is tried.
---- a/wpa_supplicant/wpa_supplicant_i.h
-+++ b/wpa_supplicant/wpa_supplicant_i.h
-@@ -920,6 +920,7 @@
- 
- 	/* Number of connection failures since last successful connection */
- 	unsigned int consecutive_conn_failures;
-+	u8 retry_failed_bssid[ETH_ALEN];
- 
- 	/**
- 	 * scan_req - Type of the scan request
+
+wpa_supplicant 2.12.2 marks the interface disconnected itself before its
+own retry, which mends the first half of this. Its retry still tries the
+BSS that just failed, though, and from inside the failure rather than
+after it, so the retry here takes its place.
 --- a/wpa_supplicant/wpa_supplicant.c
 +++ b/wpa_supplicant/wpa_supplicant.c
-@@ -618,6 +618,9 @@
+@@ -666,6 +666,9 @@ void wpas_clear_driver_signal_override(struct wpa_supplicant *wpa_s)
  #endif /* CONFIG_TESTING_OPTIONS */
  
  
@@ -42,7 +37,7 @@ with 6 GHz, comes before its neighbour is tried.
  static void wpa_supplicant_cleanup(struct wpa_supplicant *wpa_s)
  {
  	int i;
-@@ -709,6 +712,7 @@
+@@ -759,6 +762,7 @@ static void wpa_supplicant_cleanup(struct wpa_supplicant *wpa_s)
  
  	eloop_cancel_timeout(wpas_network_reenabled, wpa_s, NULL);
  	eloop_cancel_timeout(wpas_clear_disabled_interface, wpa_s, NULL);
@@ -50,7 +45,7 @@ with 6 GHz, comes before its neighbour is tried.
  	eloop_cancel_timeout(wpas_verify_ssid_beacon, wpa_s, NULL);
  	eloop_cancel_timeout(wpas_wfa_capab_tx, wpa_s, NULL);
  
-@@ -9100,10 +9104,115 @@
+@@ -9201,10 +9205,115 @@ void wpa_supplicant_update_config(struct wpa_supplicant *wpa_s)
  }
  
  
@@ -167,19 +162,17 @@ with 6 GHz, comes before its neighbour is tried.
  	int count;
  
  	wpas_connect_work_done(wpa_s);
-@@ -9148,47 +9257,17 @@
- 	 * next. Otherwise, we may as well try this one once more
+@@ -9250,52 +9359,16 @@ void wpas_connection_failed(struct wpa_supplicant *wpa_s, const u8 *bssid,
  	 * before allowing other, likely worse, ESSes to be considered.
  	 */
--	if (count == 1 && wpa_supplicant_fast_associate(wpa_s) == 1)
-+	if (count == 1) {
-+		if (bssid)
-+			os_memcpy(wpa_s->retry_failed_bssid, bssid, ETH_ALEN);
-+		else
-+			os_memset(wpa_s->retry_failed_bssid, 0, ETH_ALEN);
-+		eloop_cancel_timeout(wpas_retry_failed_bss, wpa_s, NULL);
-+		eloop_register_timeout(0, 0, wpas_retry_failed_bss, wpa_s, NULL);
- 		return;
+ 	if (count == 1) {
+-		/* Do not let the retry be skipped as an ongoing attempt */
+-		if (wpa_s->wpa_state == WPA_AUTHENTICATING ||
+-		    wpa_s->wpa_state == WPA_ASSOCIATING)
+-			wpa_supplicant_set_state(wpa_s, WPA_DISCONNECTED);
+-		if (wpa_supplicant_fast_associate(wpa_s) == 1)
+-			return;
+-	}
 -
 -	wpa_s->consecutive_conn_failures++;
 -
@@ -209,6 +202,13 @@ with 6 GHz, comes before its neighbour is tried.
 -	default:
 -		timeout = 10000;
 -		break;
++		if (bssid)
++			os_memcpy(wpa_s->retry_failed_bssid, bssid, ETH_ALEN);
++		else
++			os_memset(wpa_s->retry_failed_bssid, 0, ETH_ALEN);
++		eloop_cancel_timeout(wpas_retry_failed_bss, wpa_s, NULL);
++		eloop_register_timeout(0, 0, wpas_retry_failed_bss, wpa_s, NULL);
++		return;
  	}
  
 -	wpa_dbg(wpa_s, MSG_DEBUG,
@@ -223,3 +223,13 @@ with 6 GHz, comes before its neighbour is tried.
  }
  
  
+--- a/wpa_supplicant/wpa_supplicant_i.h
++++ b/wpa_supplicant/wpa_supplicant_i.h
+@@ -925,6 +925,7 @@ struct wpa_supplicant {
+ 
+ 	/* Number of connection failures since last successful connection */
+ 	unsigned int consecutive_conn_failures;
++	u8 retry_failed_bssid[ETH_ALEN];
+ 
+ 	/**
+ 	 * scan_req - Type of the scan request

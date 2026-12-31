@@ -1,4 +1,4 @@
-Touchscreen gestures for niri 26.04, from niri-wm/niri#3180: three fingers
+Touchscreen gestures for niri, from niri-wm/niri#3180: three fingers
 move the view and the workspaces, four open and close the overview, as the
 touchpad's do. Beyond #3180, they move as a screen's should: the content
 follows the fingers, as far as they move, however many there are. And a
@@ -11,20 +11,22 @@ end draws what it settles to. A niri nested in a window ends a touch frame
 as a finger moves or lifts, since smithay's winit backend passes none on,
 and a client such as kitty 0.50 reads a touch only once its frame ends.
 
-diff -ru a/src/backend/winit.rs b/src/backend/winit.rs
---- a/src/backend/winit.rs	2026-11-08 10:18:37.989707100 -0500
-+++ b/src/backend/winit.rs	2026-11-08 10:18:38.027352950 -0500
-@@ -8,6 +8,7 @@
- use niri_config::{Config, OutputName};
+diff --git a/src/backend/winit.rs b/src/backend/winit.rs
+index 75a86489..2d1fcb0c 100644
+--- a/src/backend/winit.rs
++++ b/src/backend/winit.rs
+@@ -9,7 +9,7 @@ use niri_config::{Config, OutputName};
  use smithay::backend::allocator::dmabuf::Dmabuf;
+ use smithay::backend::drm::DrmNode;
  use smithay::backend::egl::EGLDevice;
-+use smithay::backend::input::InputEvent;
+-use smithay::backend::input::InputTime;
++use smithay::backend::input::{InputEvent, InputTime};
  use smithay::backend::renderer::damage::OutputDamageTracker;
  use smithay::backend::renderer::gles::GlesRenderer;
- use smithay::backend::renderer::{DebugFlags, ImportDma, ImportEgl, Renderer};
-@@ -129,7 +130,25 @@
- 
-                     state.niri.output_resized(&winit.output);
+ use smithay::backend::renderer::{Color32F, DebugFlags, ImportDma, ImportEgl, Renderer};
+@@ -153,7 +153,25 @@ impl Winit {
+                     // but not for size-only changes. Even if this is the second call, it's fine.
+                     state.niri.output_resized(&output);
                  }
 -                WinitEvent::Input(event) => state.process_input_event(event),
 +                WinitEvent::Input(event) => {
@@ -46,15 +48,16 @@ diff -ru a/src/backend/winit.rs b/src/backend/winit.rs
 +                        }
 +                    }
 +                }
-                 WinitEvent::Focus(_) => (),
-                 WinitEvent::Redraw => state.niri.queue_redraw(&state.backend.winit().output),
-                 WinitEvent::CloseRequested => state.niri.stop_signal.stop(),
-diff -ru a/src/input/mod.rs b/src/input/mod.rs
---- a/src/input/mod.rs	2026-10-13 21:09:30.449910452 -0400
-+++ b/src/input/mod.rs	2026-10-13 21:09:30.449910452 -0400
-@@ -4065,6 +4065,27 @@
-         };
-         let slot = evt.slot();
+                 WinitEvent::Focus(false) => {
+                     // Lost focus. Reset key pressed (like alt or windows key)
+                     state.release_held_inputs(InputTime::now());
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index f7660b68..51ebb79b 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -4985,6 +4985,27 @@ impl State {
+ 
+         self.niri.cancel_interrupted_release_binds();
  
 +        // Track touch point for multi-finger gesture detection.
 +        let was_single = self.niri.touch_gesture_points.len() == 1;
@@ -80,16 +83,16 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
          let serial = SERIAL_COUNTER.next_serial();
  
          let under = self.niri.contents_under(pos);
-@@ -4105,7 +4126,7 @@
+@@ -5029,7 +5050,7 @@ impl State {
                      self.niri.cancel_mru();
                  }
              }
 -        } else if !handle.is_grabbed() {
 +        } else if !handle.is_grabbed() && !tracking_gesture {
-             let mods = self.niri.seat.get_keyboard().unwrap().modifier_state();
-             let mods = modifiers_from_state(mods);
-             let mod_down = mods.contains(mod_key.to_modifiers());
-@@ -4146,7 +4167,15 @@
+             if under.overview && !mod_down && under.output.is_some() {
+                 let (output, pos_within_output) = self.niri.output_under(pos).unwrap();
+                 let output = output.clone();
+@@ -5063,7 +5084,15 @@ impl State {
                  );
                  handle.set_grab(self, grab, serial);
              } else if let Some((window, _)) = under.window {
@@ -106,7 +109,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
  
                  // Check if we need to start a touch move grab.
                  if mod_down {
-@@ -4173,16 +4202,19 @@
+@@ -5090,16 +5119,19 @@ impl State {
              self.niri.focus_layer_surface_if_on_demand(under.layer);
          };
  
@@ -117,7 +120,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 -                slot,
 -                location: pos,
 -                serial,
--                time: evt.time_msec(),
+-                time: evt.time(),
 -            },
 -        );
 +        // Only forward to client if not tracking a multi-finger gesture.
@@ -129,14 +132,14 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 +                    slot,
 +                    location: pos,
 +                    serial,
-+                    time: evt.time_msec(),
++                    time: evt.time(),
 +                },
 +            );
 +        }
  
          // We're using touch, hide the pointer.
          self.niri.pointer_visibility = PointerVisibility::Disabled;
-@@ -4193,6 +4225,42 @@
+@@ -5110,6 +5142,42 @@ impl State {
          };
          let slot = evt.slot();
  
@@ -179,7 +182,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
          if let Some(capture) = self.niri.screenshot_ui.pointer_up(Some(slot)) {
              if capture {
                  self.confirm_screenshot(true);
-@@ -4201,15 +4269,18 @@
+@@ -5118,15 +5186,18 @@ impl State {
              }
          }
  
@@ -189,7 +192,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 -            &UpEvent {
 -                slot,
 -                serial,
--                time: evt.time_msec(),
+-                time: evt.time(),
 -            },
 -        )
 +        // Only forward to client if not tracking a multi-finger gesture.
@@ -200,14 +203,14 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 +                &UpEvent {
 +                    slot,
 +                    serial,
-+                    time: evt.time_msec(),
++                    time: evt.time(),
 +                },
 +            )
 +        }
      }
      fn on_touch_motion<I: InputBackend>(&mut self, evt: I::TouchMotionEvent) {
          let Some(handle) = self.niri.seat.get_touch() else {
-@@ -4220,6 +4291,129 @@
+@@ -5137,6 +5208,129 @@ impl State {
          };
          let slot = evt.slot();
  
@@ -237,7 +240,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 +
 +            // Process gesture if we're tracking (3+ fingers).
 +            if self.niri.touch_gesture_points.len() >= 3 {
-+                let timestamp = Duration::from_micros(evt.time());
++                let timestamp = Duration::from_micros(evt.time().micros());
 +                gesture_handled = true;
 +
 +                // Check if we're still in recognition phase.
@@ -336,8 +339,8 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 +
          if let Some(output) = self.niri.screenshot_ui.selection_output().cloned() {
              let geom = self.niri.global_space.output_geometry(&output).unwrap();
-             let mut point = (pos - geom.loc.to_f64())
-@@ -4236,16 +4430,19 @@
+             let point = (pos - geom.loc.to_f64())
+@@ -5147,16 +5341,19 @@ impl State {
              self.niri.queue_redraw(&output);
          }
  
@@ -348,7 +351,7 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 -            &TouchMotionEvent {
 -                slot,
 -                location: pos,
--                time: evt.time_msec(),
+-                time: evt.time(),
 -            },
 -        );
 +        // Only forward to client if not handling a multi-finger gesture.
@@ -360,14 +363,14 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
 +                &TouchMotionEvent {
 +                    slot,
 +                    location: pos,
-+                    time: evt.time_msec(),
++                    time: evt.time(),
 +                },
 +            );
 +        }
  
          // Inform the layout of an ongoing DnD operation.
          let is_dnd_grab = handle
-@@ -4268,6 +4465,22 @@
+@@ -5179,6 +5376,22 @@ impl State {
          let Some(handle) = self.niri.seat.get_touch() else {
              return;
          };
@@ -390,10 +393,11 @@ diff -ru a/src/input/mod.rs b/src/input/mod.rs
          handle.cancel(self);
      }
  
-diff -ru a/src/input/touch_overview_grab.rs b/src/input/touch_overview_grab.rs
---- a/src/input/touch_overview_grab.rs	2026-10-13 21:09:30.454910452 -0400
-+++ b/src/input/touch_overview_grab.rs	2026-10-13 21:09:30.456910452 -0400
-@@ -31,6 +31,9 @@
+diff --git a/src/input/touch_overview_grab.rs b/src/input/touch_overview_grab.rs
+index 82b307de..77a90f2b 100644
+--- a/src/input/touch_overview_grab.rs
++++ b/src/input/touch_overview_grab.rs
+@@ -40,6 +40,9 @@ pub struct TouchOverviewGrab {
  #[derive(Debug, Clone, Copy)]
  enum GestureState {
      Recognizing,
@@ -403,16 +407,8 @@ diff -ru a/src/input/touch_overview_grab.rs b/src/input/touch_overview_grab.rs
      ViewOffset,
      WorkspaceSwitch,
      InteractiveMove,
-@@ -98,6 +101,7 @@
-                     layout.activate_window(window);
-                 }
-             }
-+            GestureState::Cancelled => {}
-             GestureState::ViewOffset => {
-                 layout.view_offset_gesture_end(Some(false));
-             }
-@@ -216,7 +220,7 @@
-         self.last_location = event.location;
+@@ -144,7 +147,7 @@ impl TouchOverviewGrab {
+         self.last_location = self.new_location;
  
          let ongoing = match self.gesture {
 -            GestureState::Recognizing => unreachable!(),
@@ -420,30 +416,39 @@ diff -ru a/src/input/touch_overview_grab.rs b/src/input/touch_overview_grab.rs
              GestureState::ViewOffset => layout
                  .view_offset_gesture_update(-delta.x, timestamp, false)
                  .is_some(),
-@@ -251,6 +255,9 @@
+@@ -214,6 +217,7 @@ impl TouchOverviewGrab {
+                     layout.activate_window(window);
+                 }
+             }
++            GestureState::Cancelled => {}
+             GestureState::ViewOffset => {
+                 layout.view_offset_gesture_end(Some(false));
+             }
+@@ -295,6 +299,9 @@ impl TouchGrab<State> for TouchOverviewGrab {
      }
  
-     fn cancel(&mut self, data: &mut State, handle: &mut TouchInnerHandle<'_, State>, seq: Serial) {
+     fn cancel(&mut self, data: &mut State, handle: &mut TouchInnerHandle<'_, State>) {
 +        if matches!(self.gesture, GestureState::Recognizing) {
 +            self.gesture = GestureState::Cancelled;
 +        }
-         handle.cancel(data, seq);
+         handle.cancel(data);
          handle.unset_grab(self, data);
      }
-diff -ru a/src/niri.rs b/src/niri.rs
---- a/src/niri.rs	2026-10-13 21:09:30.461910452 -0400
-+++ b/src/niri.rs	2026-10-13 21:09:30.462910451 -0400
-@@ -19,7 +19,7 @@
+diff --git a/src/niri.rs b/src/niri.rs
+index d89cfd24..d9687943 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -22,7 +22,7 @@ use niri_config::{
      WorkspaceReference, Xkb,
  };
  use smithay::backend::allocator::Fourcc;
--use smithay::backend::input::Keycode;
-+use smithay::backend::input::{Keycode, TouchSlot};
+-use smithay::backend::input::{InputTime, Keycode};
++use smithay::backend::input::{InputTime, Keycode, TouchSlot};
  use smithay::backend::renderer::damage::OutputDamageTracker;
  use smithay::backend::renderer::element::memory::MemoryRenderBufferRenderElement;
  use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
-@@ -370,6 +370,19 @@
-     pub pointer_inside_hot_corner: bool,
+@@ -444,6 +444,19 @@ pub struct Niri {
+     pub pointer_constraint_position_hint: Option<Point<f64, Logical>>,
      pub tablet_cursor_location: Option<Point<f64, Logical>>,
      pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
 +    /// Active touch points for multi-finger gesture detection.
@@ -462,8 +467,8 @@ diff -ru a/src/niri.rs b/src/niri.rs
      pub overview_scroll_swipe_gesture: ScrollSwipeGesture,
      pub vertical_wheel_tracker: ScrollTracker,
      pub horizontal_wheel_tracker: ScrollTracker,
-@@ -2581,6 +2594,10 @@
-             pointer_inside_hot_corner: false,
+@@ -3139,6 +3152,10 @@ impl Niri {
+             pointer_constraint_position_hint: None,
              tablet_cursor_location: None,
              gesture_swipe_3f_cumulative: None,
 +            touch_gesture_points: HashMap::new(),

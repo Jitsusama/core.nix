@@ -1,14 +1,8 @@
 From: Joel Gerber <Jitsusama@users.noreply.github.com>
-Subject: [PATCH] ipc: report tiled windows' positions in the workspace view
+Subject: [PATCH] ipc: say which animation moves a tiled window
 
-WindowLayout::tile_pos_in_workspace_view was only filled for floating
-windows, so a client placing something over a tiled window, such as a
-notification kept inside the window under it, couldn't tell where that
-window was.
-
-Tiled windows now report it too, taken where the view comes to rest
-rather than where it's drawn this frame, and without column or tile
-render offsets, so an animation or a gesture in progress sends no layout
+niri 26.12 reports a tiled window's place in the workspace view, where
+the view comes to rest, so an animation in progress sends no layout
 change on every frame: the position changes once, when the target does.
 
 A client riding a tile's edge as it moves has to follow the animation
@@ -22,10 +16,10 @@ changes once per change rather than once a frame.
 
 ---
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 0aa3cb4..84e72c8 100644
+index c4ba9e55..04517ca8 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -1383,6 +1383,9 @@ pub struct WindowLayout {
+@@ -1738,6 +1738,9 @@ pub struct WindowLayout {
      /// Tile position within the current view of the workspace.
      ///
      /// This is the same "workspace view" as in gradients' `relative-to` in the niri config.
@@ -35,7 +29,7 @@ index 0aa3cb4..84e72c8 100644
      pub tile_pos_in_workspace_view: Option<(f64, f64)>,
      /// Location of the window's visual geometry within its tile.
      ///
-@@ -1390,6 +1393,37 @@ pub struct WindowLayout {
+@@ -1745,6 +1748,37 @@ pub struct WindowLayout {
      /// the distance from the corner of the black backdrop to the corner of the (centered) window
      /// contents.
      pub window_offset_in_tile: (f64, f64),
@@ -74,7 +68,7 @@ index 0aa3cb4..84e72c8 100644
  
  /// Output configuration change result.
 diff --git a/src/animation/mod.rs b/src/animation/mod.rs
-index 73a79c5..7fa1a24 100644
+index 73a79c5e..7fa1a243 100644
 --- a/src/animation/mod.rs
 +++ b/src/animation/mod.rs
 @@ -3,6 +3,8 @@ use std::time::Duration;
@@ -115,10 +109,10 @@ index 73a79c5..7fa1a24 100644
          if self.clock.should_complete_instantly() {
              return true;
 diff --git a/src/ipc/client.rs b/src/ipc/client.rs
-index 40a58ef..f6a9bca 100644
+index 10830c92..ecaeb81b 100644
 --- a/src/ipc/client.rs
 +++ b/src/ipc/client.rs
-@@ -709,6 +709,8 @@ fn print_window(window: &Window) {
+@@ -746,6 +746,8 @@ fn print_window(window: &Window) {
          window_size,
          tile_pos_in_workspace_view,
          window_offset_in_tile,
@@ -127,7 +121,7 @@ index 40a58ef..f6a9bca 100644
      } = window.layout;
  
      println!("  Layout:");
-@@ -736,6 +738,13 @@ fn print_window(window: &Window) {
+@@ -773,6 +775,13 @@ fn print_window(window: &Window) {
          fmt_rounded(window_offset_in_tile.0),
          fmt_rounded(window_offset_in_tile.1)
      );
@@ -142,7 +136,7 @@ index 40a58ef..f6a9bca 100644
  
  fn print_cast(cast: &Cast) {
 diff --git a/src/ipc/server.rs b/src/ipc/server.rs
-index db71da6..e1bfc94 100644
+index fa80d433..a40663b7 100644
 --- a/src/ipc/server.rs
 +++ b/src/ipc/server.rs
 @@ -1,10 +1,11 @@
@@ -157,17 +151,17 @@ index db71da6..e1bfc94 100644
 +use std::time::Duration;
  use std::{env, io, process};
  
- use anyhow::Context;
-@@ -18,7 +19,7 @@ use niri_config::OutputName;
+ use anyhow::{bail, Context};
+@@ -17,7 +18,7 @@ use niri_config::OutputName;
  use niri_ipc::state::{EventStreamState, EventStreamStatePart as _};
  use niri_ipc::{
      Action, Event, KeyboardLayouts, OutputConfigChanged, Overview, Reply, Request, Response,
 -    Timestamp, WindowLayout, Workspace,
 +    TileAnimation, Timestamp, WindowLayout, Workspace,
  };
+ use smithay::backend::input::InputTime;
  use smithay::desktop::layer_map_for_output;
- use smithay::input::pointer::{
-@@ -34,7 +35,7 @@ use crate::backend::IpcOutputMap;
+@@ -35,7 +36,7 @@ use crate::handlers::image_copy_capture::{source_mapped_id, source_output};
  use crate::input::pick_window_grab::PickWindowGrab;
  use crate::layout::workspace::WorkspaceId;
  use crate::niri::State;
@@ -176,7 +170,7 @@ index db71da6..e1bfc94 100644
  use crate::window::Mapped;
  
  // If an event stream client fails to read events fast enough that we accumulate more than this
-@@ -48,6 +49,9 @@ pub struct IpcServer {
+@@ -49,6 +50,9 @@ pub struct IpcServer {
      pub socket_path: Option<PathBuf>,
      event_streams: Rc<RefCell<Vec<EventStreamSender>>>,
      event_stream_state: Rc<RefCell<EventStreamState>>,
@@ -186,7 +180,7 @@ index db71da6..e1bfc94 100644
  }
  
  struct ClientCtx {
-@@ -109,6 +113,7 @@ impl IpcServer {
+@@ -110,6 +114,7 @@ impl IpcServer {
              socket_path,
              event_streams: Rc::new(RefCell::new(Vec::new())),
              event_stream_state: Rc::new(RefCell::new(EventStreamState::default())),
@@ -194,7 +188,7 @@ index db71da6..e1bfc94 100644
          })
      }
  
-@@ -512,6 +517,25 @@ async fn handle_event_stream_client(client: EventStreamClient) -> anyhow::Result
+@@ -517,6 +522,25 @@ async fn handle_event_stream_client(client: EventStreamClient) -> anyhow::Result
      Ok(())
  }
  
@@ -220,7 +214,7 @@ index db71da6..e1bfc94 100644
  fn make_ipc_window(
      mapped: &Mapped,
      workspace_id: Option<WorkspaceId>,
-@@ -700,6 +724,18 @@ impl State {
+@@ -705,6 +729,18 @@ impl State {
  
          let mut batch_change_layouts: Vec<(u64, WindowLayout)> = Vec::new();
  
@@ -239,7 +233,7 @@ index db71da6..e1bfc94 100644
          // Check for window changes.
          let mut seen = HashSet::new();
          let mut focused_id = None;
-@@ -712,6 +748,7 @@ impl State {
+@@ -717,6 +753,7 @@ impl State {
              }
  
              let Some(ipc_win) = state.windows.get(&id) else {
@@ -247,7 +241,7 @@ index db71da6..e1bfc94 100644
                  let window = make_ipc_window(mapped, ws_id, window_layout);
                  events.push(Event::WindowOpenedOrChanged { window });
                  return;
-@@ -726,12 +763,24 @@ impl State {
+@@ -731,12 +768,24 @@ impl State {
              });
  
              if changed {
@@ -273,7 +267,7 @@ index db71da6..e1bfc94 100644
                  batch_change_layouts.push((id, window_layout));
              }
  
-@@ -764,6 +813,9 @@ impl State {
+@@ -769,6 +818,9 @@ impl State {
              });
          }
  
@@ -284,10 +278,10 @@ index db71da6..e1bfc94 100644
          let mut ipc_focused_id = None;
          for (id, ipc_win) in &state.windows {
 diff --git a/src/layout/mod.rs b/src/layout/mod.rs
-index 5c4dd63..247244f 100644
+index 52b9089e..1f5ca9ba 100644
 --- a/src/layout/mod.rs
 +++ b/src/layout/mod.rs
-@@ -1678,8 +1678,14 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1748,8 +1748,14 @@ impl<W: LayoutElement> Layout<W> {
          match &self.monitor_set {
              MonitorSet::Normal { monitors, .. } => {
                  for mon in monitors {
@@ -303,7 +297,7 @@ index 5c4dd63..247244f 100644
                              f(tile.window(), Some(&mon.output), Some(ws.id()), layout);
                          }
                      }
-@@ -1687,7 +1693,7 @@ impl<W: LayoutElement> Layout<W> {
+@@ -1757,7 +1763,7 @@ impl<W: LayoutElement> Layout<W> {
              }
              MonitorSet::NoOutputs { workspaces } => {
                  for ws in workspaces {
@@ -313,7 +307,7 @@ index 5c4dd63..247244f 100644
                      }
                  }
 diff --git a/src/layout/scrolling.rs b/src/layout/scrolling.rs
-index 007bcaf..b8e6b54 100644
+index 045722b5..fa71b816 100644
 --- a/src/layout/scrolling.rs
 +++ b/src/layout/scrolling.rs
 @@ -5,7 +5,7 @@ use std::time::Duration;
@@ -334,7 +328,7 @@ index 007bcaf..b8e6b54 100644
  use super::workspace::{InteractiveResize, ResolvedSize};
  use super::{ConfigureIntent, HitType, InteractiveResizeData, LayoutElement, Options, RemovedTile};
  use crate::animation::{Animation, Clock};
-@@ -2417,19 +2417,55 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+@@ -2481,9 +2481,18 @@ impl<W: LayoutElement> ScrollingSpace<W> {
              })
      }
  
@@ -345,42 +339,20 @@ index 007bcaf..b8e6b54 100644
 +        &'a self,
 +        sliding: Option<&'a Animation>,
 +    ) -> impl Iterator<Item = (&'a Tile<W>, WindowLayout)> + 'a {
-+        let scale = self.scale;
+         let scale = self.scale;
+         let view = Rectangle::from_size(self.view_size);
 +        let viewing = match &self.view_offset {
 +            ViewOffset::Animation(anim) => Some(anim),
 +            _ => None,
 +        };
-+        // Positions are taken where the view comes to rest rather than where it is drawn this
-+        // frame, so a view animation or a gesture in progress does not send a layout change on
-+        // every frame; the position changes once, when the view's target does. Column and tile
-+        // render offsets are left out for the same reason.
-+        let view_off = -(self.column_x(self.active_column_idx) + self.view_offset.stationary());
-+        let col_xs: Vec<f64> = self.column_xs(self.data.iter().copied()).collect();
-         self.columns
-             .iter()
-             .enumerate()
-             .flat_map(move |(col_idx, col)| {
--                col.tiles().enumerate().map(move |(tile_idx, (tile, _))| {
--                    let layout = WindowLayout {
--                        // Our indices are 1-based, consistent with the actions.
--                        pos_in_scrolling_layout: Some((col_idx + 1, tile_idx + 1)),
--                        ..tile.ipc_layout_template()
--                    };
--                    (tile, layout)
--                })
-+                let col_x = col_xs[col_idx];
-+                col.tiles()
-+                    .enumerate()
-+                    .map(move |(tile_idx, (tile, tile_off))| {
-+                        let pos = Point::from((view_off + col_x, 0.)) + tile_off;
-+                        // Round to physical pixels.
-+                        let pos = pos.to_physical_precise_round(scale).to_logical(scale);
-+                        let layout = WindowLayout {
-+                            // Our indices are 1-based, consistent with the actions.
-+                            pos_in_scrolling_layout: Some((col_idx + 1, tile_idx + 1)),
-+                            tile_pos_in_workspace_view: Some(pos.into()),
-+                            ..tile.ipc_layout_template()
-+                        };
+         // Use the stationary view offset, consistent with how moving floating windows doesn't spam
+         // the IPC in progress.
+         let view_pos = self.column_x(self.active_column_idx) + self.view_offset.stationary();
+@@ -2519,7 +2528,23 @@ impl<W: LayoutElement> ScrollingSpace<W> {
+                             layout.tile_pos_in_workspace_view = None;
+                         }
+ 
+-                        (tile, layout)
 +                        // What moves the tile most nearly its own is said first, so of
 +                        // animations beginning together the report names the tile's.
 +                        let [resize, move_x, move_y] = tile.ipc_animations();
@@ -388,19 +360,21 @@ index 007bcaf..b8e6b54 100644
 +                            resize,
 +                            move_x,
 +                            move_y,
-+                            col.move_animation
++                            col.move_x_animation
++                                .as_ref()
++                                .map(|move_| (TileAnimation::ColumnMove, &move_.anim)),
++                            col.move_y_animation
 +                                .as_ref()
 +                                .map(|move_| (TileAnimation::ColumnMove, &move_.anim)),
 +                            viewing.map(|anim| (TileAnimation::ViewMove, anim)),
 +                            sliding.map(|anim| (TileAnimation::WorkspaceSlide, anim)),
 +                        ];
 +                        (tile, with_ipc_animation(layout, moving))
-+                    })
+                     })
              })
      }
- 
 diff --git a/src/layout/tile.rs b/src/layout/tile.rs
-index 86c7eba..2192234 100644
+index 2ff84fa2..da54f61b 100644
 --- a/src/layout/tile.rs
 +++ b/src/layout/tile.rs
 @@ -3,7 +3,7 @@ use std::rc::Rc;
@@ -412,7 +386,7 @@ index 86c7eba..2192234 100644
  use smithay::backend::renderer::element::{Element, Kind};
  use smithay::backend::renderer::gles::GlesRenderer;
  use smithay::utils::{Logical, Point, Rectangle, Scale, Size};
-@@ -174,6 +174,36 @@ pub(super) struct AlphaAnimation {
+@@ -178,6 +178,36 @@ pub(super) struct AlphaAnimation {
      offscreen: OffscreenBuffer,
  }
  
@@ -449,7 +423,7 @@ index 86c7eba..2192234 100644
  impl<W: LayoutElement> Tile<W> {
      pub fn new(
          window: W,
-@@ -868,9 +898,27 @@ impl<W: LayoutElement> Tile<W> {
+@@ -910,9 +940,27 @@ impl<W: LayoutElement> Tile<W> {
              window_size: self.window().size().into(),
              tile_pos_in_workspace_view: None,
              window_offset_in_tile: self.window_loc().into(),
@@ -478,7 +452,7 @@ index 86c7eba..2192234 100644
          point -= self.window_loc().to_f64();
          self.window.is_in_input_region(point)
 diff --git a/src/layout/workspace.rs b/src/layout/workspace.rs
-index 49548a8..eb959b2 100644
+index 571b9150..9625754f 100644
 --- a/src/layout/workspace.rs
 +++ b/src/layout/workspace.rs
 @@ -27,7 +27,7 @@ use super::{
@@ -487,10 +461,10 @@ index 49548a8..eb959b2 100644
  };
 -use crate::animation::Clock;
 +use crate::animation::{Animation, Clock};
+ use crate::layout::RenderLayer;
  use crate::niri_render_elements;
  use crate::render_helpers::renderer::NiriRenderer;
- use crate::render_helpers::shadow::ShadowRenderElement;
-@@ -1603,8 +1603,13 @@ impl<W: LayoutElement> Workspace<W> {
+@@ -1622,8 +1622,13 @@ impl<W: LayoutElement> Workspace<W> {
          floating.chain(scrolling)
      }
  

@@ -19,7 +19,7 @@ x86-64 machine as `packages.x86_64-linux.kernel`.
 
 ## What It Is
 
-- **The series:** 7.3, at 7.3.6, the release `package.nix` names in
+- **The series:** 7.3, at 7.3.11, the release `package.nix` names in
   `stable`. nixpkgs's 7.3 package builds it, and `stable` applies only
   while nixpkgs's release is older, so a newer point release reaches the
   machines before nixpkgs takes it. 7.3 holds every fix the XPS 14 took
@@ -116,7 +116,7 @@ third of its 64 GB free lost half a second and fell back to another radio. Only
 the processor reads those entries, so the patch lets them come from
 scattered pages when no single block is free. The rings the card itself
 reads are left as they were; the IOMMU already lets them be scattered.
-Neither 7.3.6 nor mainline changes it.
+Neither 7.3.11 nor mainline changes it.
 
 The camera fix is for a built-in camera that took 40 seconds to open
 while memory was fragmented. Its capture buffers come from videobuf2's
@@ -137,7 +137,7 @@ no more. A buffer still gets single pages when
 nothing larger is free. The XPS 14's checks read the patched source for
 each of the patch's lines, each once and where it sits, since no test can
 fragment memory on cue to run them.
-Neither 7.3.6 nor mainline changes it.
+Neither 7.3.11 nor mainline changes it.
 
 The hibernation fix is for a hibernated machine that showed nothing while it
 read its image back. The kernel freezes every process before it reads the
@@ -171,7 +171,7 @@ threads, read every 20 ms, booked waits of 217 to 758 ms while every read
 saw them asleep. lag-watch and call-under-load both read that field, and
 cadence reads them, so their worst waits showed spikes that weren't there.
 The patch stops a delayed task being marked as queued; its wakeup still
-marks it. Neither 7.3.6 nor mainline has it yet. It closes only the move:
+marks it. Neither 7.3.11 nor mainline has it yet. It closes only the move:
 of 23 such sleeps counted as waits over 20 minutes, 9 came with no move
 between reads, which some other path marks. The fair scheduler's own
 count, `wait_sum` in the thread's `sched` file, grew by at most 2 ms on
@@ -200,7 +200,7 @@ slower and was rewritten through the cache at a third of the speed, with
 warm reads unchanged, which is why the patch stops at these files. A
 copy-on-write file written through a mapping still pays for its large
 folios, 234 KiB a store against 10 on 6.12, wherever something has read it
-in order first. 7.3.6 doesn't change it. What the journal's mapped writes
+in order first. 7.3.11 doesn't change it. What the journal's mapped writes
 cost on any filesystem, large folios aside, is systemd's
 [issue 40262][5]. Capping the journal's files at 8 MiB
 (`SystemMaxFileSize`) took a third more off, 4.6 GiB a day to 3.2, and was

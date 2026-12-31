@@ -17,10 +17,10 @@ not said. It is a few numbers, said only while workspaces are held. It
 adds no setting. Ours, made on the rest.
 
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 79a0d11..4ec19b7 100644
+index 7bff9dca..7c55abc1 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -1729,6 +1729,23 @@ pub enum Event {
+@@ -2102,6 +2102,23 @@ pub enum Event {
          /// Whether the gesture still holds the view.
          held: bool,
      },
@@ -45,10 +45,10 @@ index 79a0d11..4ec19b7 100644
      WindowsChanged {
          /// The new window configuration.
 diff --git a/src/ipc/client.rs b/src/ipc/client.rs
-index 050814d..e185ba4 100644
+index 29adddb9..8fb463b8 100644
 --- a/src/ipc/client.rs
 +++ b/src/ipc/client.rs
-@@ -459,6 +459,18 @@ pub fn handle_msg(mut msg: Msg, json: bool) -> anyhow::Result<()> {
+@@ -475,6 +475,18 @@ pub fn handle_msg(mut msg: Msg, json: bool, print_request: bool) -> anyhow::Resu
                               at {velocity:.1} a second, {state}"
                          );
                      }
@@ -68,10 +68,10 @@ index 050814d..e185ba4 100644
                          println!("Windows changed: {windows:?}");
                      }
 diff --git a/src/ipc/server.rs b/src/ipc/server.rs
-index 10dabd4..9eab798 100644
+index 832bfc91..23da6de9 100644
 --- a/src/ipc/server.rs
 +++ b/src/ipc/server.rs
-@@ -55,6 +55,9 @@ pub struct IpcServer {
+@@ -56,6 +56,9 @@ pub struct IpcServer {
      /// How far and how fast each workspace's view was last said to be dragged, by its id, while
      /// a gesture holds it, so a drag is said as it changes and its letting go once.
      view_drags: RefCell<HashMap<u64, (f64, f64)>>,
@@ -81,7 +81,7 @@ index 10dabd4..9eab798 100644
  }
  
  struct ClientCtx {
-@@ -118,6 +121,7 @@ impl IpcServer {
+@@ -119,6 +122,7 @@ impl IpcServer {
              event_stream_state: Rc::new(RefCell::new(EventStreamState::default())),
              tile_animations_began: RefCell::new(HashMap::new()),
              view_drags: RefCell::new(HashMap::new()),
@@ -89,7 +89,7 @@ index 10dabd4..9eab798 100644
          })
      }
  
-@@ -624,6 +628,7 @@ impl State {
+@@ -629,6 +633,7 @@ impl State {
      }
  
      pub fn ipc_refresh_layout(&mut self) {
@@ -97,7 +97,7 @@ index 10dabd4..9eab798 100644
          self.ipc_refresh_workspaces();
          self.ipc_refresh_view_drags();
          self.ipc_refresh_windows();
-@@ -729,6 +734,50 @@ impl State {
+@@ -734,6 +739,50 @@ impl State {
          }
      }
  
@@ -149,10 +149,10 @@ index 10dabd4..9eab798 100644
      /// layouts say where it comes to rest.
      fn ipc_refresh_view_drags(&mut self) {
 diff --git a/src/layout/monitor.rs b/src/layout/monitor.rs
-index bc4da3a..0dd2d12 100644
+index 970ba765..77285ae8 100644
 --- a/src/layout/monitor.rs
 +++ b/src/layout/monitor.rs
-@@ -2032,6 +2032,38 @@ impl<W: LayoutElement> Monitor<W> {
+@@ -2123,6 +2123,38 @@ impl<W: LayoutElement> Monitor<W> {
          true
      }
  

@@ -12,10 +12,10 @@ deadline itself is, so it adds no setting a niri before it would refuse.
 Ours, made on the rest.
 
 diff --git a/src/niri.rs b/src/niri.rs
-index 669cb38..e20a427 100644
+index 65fdcbc8..23e9dca4 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -225,6 +225,10 @@ pub struct Niri {
+@@ -254,6 +254,10 @@ pub struct Niri {
      /// the SetRenderDeadline action. Off, niri renders as soon as something changes.
      pub render_deadline_wanted: bool,
  
@@ -26,7 +26,7 @@ index 669cb38..e20a427 100644
      /// Output config from the config file.
      ///
      /// This does not include transient output config changes done via IPC. It is only used when
-@@ -2757,6 +2761,7 @@ impl Niri {
+@@ -3300,6 +3304,7 @@ impl Niri {
              config,
              render_deadline_wanted: std::env::var_os("NIRI_RENDER_DEADLINE")
                  .is_some_and(|v| v == "1"),
@@ -34,7 +34,7 @@ index 669cb38..e20a427 100644
              config_file_output_config,
              config_file_watcher: None,
  
-@@ -4083,6 +4088,10 @@ impl Niri {
+@@ -4737,6 +4742,10 @@ impl Niri {
          let Some(refresh) = state.frame_clock.refresh_interval() else {
              return false;
          };
@@ -46,7 +46,7 @@ index 669cb38..e20a427 100644
          let target = state.frame_clock.next_presentation_time();
          let Some(deadline) = state.render_deadline.deadline(now, target, refresh) else {
 diff --git a/src/render_deadline.rs b/src/render_deadline.rs
-index 356c196..4b884dc 100644
+index 356c1965..4b884dc8 100644
 --- a/src/render_deadline.rs
 +++ b/src/render_deadline.rs
 @@ -181,12 +181,99 @@ fn budget_too_large(budget: Duration, refresh: Duration) -> bool {

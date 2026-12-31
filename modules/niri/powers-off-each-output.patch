@@ -28,10 +28,10 @@ the session, so a shell restarted under a niri without this patch
 offers it only once niri restarts.
 
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index 78e54e8..36a69c7 100644
+index a43454ae..0758553d 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
-@@ -108,6 +108,8 @@ pub enum Action {
+@@ -246,6 +246,8 @@ pub enum Action {
      PowerOnMonitors,
      #[knuffel(skip)]
      SetPanelSaturation(f64),
@@ -40,7 +40,7 @@ index 78e54e8..36a69c7 100644
      ToggleDebugTint,
      DebugToggleOpaqueRegions,
      DebugToggleDamage,
-@@ -409,6 +411,8 @@ impl From<niri_ipc::Action> for Action {
+@@ -612,6 +614,8 @@ impl From<niri_ipc::Action> for Action {
              niri_ipc::Action::SetPanelSaturation { saturation } => {
                  Self::SetPanelSaturation(saturation)
              }
@@ -50,10 +50,10 @@ index 78e54e8..36a69c7 100644
              niri_ipc::Action::SpawnSh { command } => Self::SpawnSh(command),
              niri_ipc::Action::DoScreenTransition { delay_ms } => Self::DoScreenTransition(delay_ms),
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index e82b441..a5cab8f 100644
+index e058d4b2..83e498a9 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -201,6 +201,8 @@ pub enum Action {
+@@ -208,6 +208,8 @@ pub enum Action {
      /// Power off all monitors via DPMS.
      PowerOffMonitors {},
      /// Power on all monitors via DPMS.
@@ -62,7 +62,7 @@ index e82b441..a5cab8f 100644
      PowerOnMonitors {},
      /// Show a laptop's own panel more or less colourful than sRGB.
      ///
-@@ -215,6 +217,25 @@ pub enum Action {
+@@ -222,6 +224,25 @@ pub enum Action {
          #[cfg_attr(feature = "clap", arg())]
          saturation: f64,
      },
@@ -88,10 +88,10 @@ index e82b441..a5cab8f 100644
      /// Spawn a command.
      Spawn {
          /// Command to spawn.
-@@ -1263,6 +1284,11 @@ pub struct Output {
-     ///
-     /// `None` if the output is not mapped to any logical output (for example, if it is disabled).
+@@ -1568,6 +1589,11 @@ pub struct Output {
      pub logical: Option<LogicalOutput>,
+     /// Maximum bits per channel (bit depth), if known.
+     pub max_bpc: Option<u8>,
 +    /// Whether the output was powered off by name, with power-off-monitor.
 +    ///
 +    /// It stays connected and in the layout while off. Absent from a niri without it.
@@ -101,22 +101,22 @@ index e82b441..a5cab8f 100644
  
  /// Output mode.
 diff --git a/src/backend/headless.rs b/src/backend/headless.rs
-index 8b5ee82..c2b9418 100644
+index ebfa2a0b..0e65d910 100644
 --- a/src/backend/headless.rs
 +++ b/src/backend/headless.rs
-@@ -109,6 +109,7 @@ impl Headless {
-                 vrr_supported: false,
+@@ -111,6 +111,7 @@ impl Headless {
                  vrr_enabled: false,
                  logical: Some(logical_output(&output)),
+                 max_bpc: None,
 +                powered_off: false,
              },
          );
  
 diff --git a/src/backend/mod.rs b/src/backend/mod.rs
-index 49fbc6b..fadca1c 100644
+index cbe9d283..bef20e8b 100644
 --- a/src/backend/mod.rs
 +++ b/src/backend/mod.rs
-@@ -177,6 +177,14 @@ impl Backend {
+@@ -206,6 +206,14 @@ impl Backend {
          }
      }
  
@@ -132,10 +132,10 @@ index 49fbc6b..fadca1c 100644
          match self {
              Backend::Tty(tty) => tty.set_output_on_demand_vrr(niri, output, enable_vrr),
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 98cb5de..beb5c59 100644
+index d5883a58..814b0674 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -756,6 +756,10 @@ impl Tty {
+@@ -786,6 +786,10 @@ impl Tty {
                      self.on_output_config_changed(niri);
                  }
  
@@ -146,7 +146,7 @@ index 98cb5de..beb5c59 100644
                  self.refresh_ipc_outputs(niri);
  
                  niri.notify_activity();
-@@ -2250,14 +2254,12 @@ impl Tty {
+@@ -2292,14 +2296,12 @@ impl Tty {
                      });
                  let vrr_enabled = surface.is_some_and(|surface| surface.compositor.vrr_enabled());
  
@@ -167,16 +167,16 @@ index 98cb5de..beb5c59 100644
  
                  let id = device.known_crtcs.get(&crtc).map(|info| info.id);
                  let id = id.unwrap_or_else(|| {
-@@ -2277,6 +2279,7 @@ impl Tty {
-                     vrr_supported,
+@@ -2329,6 +2331,7 @@ impl Tty {
                      vrr_enabled,
                      logical,
+                     max_bpc,
 +                    powered_off,
                  };
  
                  ipc_outputs.insert(id, ipc_output);
-@@ -2324,6 +2327,25 @@ impl Tty {
-         }
+@@ -2380,6 +2383,25 @@ impl Tty {
+         self.session.is_active()
      }
  
 +    /// Powers one output off, its CRTC inactive as set_monitors_active leaves every one, so it
@@ -202,22 +202,22 @@ index 98cb5de..beb5c59 100644
          let _span = tracy_client::span!("Tty::set_output_on_demand_vrr");
  
 diff --git a/src/backend/winit.rs b/src/backend/winit.rs
-index a9bcc51..02872b4 100644
+index 2d1fcb0c..c6000799 100644
 --- a/src/backend/winit.rs
 +++ b/src/backend/winit.rs
-@@ -95,6 +95,7 @@ impl Winit {
-                 vrr_supported: false,
+@@ -113,6 +113,7 @@ impl Winit {
                  vrr_enabled: false,
                  logical: Some(logical_output(&output)),
+                 max_bpc: None,
 +                powered_off: false,
              },
          )])));
  
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 1ef3a78..475f48a 100644
+index e0512ec2..67d5280e 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -122,7 +122,7 @@ impl State {
+@@ -188,7 +188,7 @@ impl State {
          // Make sure some logic like workspace clean-up has a chance to run before doing actions.
          self.niri.advance_animations();
  
@@ -226,7 +226,7 @@ index 1ef3a78..475f48a 100644
              // Notify the idle-notifier of activity.
              if should_notify_activity(&event) {
                  self.niri.notify_activity();
-@@ -130,7 +130,7 @@ impl State {
+@@ -196,7 +196,7 @@ impl State {
          } else {
              // Power on monitors if they were off.
              if should_activate_monitors(&event) {
@@ -235,7 +235,7 @@ index 1ef3a78..475f48a 100644
  
                  // Notify the idle-notifier of activity only if we're also powering on the
                  // monitors.
-@@ -684,6 +684,7 @@ impl State {
+@@ -1015,6 +1015,7 @@ impl State {
                  self.niri.deactivate_monitors(&mut self.backend);
              }
              Action::PowerOnMonitors => {
@@ -243,7 +243,7 @@ index 1ef3a78..475f48a 100644
                  self.niri.activate_monitors(&mut self.backend);
              }
              Action::SetPanelSaturation(saturation) => {
-@@ -691,6 +692,16 @@ impl State {
+@@ -1022,6 +1023,16 @@ impl State {
                      tty.set_panel_saturation(&mut self.niri, saturation);
                  }
              }
@@ -260,37 +260,37 @@ index 1ef3a78..475f48a 100644
              Action::ToggleDebugTint => {
                  self.backend.toggle_debug_tint();
                  self.niri.queue_redraw_all();
-@@ -4844,6 +4855,8 @@ fn allowed_when_locked(action: &Action) -> bool {
-             | Action::Suspend
+@@ -5970,6 +5981,8 @@ fn allowed_when_locked(action: &Action) -> bool {
+             | Action::PowerKeySuspend
              | Action::PowerOffMonitors
              | Action::PowerOnMonitors
 +            | Action::PowerOffMonitor(_)
 +            | Action::PowerOnMonitor(_)
              | Action::SwitchLayout(_)
              | Action::ToggleKeyboardShortcutsInhibit
-     )
-@@ -4857,6 +4870,8 @@ fn allowed_during_screenshot(action: &Action) -> bool {
-             | Action::Suspend
-             | Action::PowerOffMonitors
-             | Action::PowerOnMonitors
+             | Action::ToggleTouchpad
+@@ -6022,6 +6035,8 @@ fn allowed_during_screenshot(action: &Action) -> bool {
+             // Intended for binds such as volume up/down, lock the screen, etc.
+             | Action::Spawn(_)
+             | Action::SpawnSh(_)
 +            | Action::PowerOffMonitor(_)
 +            | Action::PowerOnMonitor(_)
              // The screenshot UI can handle these.
-             | Action::MoveColumnLeft
+             | Action::MoveColumnLeft(_)
              | Action::MoveColumnLeftOrToMonitorLeft
 diff --git a/src/ipc/client.rs b/src/ipc/client.rs
-index 40a58ef..aab8b19 100644
+index ecaeb81b..83649975 100644
 --- a/src/ipc/client.rs
 +++ b/src/ipc/client.rs
-@@ -568,6 +568,7 @@ fn print_output(output: Output) -> anyhow::Result<()> {
-         vrr_supported,
+@@ -601,6 +601,7 @@ fn print_output(output: Output) -> anyhow::Result<()> {
          vrr_enabled,
          logical,
+         max_bpc,
 +        powered_off,
      } = output;
  
      let serial = serial.as_deref().unwrap_or("Unknown");
-@@ -612,6 +613,10 @@ fn print_output(output: Output) -> anyhow::Result<()> {
+@@ -645,6 +646,10 @@ fn print_output(output: Output) -> anyhow::Result<()> {
          println!("  Disabled");
      }
  
@@ -302,10 +302,10 @@ index 40a58ef..aab8b19 100644
          let enabled = if vrr_enabled { "enabled" } else { "disabled" };
          println!("  Variable refresh rate: supported, {enabled}");
 diff --git a/src/main.rs b/src/main.rs
-index c1da3f6..3099efa 100644
+index e24aaeba..08322d2a 100644
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -211,6 +211,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
+@@ -236,6 +236,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
      // running across a niri without this patch can keep asking exclusively until niri restarts.
      env::set_var("NIRI_ON_DEMAND_WHEN_ASKED", "1");
  
@@ -316,7 +316,7 @@ index c1da3f6..3099efa 100644
      // Setup xwayland-satellite integration.
      xwayland::satellite::setup(&mut state);
      if let Some(satellite) = &state.niri.satellite {
-@@ -292,6 +296,7 @@ fn import_environment() {
+@@ -321,6 +325,7 @@ fn import_environment() {
          "XDG_SESSION_TYPE",
          SOCKET_PATH_ENV,
          "NIRI_ON_DEMAND_WHEN_ASKED",
@@ -325,10 +325,10 @@ index c1da3f6..3099efa 100644
      .join(" ");
  
 diff --git a/src/niri.rs b/src/niri.rs
-index b8f1919..bcb610e 100644
+index c9913789..85f89ecf 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -499,6 +499,11 @@ pub struct OutputState {
+@@ -591,6 +591,11 @@ pub struct OutputState {
      pub frame_clock: FrameClock,
      pub redraw_state: RedrawState,
      pub on_demand_vrr_enabled: bool,
@@ -340,7 +340,7 @@ index b8f1919..bcb610e 100644
      // After the last redraw, some ongoing animations still remain.
      pub unfinished_animations_remain: bool,
      /// Last sequence received in a vblank event.
-@@ -858,6 +863,21 @@ impl State {
+@@ -965,6 +970,21 @@ impl State {
          self.backend.on_output_config_changed(&mut self.niri);
      }
  
@@ -362,7 +362,7 @@ index b8f1919..bcb610e 100644
      /// Someone pressed a key, clicked or moved a pointer while the lid reads
      /// shut and no screen is lit, which nobody can do with the lid shut. The
      /// lid's switch is wrong, so the lid is taken as open, lighting the panel
-@@ -2023,13 +2043,13 @@ impl State {
+@@ -2446,13 +2466,13 @@ impl State {
          let _span = tracy_client::span!("State::refresh_ipc_outputs");
  
          for ipc_output in self.backend.ipc_outputs().lock().unwrap().values_mut() {
@@ -380,7 +380,7 @@ index b8f1919..bcb610e 100644
          }
  
          #[cfg(feature = "dbus")]
-@@ -2985,6 +3005,7 @@ impl Niri {
+@@ -3623,6 +3643,7 @@ impl Niri {
              global,
              redraw_state: RedrawState::Idle,
              on_demand_vrr_enabled: false,
@@ -388,7 +388,7 @@ index b8f1919..bcb610e 100644
              unfinished_animations_remain: false,
              frame_clock: FrameClock::new(refresh_interval, vrr),
              last_drm_sequence: None,
-@@ -3165,6 +3186,76 @@ impl Niri {
+@@ -3809,6 +3830,76 @@ impl Niri {
          self.queue_redraw_all();
      }
  
@@ -465,7 +465,7 @@ index b8f1919..bcb610e 100644
      pub fn output_under(&self, pos: Point<f64, Logical>) -> Option<(&Output, Point<f64, Logical>)> {
          let output = self.global_space.output_under(pos).next()?;
          let pos_within_output = pos
-@@ -4785,8 +4876,10 @@ impl Niri {
+@@ -5642,8 +5733,10 @@ impl Niri {
                      .any(|mapped| mapped.are_animations_ongoing());
              }
  
@@ -475,40 +475,43 @@ index b8f1919..bcb610e 100644
 +            if !self.output_state[output].off_by_name {
 +                res = backend.render(self, output, target_presentation_time);
 +            }
-         }
- 
-         let is_locked = self.is_locked();
-@@ -4829,7 +4922,9 @@ impl Niri {
-         // Update the lock render state on successful render, or if monitors are inactive. When
-         // monitors are inactive on a TTY, they have no framebuffer attached, so no sensitive data
-         // from a last render will be visible.
+         } else {
+             // Keep estimated VBlank timer from queueing unnecessary redraws during animations.
+             let state = self.output_state.get_mut(output).unwrap();
+@@ -5700,7 +5793,10 @@ impl Niri {
+         //
+         // When the TTY is inactive, we don't know what the framebuffer state is. It might very well
+         // remain drawing the old frame, meaning we can't signal the lock yet.
 -        if res != RenderResult::Skipped || !self.monitors_active {
 +        //
-+        // An output off by name has none either, so it doesn't keep the session from locking.
++        // An output off by name has no framebuffer either, so it doesn't keep the session from
++        // locking.
 +        if res != RenderResult::Skipped || !self.monitors_active || state.off_by_name {
              state.lock_render_state = if is_locked {
                  LockRenderState::Locked
              } else {
 diff --git a/src/tests/mod.rs b/src/tests/mod.rs
-index e89cde1..a3d3ab8 100644
+index 2202e78b..05dc4886 100644
 --- a/src/tests/mod.rs
 +++ b/src/tests/mod.rs
-@@ -10,6 +10,7 @@ mod floating;
- mod fullscreen;
+@@ -13,6 +13,7 @@ mod fullscreen;
  mod layer_shell;
  mod lid;
+ mod pointer_warping;
 +mod power;
  mod refresh_pacing;
  mod remove_output;
  mod transactions;
 diff --git a/src/tests/power.rs b/src/tests/power.rs
 new file mode 100644
-index 0000000..1facdf3
+index 00000000..36ae51cf
 --- /dev/null
 +++ b/src/tests/power.rs
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,246 @@
 +use clap::Parser as _;
-+use niri_config::{Action, Config};
++use niri_config::{Action, BoundAction, Config};
++
++use smithay::backend::input::InputTime;
 +
 +use super::*;
 +use crate::cli::{Cli, Msg, Sub};
@@ -540,7 +543,7 @@ index 0000000..1facdf3
 +}
 +
 +fn act(f: &mut Fixture, action: Action) {
-+    f.niri_state().do_action(action, false);
++    f.niri_state().do_action(action, false, InputTime::now());
 +}
 +
 +#[test]
@@ -559,8 +562,10 @@ index 0000000..1facdf3
 +    assert_eq!(
 +        actions,
 +        [
-+            Action::PowerOffMonitor(String::from("eDP-1")),
-+            Action::PowerOnMonitor(String::from("Dell Inc. DELL U2723QE 1234")),
++            BoundAction::Press(Action::PowerOffMonitor(String::from("eDP-1"))),
++            BoundAction::Press(Action::PowerOnMonitor(String::from(
++                "Dell Inc. DELL U2723QE 1234"
++            ))),
 +        ]
 +    );
 +}

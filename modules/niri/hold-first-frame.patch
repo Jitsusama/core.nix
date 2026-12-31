@@ -1,11 +1,11 @@
 diff --git a/src/niri.rs b/src/niri.rs
-index ff041ec..d6b0a59 100644
+index cfa335a9..29ee0962 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -186,6 +186,16 @@ use crate::window::{InitialConfigureState, Mapped, ResolvedWindowRules, Unmapped
- 
- const CLEAR_COLOR_LOCKED: [f32; 4] = [0.3, 0.1, 0.1, 1.];
- 
+@@ -218,6 +218,16 @@ pub struct SavedKeyboardState {
+     pub caps_lock: Option<bool>,
+     pub num_lock: Option<bool>,
+ }
 +/// How long after starting an output's first frame may wait for a background
 +/// or overlay layer surface to map, when HOLD_FIRST_FRAME_VARIABLE is set.
 +const FIRST_FRAME_HOLD: Duration = Duration::from_secs(5);
@@ -16,10 +16,10 @@ index ff041ec..d6b0a59 100644
 +/// would refuse, as it reloads its config in place.
 +const HOLD_FIRST_FRAME_VARIABLE: &str = "NIRI_HOLD_FIRST_FRAME";
 +
- // We'll try to send frame callbacks at least once a second. We'll make a timer that fires once a
- // second, so with the worst timing the maximum interval between two frame callbacks for a surface
- // should be ~1.995 seconds.
-@@ -221,6 +231,14 @@ pub struct Niri {
+ 
+ pub struct Niri {
+     pub config: Rc<RefCell<Config>>,
+@@ -249,6 +259,14 @@ pub struct Niri {
      /// Whether the at-startup=true window rules are active.
      pub is_at_startup: bool,
  
@@ -34,7 +34,7 @@ index ff041ec..d6b0a59 100644
      /// Clock for driving animations.
      pub clock: Clock,
  
-@@ -494,6 +512,8 @@ pub struct OutputState {
+@@ -579,6 +597,8 @@ pub struct OutputState {
      pub lock_render_state: LockRenderState,
      pub lock_surface: Option<LockSurface>,
      pub lock_color_buffer: SolidColorBuffer,
@@ -43,7 +43,7 @@ index ff041ec..d6b0a59 100644
      screen_transition: Option<ScreenTransition>,
      /// Damage tracker used for the debug damage visualization.
      pub debug_damage_tracker: OutputDamageTracker,
-@@ -2494,6 +2514,16 @@ impl Niri {
+@@ -3047,6 +3067,16 @@ impl Niri {
              )
              .unwrap();
  
@@ -60,7 +60,7 @@ index ff041ec..d6b0a59 100644
          drop(config_);
          let mut niri = Self {
              config,
-@@ -2508,6 +2538,8 @@ impl Niri {
+@@ -3061,6 +3091,8 @@ impl Niri {
              is_session_instance,
              start_time: Instant::now(),
              is_at_startup: true,
@@ -69,7 +69,7 @@ index ff041ec..d6b0a59 100644
              clock: animation_clock,
  
              layout,
-@@ -2890,6 +2922,8 @@ impl Niri {
+@@ -3473,6 +3505,8 @@ impl Niri {
              lock_render_state,
              lock_surface: None,
              lock_color_buffer: SolidColorBuffer::new(size, CLEAR_COLOR_LOCKED),
@@ -78,7 +78,7 @@ index ff041ec..d6b0a59 100644
              screen_transition: None,
              debug_damage_tracker: OutputDamageTracker::from_output(&output),
          };
-@@ -4592,6 +4626,51 @@ impl Niri {
+@@ -5391,6 +5425,51 @@ impl Niri {
          }
      }
  
@@ -130,16 +130,16 @@ index ff041ec..d6b0a59 100644
      fn redraw(&mut self, backend: &mut Backend, output: &Output) {
          let _span = tracy_client::span!("Niri::redraw");
  
-@@ -4610,7 +4689,7 @@ impl Niri {
-         self.update_render_elements(Some(output));
+@@ -5412,7 +5491,7 @@ impl Niri {
+         let monitors_active = self.monitors_active && backend.is_active();
  
          let mut res = RenderResult::Skipped;
--        if self.monitors_active {
-+        if self.monitors_active && !self.first_frame_held(backend, output) {
+-        if monitors_active {
++        if monitors_active && !self.first_frame_held(backend, output) {
              let state = self.output_state.get_mut(output).unwrap();
              state.unfinished_animations_remain = self.layout.are_animations_ongoing(Some(output));
              state.unfinished_animations_remain |=
-@@ -4638,7 +4717,29 @@ impl Niri {
+@@ -5450,7 +5529,29 @@ impl Niri {
          }
  
          let is_locked = self.is_locked();
@@ -171,7 +171,7 @@ index ff041ec..d6b0a59 100644
              // Update the redraw state on failed render.
 diff --git a/src/tests/first_frame.rs b/src/tests/first_frame.rs
 new file mode 100644
-index 0000000..b5945f0
+index 00000000..b5945f01
 --- /dev/null
 +++ b/src/tests/first_frame.rs
 @@ -0,0 +1,123 @@
@@ -299,13 +299,13 @@ index 0000000..b5945f0
 +    assert!(first_frame_shown(&mut f));
 +}
 diff --git a/src/tests/mod.rs b/src/tests/mod.rs
-index 92a4056..7c66de5 100644
+index c7393888..4d17924b 100644
 --- a/src/tests/mod.rs
 +++ b/src/tests/mod.rs
-@@ -5,6 +5,7 @@ mod fixture;
- mod server;
+@@ -7,6 +7,7 @@ mod test_input_backend;
  
  mod animations;
+ mod binds;
 +mod first_frame;
  mod floating;
  mod fullscreen;

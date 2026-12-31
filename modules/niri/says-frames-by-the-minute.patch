@@ -25,10 +25,10 @@ back, since only it knows when a frame reaches the screen, so there the
 journal proves the rest. Ours, made on the rest.
 
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index a2c7c10..2dd36b0 100644
+index cc6f3a97..e653b0b1 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
-@@ -110,6 +110,8 @@ pub enum Action {
+@@ -248,6 +248,8 @@ pub enum Action {
      SetPanelSaturation(f64),
      #[knuffel(skip)]
      SetRenderDeadline(bool),
@@ -37,7 +37,7 @@ index a2c7c10..2dd36b0 100644
      PowerOffMonitor(#[knuffel(argument)] String),
      PowerOnMonitor(#[knuffel(argument)] String),
      ToggleDebugTint,
-@@ -414,6 +416,7 @@ impl From<niri_ipc::Action> for Action {
+@@ -617,6 +619,7 @@ impl From<niri_ipc::Action> for Action {
                  Self::SetPanelSaturation(saturation)
              }
              niri_ipc::Action::SetRenderDeadline { on } => Self::SetRenderDeadline(on),
@@ -46,10 +46,10 @@ index a2c7c10..2dd36b0 100644
              niri_ipc::Action::PowerOnMonitor { output } => Self::PowerOnMonitor(output),
              niri_ipc::Action::Spawn { command } => Self::Spawn(command),
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index 4ec19b7..1005474 100644
+index 7c55abc1..4f6696c4 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -230,6 +230,21 @@ pub enum Action {
+@@ -237,6 +237,21 @@ pub enum Action {
          #[cfg_attr(feature = "clap", arg(action = clap::ArgAction::Set))]
          on: bool,
      },
@@ -72,10 +72,10 @@ index 4ec19b7..1005474 100644
      ///
      /// It stays connected and in the layout. Input doesn't power it on again unless every monitor
 diff --git a/src/backend/tty.rs b/src/backend/tty.rs
-index 93daf9d..add7ea4 100644
+index 9cc2a5ce..ae58c196 100644
 --- a/src/backend/tty.rs
 +++ b/src/backend/tty.rs
-@@ -1858,21 +1858,43 @@ impl Tty {
+@@ -1911,21 +1911,43 @@ impl Tty {
              (!presentation_time.is_zero()).then_some((meta.sequence, presentation_time));
          output_state.last_drm_sequence = Some(meta.sequence);
  
@@ -125,10 +125,10 @@ index 93daf9d..add7ea4 100644
          if let Some(refresh) = refresh_interval {
              output_state
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 013758e..4f0226a 100644
+index c4f58d1c..99943230 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -703,6 +703,10 @@ impl State {
+@@ -1027,6 +1027,10 @@ impl State {
                  self.niri.render_deadline_wanted = on;
                  self.niri.queue_redraw_all();
              }
@@ -139,18 +139,18 @@ index 013758e..4f0226a 100644
              Action::PowerOffMonitor(output) => {
                  if let Some(output) = self.niri.output_by_name_match(&output).cloned() {
                      self.niri.power_off_output(&mut self.backend, &output);
-@@ -4870,6 +4874,8 @@ fn allowed_when_locked(action: &Action) -> bool {
-             | Action::PowerOnMonitor(_)
+@@ -5990,6 +5994,8 @@ fn allowed_when_locked(action: &Action) -> bool {
              | Action::SwitchLayout(_)
              | Action::ToggleKeyboardShortcutsInhibit
+             | Action::ToggleTouchpad
 +            // It changes only what's logged, and a measure must be stoppable while locked.
 +            | Action::MeasureFrames(_)
      )
  }
  
-@@ -5351,6 +5357,16 @@ mod tests {
+@@ -6596,6 +6602,16 @@ pub fn has_bind_shadowing_xx_hotkey(
+ mod tests {
      use super::*;
-     use crate::animation::Clock;
  
 +    #[test]
 +    fn a_frame_measure_is_taken_while_locked_and_so_is_its_stop() {
@@ -162,14 +162,14 @@ index 013758e..4f0226a 100644
 +        );
 +    }
 +
-     #[test]
-     fn bindings_suppress_keys() {
-         let close_keysym = Keysym::q;
+     const CLOSE_KEYSYM: Keysym = Keysym::q;
+     const CLOSE_KEY_CODE: Keycode = Keycode::new(CLOSE_KEYSYM.raw());
+     struct TestState {
 diff --git a/src/niri.rs b/src/niri.rs
-index 80c866e..0bafe98 100644
+index 8741141f..b527531f 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -174,6 +174,7 @@ use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
+@@ -193,6 +193,7 @@ use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
  use crate::ui::screen_transition::{self, ScreenTransition};
  use crate::ui::screenshot_ui::{OutputScreenshot, ScreenshotUi, ScreenshotUiRenderElement};
  use crate::utils::frame_steps::FrameSteps;
@@ -177,7 +177,7 @@ index 80c866e..0bafe98 100644
  use crate::utils::layer_wake::LayerWake;
  use crate::utils::refresh_pacer::RefreshPacer;
  use crate::utils::scale::{closest_representable_scale, guess_monitor_scale};
-@@ -229,6 +230,11 @@ pub struct Niri {
+@@ -258,6 +259,11 @@ pub struct Niri {
      /// `NIRI_RENDER_DEADLINE_UP_TO_HZ` at start, or every rate without it.
      pub render_deadline_up_to_hz: Option<u32>,
  
@@ -189,7 +189,7 @@ index 80c866e..0bafe98 100644
      /// Output config from the config file.
      ///
      /// This does not include transient output config changes done via IPC. It is only used when
-@@ -2762,6 +2768,7 @@ impl Niri {
+@@ -3305,6 +3311,7 @@ impl Niri {
              render_deadline_wanted: std::env::var_os("NIRI_RENDER_DEADLINE")
                  .is_some_and(|v| v == "1"),
              render_deadline_up_to_hz: crate::render_deadline::up_to_hz_from_env(),
@@ -199,7 +199,7 @@ index 80c866e..0bafe98 100644
  
 diff --git a/src/utils/frame_tally.rs b/src/utils/frame_tally.rs
 new file mode 100644
-index 0000000..5adfee5
+index 00000000..5adfee5a
 --- /dev/null
 +++ b/src/utils/frame_tally.rs
 @@ -0,0 +1,344 @@
@@ -548,10 +548,10 @@ index 0000000..5adfee5
 +    }
 +}
 diff --git a/src/utils/mod.rs b/src/utils/mod.rs
-index 797be9f..d716269 100644
+index 3f2cafc5..6b36704c 100644
 --- a/src/utils/mod.rs
 +++ b/src/utils/mod.rs
-@@ -37,6 +37,7 @@ use crate::handlers::KdeDecorationsModeState;
+@@ -38,6 +38,7 @@ use crate::handlers::KdeDecorationsModeState;
  use crate::niri::ClientState;
  
  pub mod frame_steps;

@@ -1,6 +1,8 @@
+diff --git a/src/screencasting/pw_utils.rs b/src/screencasting/pw_utils.rs
+index 22863bbe..c9e65f04 100644
 --- a/src/screencasting/pw_utils.rs
 +++ b/src/screencasting/pw_utils.rs
-@@ -319,6 +319,14 @@
+@@ -443,6 +443,14 @@ impl PipeWire {
              cursor_mode = CursorMode::Embedded;
          }
  
@@ -14,4 +16,4 @@
 +
          let pending_size = Size::from((size.w as u32, size.h as u32));
  
-         // Like in good old wayland-rs times...
+         let (gbm, formats) = if let Some((gbm, formats)) = gbm {

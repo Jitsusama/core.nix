@@ -12,10 +12,10 @@ A debug line once a second, under the target refresh_pacing, says how
 many refreshes ran in how many wakeups.
 
 diff --git a/src/handlers/compositor.rs b/src/handlers/compositor.rs
-index 1163610..09588c8 100644
+index ed1cd78e..3598b04d 100644
 --- a/src/handlers/compositor.rs
 +++ b/src/handlers/compositor.rs
-@@ -228,6 +228,8 @@ impl CompositorHandler for State {
+@@ -227,6 +227,8 @@ impl CompositorHandler for State {
                      } else {
                          AddWindowTarget::Auto
                      };
@@ -24,7 +24,7 @@ index 1163610..09588c8 100644
                      let output = self.niri.layout.add_window(
                          mapped,
                          target,
-@@ -313,6 +315,8 @@ impl CompositorHandler for State {
+@@ -312,6 +314,8 @@ impl CompositorHandler for State {
  
                      self.niri.window_mru_ui.remove_window(id);
                      self.niri.layout.remove_window(&window, transaction.clone());
@@ -33,7 +33,7 @@ index 1163610..09588c8 100644
                      self.add_default_dmabuf_pre_commit_hook(surface);
  
                      // If this is the only instance, then this transaction will complete
-@@ -359,6 +363,17 @@ impl CompositorHandler for State {
+@@ -358,6 +362,17 @@ impl CompositorHandler for State {
                  }
  
                  // The toplevel remains mapped.
@@ -52,10 +52,10 @@ index 1163610..09588c8 100644
                  self.niri.layout.update_window(&window, serial);
  
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index dda321b..be5e95c 100644
+index 47abb25f..143cba1c 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
-@@ -60,6 +60,8 @@ impl WlrLayerShellHandler for State {
+@@ -59,6 +59,8 @@ impl WlrLayerShellHandler for State {
              }) {
              map.unmap_layer(&layer);
              self.niri.mapped_layer_surfaces.remove(&layer);
@@ -63,8 +63,8 @@ index dda321b..be5e95c 100644
 +            self.niri.refresh_pacer.hurry();
              Some(output)
          } else {
-             None
-@@ -117,6 +119,10 @@ impl State {
+             // This might be a previously-mapped layer that got destroyed after its output.
+@@ -121,6 +123,10 @@ impl State {
  
              // Resolve rules for newly mapped layer surfaces.
              if was_unmapped {
@@ -75,7 +75,7 @@ index dda321b..be5e95c 100644
                  let config = self.niri.config.borrow();
  
                  let rules = &config.layer_rules;
-@@ -196,8 +202,9 @@ impl State {
+@@ -214,8 +220,9 @@ impl State {
              // The surface is unmapped.
              if self.niri.mapped_layer_surfaces.remove(layer).is_some() {
                  // A mapped surface got unmapped via a null commit. Now it needs to do a new
@@ -87,10 +87,10 @@ index dda321b..be5e95c 100644
                  // An unmapped surface remains unmapped. If we haven't sent an initial configure
                  // yet, we should do so.
 diff --git a/src/handlers/xdg_shell.rs b/src/handlers/xdg_shell.rs
-index 892347b..d25ded1 100644
+index 9da8502c..d706e250 100644
 --- a/src/handlers/xdg_shell.rs
 +++ b/src/handlers/xdg_shell.rs
-@@ -864,6 +864,8 @@ impl XdgShellHandler for State {
+@@ -928,6 +928,8 @@ impl XdgShellHandler for State {
  
          self.niri.window_mru_ui.remove_window(id);
          self.niri.layout.remove_window(&window, transaction.clone());
@@ -100,10 +100,10 @@ index 892347b..d25ded1 100644
          let surface = surface.wl_surface();
          // This check is necessary because implicit resource destruction is done with
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 1ef3a78..6fcac45 100644
+index 51a7b01d..e0512ec2 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -119,6 +119,9 @@ impl State {
+@@ -182,6 +182,9 @@ impl State {
      {
          let _span = tracy_client::span!("process_input_event");
  
@@ -113,7 +113,7 @@ index 1ef3a78..6fcac45 100644
          // Make sure some logic like workspace clean-up has a chance to run before doing actions.
          self.niri.advance_animations();
  
-@@ -656,6 +659,10 @@ impl State {
+@@ -968,6 +971,10 @@ impl State {
              return;
          }
  
@@ -125,10 +125,10 @@ index 1ef3a78..6fcac45 100644
              touch.cancel(self);
          }
 diff --git a/src/ipc/server.rs b/src/ipc/server.rs
-index 855b6f9..ba96569 100644
+index 11521c34..dae9aa12 100644
 --- a/src/ipc/server.rs
 +++ b/src/ipc/server.rs
-@@ -432,6 +432,7 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
+@@ -437,6 +437,7 @@ async fn process(ctx: &ClientCtx, request: Request) -> Reply {
              drop(ipc_outputs);
  
              ctx.event_loop.insert_idle(move |state| {
@@ -137,18 +137,18 @@ index 855b6f9..ba96569 100644
              });
  
 diff --git a/src/niri.rs b/src/niri.rs
-index b8f1919..3be3ad0 100644
+index 06b43958..c9913789 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -171,6 +171,7 @@ use crate::ui::hotkey_overlay::HotkeyOverlay;
+@@ -189,6 +189,7 @@ use crate::ui::hotkey_overlay::HotkeyOverlay;
  use crate::ui::mru::{MruCloseRequest, WindowMruUi, WindowMruUiRenderElement};
  use crate::ui::screen_transition::{self, ScreenTransition};
  use crate::ui::screenshot_ui::{OutputScreenshot, ScreenshotUi, ScreenshotUiRenderElement};
 +use crate::utils::refresh_pacer::RefreshPacer;
  use crate::utils::scale::{closest_representable_scale, guess_monitor_scale};
- use crate::utils::spawning::{CHILD_DISPLAY, CHILD_ENV};
+ use crate::utils::spawning::{self, CHILD_DISPLAY, CHILD_ENV};
  use crate::utils::vblank_throttle::VBlankThrottle;
-@@ -289,6 +290,12 @@ pub struct Niri {
+@@ -317,6 +318,12 @@ pub struct Niri {
      pub blocker_cleared_tx: Sender<Client>,
      pub blocker_cleared_rx: Receiver<Client>,
  
@@ -161,7 +161,7 @@ index b8f1919..3be3ad0 100644
      pub output_state: HashMap<Output, OutputState>,
  
      // When false, we're idling with monitors powered off.
-@@ -883,6 +890,12 @@ impl State {
+@@ -983,6 +990,12 @@ impl State {
          self.refresh_popup_grab();
          self.update_keyboard_focus();
  
@@ -173,9 +173,9 @@ index b8f1919..3be3ad0 100644
 +
          // Should be called before refresh_layout() because that one will refresh other window
          // states and then send a pending configure.
-         self.niri.refresh_window_states();
-@@ -916,6 +929,56 @@ impl State {
-         self.niri.refresh_a11y();
+         self.niri.refresh_window_states(&self.backend);
+@@ -1142,6 +1155,56 @@ impl State {
+         self.niri.image_copy_capture_state.cleanup();
      }
  
 +    /// Whether the refresh's walk over every window runs on this wakeup. When it doesn't, a
@@ -231,7 +231,7 @@ index b8f1919..3be3ad0 100644
      fn notify_blocker_cleared(&mut self) {
          let dh = self.niri.display_handle.clone();
          while let Ok(client) = self.niri.blocker_cleared_rx.try_recv() {
-@@ -1331,6 +1394,9 @@ impl State {
+@@ -1575,6 +1638,9 @@ impl State {
  
          let keyboard = self.niri.seat.get_keyboard().unwrap();
          if self.niri.keyboard_focus != focus {
@@ -241,33 +241,33 @@ index b8f1919..3be3ad0 100644
              trace!(
                  "keyboard focus changed from {:?} to {:?}",
                  self.niri.keyboard_focus,
-@@ -2625,6 +2691,8 @@ impl Niri {
+@@ -3165,6 +3231,8 @@ impl Niri {
              dmabuf_pre_commit_hook: HashMap::new(),
              blocker_cleared_tx,
              blocker_cleared_rx,
 +            refresh_pacer: RefreshPacer::paced(),
 +            refresh_deferred: None,
              monitors_active: true,
+             cleanup_renderer_cache: false,
              is_lid_closed: false,
- 
 diff --git a/src/tests/mod.rs b/src/tests/mod.rs
-index 2654dfe..e89cde1 100644
+index 4d17924b..2202e78b 100644
 --- a/src/tests/mod.rs
 +++ b/src/tests/mod.rs
-@@ -10,6 +10,7 @@ mod floating;
- mod fullscreen;
+@@ -13,6 +13,7 @@ mod fullscreen;
  mod layer_shell;
  mod lid;
+ mod pointer_warping;
 +mod refresh_pacing;
  mod remove_output;
  mod transactions;
- mod window_opening;
+ mod virtual_pointer;
 diff --git a/src/tests/refresh_pacing.rs b/src/tests/refresh_pacing.rs
 new file mode 100644
-index 0000000..e408106
+index 00000000..82d3df6a
 --- /dev/null
 +++ b/src/tests/refresh_pacing.rs
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,156 @@
 +//! niri's refresh, paced to once a frame: what a client's commits change waits for the next
 +//! frame's refresh, and what input, an action, a focus change, a window coming or a commit
 +//! resizing one needs is sent at once.
@@ -277,6 +277,8 @@ index 0000000..e408106
 +use client::ClientId;
 +use niri_config::Action;
 +use wayland_client::protocol::wl_surface::WlSurface;
++
++use smithay::backend::input::InputTime;
 +
 +use super::*;
 +use crate::utils::refresh_pacer::RefreshPacer;
@@ -380,7 +382,7 @@ index 0000000..e408106
 +fn an_action_refreshes_at_once() {
 +    let (mut f, id, surface) = set_up(FOREVER);
 +
-+    f.niri_state().do_action(Action::FullscreenWindow, false);
++    f.niri_state().do_action(Action::FullscreenWindow, false, InputTime::now());
 +    f.double_roundtrip(id);
 +
 +    let sent = configures(&mut f, id, &surface);
@@ -423,7 +425,7 @@ index 0000000..e408106
 +    assert!(sent.contains("states: []"), "{sent:?}");
 +}
 diff --git a/src/tests/server.rs b/src/tests/server.rs
-index 40f6c1c..1e91b6f 100644
+index 40f6c1c7..1e91b6f2 100644
 --- a/src/tests/server.rs
 +++ b/src/tests/server.rs
 @@ -5,6 +5,7 @@ use niri_config::Config;
@@ -454,10 +456,10 @@ index 40f6c1c..1e91b6f 100644
          Self { event_loop, state }
      }
 diff --git a/src/utils/mod.rs b/src/utils/mod.rs
-index bbeac5b..ecc90f0 100644
+index 051bd28a..44b7c67c 100644
 --- a/src/utils/mod.rs
 +++ b/src/utils/mod.rs
-@@ -37,6 +37,7 @@ use crate::handlers::KdeDecorationsModeState;
+@@ -38,6 +38,7 @@ use crate::handlers::KdeDecorationsModeState;
  use crate::niri::ClientState;
  
  pub mod id;
@@ -467,7 +469,7 @@ index bbeac5b..ecc90f0 100644
  pub mod signals;
 diff --git a/src/utils/refresh_pacer.rs b/src/utils/refresh_pacer.rs
 new file mode 100644
-index 0000000..ca4cdf3
+index 00000000..ca4cdf33
 --- /dev/null
 +++ b/src/utils/refresh_pacer.rs
 @@ -0,0 +1,264 @@
@@ -736,14 +738,13 @@ index 0000000..ca4cdf3
 +    }
 +}
 diff --git a/src/window/mapped.rs b/src/window/mapped.rs
-index 3db1f66..ae8fda2 100644
+index 3d9d36a7..558072f2 100644
 --- a/src/window/mapped.rs
 +++ b/src/window/mapped.rs
-@@ -193,6 +193,11 @@ pub struct Mapped {
+@@ -202,6 +202,10 @@ pub struct Mapped {
  
-     /// Most recent monotonic time when the window had the focus.
-     focus_timestamp: Option<Duration>,
-+
+     /// Suspended XDG toplevel state machine.
+     suspend: Suspend,
 +    /// The window's size as of its latest commit, kept to tell a commit that resizes it.
 +    ///
 +    /// The window's own geometry is already the new one by the time niri hears of the commit.
@@ -751,10 +752,10 @@ index 3db1f66..ae8fda2 100644
  }
  
  niri_render_elements! {
-@@ -308,8 +313,10 @@ impl Mapped {
-             is_pending_maximized: false,
+@@ -333,8 +337,10 @@ impl Mapped {
              uncommitted_maximized: Vec::new(),
              focus_timestamp: None,
+             suspend: Suspend::default(),
 +            committed_size: Cell::new(Size::default()),
          };
  
@@ -762,7 +763,7 @@ index 3db1f66..ae8fda2 100644
          rv.is_maximized = rv.sizing_mode().is_maximized();
          rv.is_pending_maximized = rv.pending_sizing_mode().is_maximized();
  
-@@ -320,6 +327,12 @@ impl Mapped {
+@@ -345,6 +351,12 @@ impl Mapped {
          self.window.toplevel().expect("no X11 support")
      }
  

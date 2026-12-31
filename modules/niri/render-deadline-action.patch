@@ -5,10 +5,10 @@ niri. `niri msg action set-render-deadline true` turns it on, and false
 off. Ours, not upstream's.
 
 diff --git a/niri-config/src/binds.rs b/niri-config/src/binds.rs
-index 36a69c7..a2c7c10 100644
+index 0758553d..cc6f3a97 100644
 --- a/niri-config/src/binds.rs
 +++ b/niri-config/src/binds.rs
-@@ -108,6 +108,8 @@ pub enum Action {
+@@ -246,6 +246,8 @@ pub enum Action {
      PowerOnMonitors,
      #[knuffel(skip)]
      SetPanelSaturation(f64),
@@ -17,7 +17,7 @@ index 36a69c7..a2c7c10 100644
      PowerOffMonitor(#[knuffel(argument)] String),
      PowerOnMonitor(#[knuffel(argument)] String),
      ToggleDebugTint,
-@@ -411,6 +413,7 @@ impl From<niri_ipc::Action> for Action {
+@@ -614,6 +616,7 @@ impl From<niri_ipc::Action> for Action {
              niri_ipc::Action::SetPanelSaturation { saturation } => {
                  Self::SetPanelSaturation(saturation)
              }
@@ -26,10 +26,10 @@ index 36a69c7..a2c7c10 100644
              niri_ipc::Action::PowerOnMonitor { output } => Self::PowerOnMonitor(output),
              niri_ipc::Action::Spawn { command } => Self::Spawn(command),
 diff --git a/niri-ipc/src/lib.rs b/niri-ipc/src/lib.rs
-index a5cab8f..aab779f 100644
+index 83e498a9..2d686caa 100644
 --- a/niri-ipc/src/lib.rs
 +++ b/niri-ipc/src/lib.rs
-@@ -217,6 +217,19 @@ pub enum Action {
+@@ -224,6 +224,19 @@ pub enum Action {
          #[cfg_attr(feature = "clap", arg())]
          saturation: f64,
      },
@@ -50,10 +50,10 @@ index a5cab8f..aab779f 100644
      ///
      /// It stays connected and in the layout. Input doesn't power it on again unless every monitor
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index d420b6d..013758e 100644
+index 67d5280e..c4f58d1c 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -699,6 +699,10 @@ impl State {
+@@ -1023,6 +1023,10 @@ impl State {
                      tty.set_panel_saturation(&mut self.niri, saturation);
                  }
              }

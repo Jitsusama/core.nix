@@ -25,10 +25,10 @@ rest, by a launcher's line reading "asking for keys" whose frame's
 render began at once. It adds no setting. Ours, made on the rest.
 
 diff --git a/src/handlers/layer_shell.rs b/src/handlers/layer_shell.rs
-index b065b46..cf9e919 100644
+index c47df1fa..58bfab55 100644
 --- a/src/handlers/layer_shell.rs
 +++ b/src/handlers/layer_shell.rs
-@@ -168,10 +168,29 @@ impl State {
+@@ -177,10 +177,29 @@ impl State {
  
                      // The first new buffer after a quiet spell, taken now its fence has
                      // signalled, waits for the frame that carries it (utils/layer_wake.rs).
@@ -59,7 +59,7 @@ index b065b46..cf9e919 100644
                          }
                      }
  
-@@ -267,20 +286,15 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
+@@ -288,20 +307,15 @@ fn add_mapped_layer_pre_commit_hook(layer: &LayerSurface) -> HookId {
          });
  
          // A new buffer is stamped as the client commits it, before niri waits on its fence. It's
@@ -90,10 +90,10 @@ index b065b46..cf9e919 100644
          if layer_changed || asked_for_focus || new_buffer.is_some() {
              for mapped in state.niri.mapped_layer_surfaces.values_mut() {
 diff --git a/src/niri.rs b/src/niri.rs
-index e20a427..80c866e 100644
+index 23e9dca4..8741141f 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -4093,6 +4093,13 @@ impl Niri {
+@@ -4747,6 +4747,13 @@ impl Niri {
              return false;
          }
          let now = get_monotonic_time();
@@ -108,7 +108,7 @@ index e20a427..80c866e 100644
          let Some(deadline) = state.render_deadline.deadline(now, target, refresh) else {
              return false;
 diff --git a/src/utils/layer_wake.rs b/src/utils/layer_wake.rs
-index 02b3ca4..c5a9bd0 100644
+index 02b3ca49..c5a9bd05 100644
 --- a/src/utils/layer_wake.rs
 +++ b/src/utils/layer_wake.rs
 @@ -48,6 +48,9 @@ pub struct LayerWake {

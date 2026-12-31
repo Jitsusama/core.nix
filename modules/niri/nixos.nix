@@ -12,24 +12,17 @@
 {
   programs.niri = {
     enable = true;
-    # niri 26.04 has no touchscreen gestures, and a reader beside it can't
+    # niri has no touchscreen gestures, and a reader beside it can't
     # keep a swipe's touches from the window under it, which took them as a
     # tap. The patch (touchscreen-gestures.patch says what it holds) lets
     # niri swipe the way its touchpad does and cancels the window's touches
     # once a swipe begins.
     #
-    # niri 26.04 stamps a screencast's every frame with the same time, so
-    # GStreamer, which the recorder hands a window's screencast to
-    # (modules/quickshell/record-window), takes them all as one moment.
-    # Upstream's a30ca79, after 26.04, leaves the time unsaid, so each is
-    # timed as it comes.
-    #
-    # niri 26.04 drops what it imported from a client's buffers only after
+    # niri drops what it imported from a client's buffers only after
     # drawing a frame, so with the monitors off every new buffer stayed, and
     # a locked laptop's terminal piled up 66 GB in three hours. The patch
-    # (prune-imports.patch) clears them out as each new buffer arrives, and
-    # upstream's bb38b7e, after 26.04, stops asking clients to draw while
-    # the monitors are off.
+    # (prune-imports.patch) clears them out as each new buffer arrives;
+    # niri itself stops asking clients to draw while the monitors are off.
     #
     # niri tells clients where a floating window sits but not a tiled one,
     # so the shell couldn't keep a notice inside the window under it. The
@@ -128,14 +121,6 @@
     # the lock, with no activation token; every other action niri
     # refuses then, and every key binding, is still refused while locked.
     #
-    # niri counts only its own input as activity, and a virtual keyboard's
-    # keys go straight to the window, so typing through one, as dictation
-    # does through wtype, never kept the session awake: five minutes after
-    # the last real key the screen locked mid-sentence. The patch
-    # (virtual-keys-are-activity.patch) counts each such key as activity
-    # while the monitors are on, as a real key counts; it doesn't turn
-    # them back on.
-    #
     # niri connects every screen as it starts and hears the lid only after,
     # so a laptop started on a dock with its lid shut lit its own panel and
     # laid the monitor out beside it, then took the panel away 67 ms later.
@@ -198,14 +183,6 @@
     # restarting lights it too. niri msg outputs says which is off, and
     # NIRI_POWERS_OFF_EACH_OUTPUT tells the shell it can ask.
     #
-    # niri never told a window it was hidden, and kitty skips drawing only
-    # a window told it's suspended, so the kitty holding 74 sessions' windows
-    # drew every hidden one, 106 ms of its main thread's CPU each second at
-    # the median, on the thread that draws the window being typed in. The
-    # patch (suspends-hidden-windows.patch) suspends a window within a
-    # second of no output drawing it, unless it's cast, and unsuspends it as
-    # a frame holds it again. Its tests run as niri builds.
-    #
     # niri renders a frame as soon as the vblank before it passes, and sends
     # each window its frame callback after that render, so a window that
     # answers a key a few milliseconds later waits for the next vblank to be
@@ -257,8 +234,8 @@
     # when the person stops touching the machine and comes back, so a
     # program in a sandbox could wait for nobody watching. smithay's idle
     # notifier takes no client filter, so the patch
-    # (sandbox-sees-no-idle.patch) dispatches its global in niri, as
-    # smithay's macro would, hiding it from those clients. It adds no
+    # (sandbox-sees-no-idle.patch) swaps its global for one of niri's,
+    # bound as smithay's is, hiding it from those clients. It adds no
     # setting either.
     #
     # The launcher's frame reached the screen a median 6 refreshes after
@@ -348,9 +325,8 @@
     #
     # A shell was told the seat had resumed with nobody at the machine
     # for nine hours, and wrote that Joel was back (15:13:30Z, 18
-    # December). What a program did counted as his: a virtual keyboard's
-    # keys since virtual-keys-are-activity.patch, and as niri ships a
-    # virtual pointer's events, the lock let go by its client and the
+    # December). What a program did counted as his, as niri ships it: a
+    # virtual keyboard's keys, a virtual pointer's events, the lock let go by its client and the
     # session made active again after a sleep or a console switch.
     # smithay's idle notifier keeps its listeners to itself and can only
     # tell every one the seat resumed, so smithay-keeps-awake.patch,
@@ -370,8 +346,10 @@
     # which device's key, move or switch, by its name and its place
     # under /sys; never which key. It says the first thing a program
     # did on a seat idle that long too, a virtual key or pointer with
-    # the program's name and pid, the lock let go or the session made
-    # active again, and how many came before the seat woke. A pause past
+    # the program's name and pid (smithay-names-a-virtual-pointer.patch
+    # lets niri ask a virtual pointer for its program), the lock let go
+    # or the session made active again, and how many came before the
+    # seat woke. A pause past
     # a minute is a few dozen lines a day. It adds no setting.
     package = pkgs.niri.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
@@ -381,23 +359,12 @@
         ./cast-logical-size.patch
         ./hidden-pointer-drawn.patch
         ./keep-capabilities.patch
-        (pkgs.fetchpatch {
-          name = "niri-screencast-pts-unknown.patch";
-          url = "https://github.com/niri-wm/niri/commit/a30ca7983b2f1fc3ddeb209b3fe18fa78e0dbd25.patch";
-          hash = "sha256-fywWXRRC7bFsX9uytntQLEWUNG1oyxUMn575hAG6Oow=";
-        })
-        (pkgs.fetchpatch {
-          name = "niri-no-frame-callbacks-without-monitors.patch";
-          url = "https://github.com/niri-wm/niri/commit/bb38b7e14f8f7bbef6584cf263bf36b0044d63d3.patch";
-          hash = "sha256-83i8Mpyc6k4BqBjPYEY/M4XnEbxBb4RKiFJ7tk4mXfM=";
-        })
         ./shut-lid-darkens-the-panel.patch
         ./srgb-gamut.patch
         ./hold-first-frame.patch
         ./full-range-when-selectable.patch
         ./warp-after-a-close.patch
         ./spawn-behind-the-lock.patch
-        ./virtual-keys-are-activity.patch
         ./lid-read-before-outputs.patch
         ./opens-next-window-on.patch
         ./opens-next-window-as-column.patch
@@ -405,7 +372,6 @@
         ./panel-saturation.patch
         ./refreshes-once-a-frame.patch
         ./powers-off-each-output.patch
-        ./suspends-hidden-windows.patch
         ./renders-by-the-deadline.patch
         ./render-deadline-action.patch
         ./sandboxed-windows-stay-behind.patch
@@ -424,12 +390,13 @@
         ./programs-wake-no-idle-seat.patch
         ./says-what-woke-a-seat.patch
       ];
-      # The one patch to a crate niri builds on: the build copies its
-      # crates' sources beside niri's, and this goes on smithay's there.
+      # The patches to a crate niri builds on: the build copies its
+      # crates' sources beside niri's, and these go on smithay's there.
       # A niri that takes a smithay of another version finds no such
-      # folder and fails here, rather than building without it.
+      # folder and fails here, rather than building without them.
       postPatch = (old.postPatch or "") + ''
         patch -d "$cargoDepsCopy/source-git-0/smithay-0.7.0" -p1 < ${./smithay-keeps-awake.patch}
+        patch -d "$cargoDepsCopy/source-git-0/smithay-0.7.0" -p1 < ${./smithay-names-a-virtual-pointer.patch}
       '';
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.
