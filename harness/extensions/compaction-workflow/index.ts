@@ -366,6 +366,23 @@ function say(line: string): void {
 	process.stderr.write(`compaction-workflow: ${line}\n`);
 }
 
+/**
+ * Whether a start may owe a run, read from the log as it stands: an ask
+ * a landed compaction answered, or after pi stopped, one nothing did.
+ * Anything else owes nothing, so no wait for pi to be idle is needed.
+ */
+function mayOwe(
+	branch: readonly unknown[],
+	reason: string | undefined,
+): boolean {
+	const now = Date.now();
+	if (askLanded(branch, now) !== undefined) return true;
+	return (
+		reason === "startup" &&
+		unsettledAsk(branch, now, OWED_WITHIN_MS) !== undefined
+	);
+}
+
 /** The starts after which a compaction's owed run is still this session's. */
 const OWING_STARTS: ReadonlySet<string> = new Set(["startup", "reload"]);
 
@@ -789,6 +806,11 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 	 */
 	function resumeOwed(ctx: ExtensionContext, reason?: string): void {
 		if (!enabled() || !RESUMABLE_MODES.has(ctx.mode)) return;
+		// A log whose last ask is settled owes nothing, so there is nothing
+		// to wait for pi to be idle for. Waited on anyway, a reload in the
+		// middle of a run warned at the minute that a run it never owed
+		// wasn't started (lonewolf's session, 31 December).
+		if (!mayOwe(ctx.sessionManager.getBranch(), reason)) return;
 		whenIdle(ctx, () => {
 			const branch = ctx.sessionManager.getBranch();
 			const landed = askLanded(branch, Date.now());
