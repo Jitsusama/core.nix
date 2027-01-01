@@ -189,11 +189,15 @@ pnpm test:browser    # the browser lane, which needs a Chrome
 pnpm exec vitest run <paths>   # the tests a change touches, as you go
 ```
 
-On a machine a person works at, the Linux desktop and the Macs, nothing
-here is checked, built or tested (Joel, 4 December): commit, push the
-branch and run `bash scripts/lent-check.sh`, which has a cloud room
-run the merge gate on that commit and says what it found. The
-commands above are for a session on a cloud room.
+On a machine a person works at, the Linux desktop and the Macs, with
+another machine of the realm in reach, nothing here is checked, built
+or tested (Joel, 4 December): commit, push the branch and run
+`bash scripts/lent-check.sh`, which has a cloud room run the merge gate
+on that commit and says what it found. On a setup of a single machine,
+where the node reaches no other, the checks run on that machine (Joel,
+1 January 2027), and the gate judges the commit there itself
+(`scripts/gate-room.sh`). The commands above are for a session on a
+cloud room, or on a machine alone in its realm.
 
 Always run `lint:fix` first: Biome's fixes are safe here. Fix the
 code to satisfy the linter rather than suppressing a rule, and fix

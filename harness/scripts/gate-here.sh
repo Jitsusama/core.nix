@@ -26,10 +26,12 @@
 # apart. A check run here is as strong as the room's own bar, which is
 # the room's to keep, not this gate's: once rooms are fenced as the
 # desktop is, the run needs a fence of its own and a scratch no session
-# writes (council 000006 on #2811, F17 and F18). Any other machine runs
-# no check: merge-gate.sh has a room judge the commit for it
-# (gate-there.sh), since a check is minutes of every core, which a
-# person's own machine doesn't give. Either gate run alone on such a
+# writes (council 000006 on #2811, F17 and F18). A machine alone in its
+# realm runs its checks here as a room does, since there is nowhere else
+# to send them (gate-room.sh). Any other machine runs no check:
+# merge-gate.sh has a room judge the commit for it (gate-there.sh), since
+# a check is minutes of every core, which a person's own machine doesn't
+# give where another can. Either gate run alone on such a
 # machine still refuses, as before.
 
 # Which machine is a room, as gate-there.sh reads it too.

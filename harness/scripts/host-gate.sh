@@ -287,7 +287,7 @@ fi
 # reads the package from a folder none is the folder's, as
 # lent-check-gate.sh says: only a room's own run here counts, and off a
 # room there is none to make.
-if [[ -n $GATE_FOLDER ]] && ! gate_on_room; then
+if [[ -n $GATE_FOLDER ]] && ! gate_judges_here; then
   echo "host-gate: off a cloud room only a run of test:host a keeper kept could pass $asked, and one would be of the repository's top, not of $GATE_FOLDER, where the package is, so none is taken as passed." >&2
   echo "Ask through the whole gate, which has a cloud room judge it: bash $(dirname "$runner")/merge-gate.sh $asked_id" >&2
   exit 1
@@ -320,7 +320,7 @@ if [[ -z $GATE_FOLDER ]]; then
   kept=$?
   set -e
 fi
-if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
+if [[ $kept == "$NO_KEEPER" ]] && gate_judges_here; then
   # mycelium's client for the attach cases, as the room has it
   # (host-attach.sh); fd, rg and script(1) are found on the PATH the
   # gate was started with.
