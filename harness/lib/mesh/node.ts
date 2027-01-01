@@ -3,7 +3,7 @@
  * held.
  *
  * A session on another machine is written here by the node that carries
- * it (Jitsusama/mycelium), with its process taken out, since only its own
+ * it (this repository's mycelium/), with its process taken out, since only its own
  * machine can judge that. The node can say what the file can't: it hears
  * the far machine's sessions start and end as they do, and knows the
  * moment the link to it drops. So a session elsewhere is judged by asking
@@ -749,7 +749,7 @@ const TIE_FIELDS = ["hour", "today", "intents", "strength", "heard"];
 
 /**
  * The ties of the cell going by any of `cells`, strongest first, from
- * the node serving `socket` (Jitsusama/mycelium's `tie` kind); nothing
+ * the node serving `socket` (mycelium/'s `tie` kind); nothing
  * when no node answers or it keeps no ties, as before mycelium #245.
  * Asked once a call, never watched, since a reader wants them now.
  */
@@ -877,7 +877,7 @@ export function getAt(
 /**
  * What the node serving `socket` serves of the messages `ids`, by id, as
  * its `message` kind's records: what it took, which for a receptor's
- * name is only what it said itself (Jitsusama/mycelium #267). Nothing
+ * name is only what it said itself (mycelium #267, from before it moved here). Nothing
  * when no node answers, so a caller vouching for a message vouches for
  * none.
  */

@@ -7,7 +7,7 @@ pragma Singleton
 // A session is what its own record says: the file each keeps in the mesh's
 // presence folder while it runs. The machine's mycelium node passes each
 // record on, and says the moment a session starts, changes or ends, from
-// its process rather than a clock (Jitsusama/mycelium), so the sessions
+// its process rather than a clock (this repository's mycelium/), so the sessions
 // are the node's, and nothing else: the shell reads no presence file and
 // looks at no process. While the node doesn't answer, what it last said
 // stays. Nothing is read from a window's title, which a
@@ -6152,7 +6152,7 @@ Singleton {
     // window of a session (Joel: "seeing multiples of the same thing
     // gives me executive dysfunction"). A hosted one, which pi's host runs
     // under a unit of its own with no window, is viewed in a new one by the
-    // words its node gives (Jitsusama/mycelium: `attach --host H --session
+    // words its node gives (mycelium/: `attach --host H --session
     // ID`), named for it alone (viewerOf), so niri's word on that window is
     // what Go To raises next time; with no words it tells `unhosted`, `why`
     // "hosted", or "unnamed" for an id that can't name a viewer's window;
@@ -6322,7 +6322,7 @@ Singleton {
     }
 
     // Joins a session held on another machine in a new window here, by
-    // the words its node gives for it, run as given (Jitsusama/mycelium:
+    // the words its node gives for it, run as given (mycelium/:
     // `ssh -t -- <machine> mycelium ... attach <id>`), and only once: the
     // node names the window it joins, which Go To then goes to. With no
     // words, as when it isn't held or its machine is out of reach, nothing
@@ -7980,7 +7980,7 @@ Singleton {
     // it would rather not start one under; and `fits`, the machine
     // Wherever It Fits starts it on. All of it from one placement asked of
     // the node with nothing needed, again each time the launcher opens,
-    // since a machine's state changes as it goes (Jitsusama/mycelium's
+    // since a machine's state changes as it goes (mycelium/'s
     // `place`). On a machine in no realm it holds nothing, and on one whose
     // node links no other it holds this one alone, so Start a Session has
     // no step there.

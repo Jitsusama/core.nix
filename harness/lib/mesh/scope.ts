@@ -173,7 +173,7 @@ function originName(checkout: string): string | undefined {
 
 /**
  * The key of the repository checked out here, as the tree broker and
- * mycelium write one (`github:Jitsusama/mycelium`): its origin's host,
+ * mycelium write one (`github:Jitsusama/core.nix`): its origin's host,
  * GitHub's as `github`, then the owner and name. Undefined with no
  * origin to read it from.
  */

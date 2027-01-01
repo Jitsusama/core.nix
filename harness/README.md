@@ -11,6 +11,13 @@ Nothing here is magic and nothing is all-or-nothing. Every
 piece works on its own, so you can adopt one habit today and
 another next week.
 
+Its code lives here, in core.nix's `harness` folder, and every change to
+it is made and merged in core.nix. It was once a repository of its own,
+github.com/Jitsusama/agentic-harness.pi, which is archived and takes no
+change; the package keeps that name as its install key, its import
+name and the name of its state and config folders, so the name alone
+never says where the code is.
+
 ## Install
 
 ```bash

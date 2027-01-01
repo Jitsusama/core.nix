@@ -1,6 +1,6 @@
 /**
  * Spawn on a chosen machine: the session is started held by the
- * machine's mycelium node (Jitsusama/mycelium), through that machine's
+ * machine's mycelium node (this repository's mycelium/), through that machine's
  * own node when it is another, and a terminal here is opened on the
  * words the node answers that join it. Closing that window leaves the
  * session running, and the words join it again from any terminal.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The harness's merge gate. review_offer merge runs it with the head's full
-# commit, from a checkout of the harness with its dependencies installed,
-# as the `review.merge.gates` entry for github:Jitsusama/agentic-harness.pi:
+# The harness's merge gate. core.nix's `merge-net ready` runs main's copy
+# of it for a head that moves `harness/` (core's docs/net.md), with the
+# head's full commit, from a checkout of the harness with its dependencies
+# installed; run alone, from the install:
 #
 #   bash ~/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi/current/scripts/merge-gate.sh
 #

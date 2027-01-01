@@ -1999,7 +1999,7 @@ chosen in layers, first match winning:
       }
     },
     "quests": { "QEST-20261012-9JKNEV": "deep" },
-    "projects": { "github:Jitsusama/agentic-harness.pi": "deep" },
+    "projects": { "github:Jitsusama/core.nix": "deep" },
     "reviewers": [{ "persona": "correctness-and-tests" }],
     "maxReviewers": 8
   }

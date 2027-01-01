@@ -5,6 +5,13 @@ machine, linked with the nodes of the other machines in its realm. The
 [README](README.md) says what it is for, and [PROTOCOL.md](PROTOCOL.md)
 says what crosses between machines and how clients speak to a node.
 
+Mycelium is core.nix's `mycelium` folder: cut a tree of core.nix
+(`github:Jitsusama/core.nix`) to change it, and merge it there through
+core.nix's gate (core's `docs/net.md`). The repository it was once,
+github.com/Jitsusama/mycelium, takes no more of its changes, and a
+checkout of it left on a machine is stale. An issue or pull number
+such as `mycelium #245` in a comment is that old repository's.
+
 ## Map
 
 - `src/`: the crate, one module per concern; `src/lib.rs` lists them
