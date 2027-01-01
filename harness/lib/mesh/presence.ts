@@ -488,12 +488,6 @@ export interface Presence
 	 */
 	readonly moveOff?: MoveOff;
 	/**
-	 * Whether it is its person's own window, where an agent's question,
-	 * hold or pivot starts no turn and is read with the person's next
-	 * line (own-window.ts); missing from every other session.
-	 */
-	readonly ownWindow?: true;
-	/**
 	 * Whether the window showing it has its person's focus, and since
 	 * when (presence-screen.ts); missing while that is unknown: before its
 	 * terminal reports focus, with no terminal, or from a peer whose
@@ -1432,7 +1426,6 @@ function presenceRead(value: unknown): Presence | undefined {
 		...codeSaid(one.code),
 		...(moving ? { moving } : {}),
 		...(moveOff ? { moveOff } : {}),
-		...(one.ownWindow === true ? { ownWindow: true as const } : {}),
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),
 		...stepsSaid(one.carryFailedSteps),

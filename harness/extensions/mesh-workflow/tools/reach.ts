@@ -226,54 +226,9 @@ export function reach(
 			: "",
 		idle.length > 0 ? idleText(idle, message.intent) : "",
 		...roomNotes(message, reaching, addressed),
-		...ownWindows(message, everyone, peer, addressed, read),
 		...refused,
 	].filter(Boolean);
 	return { notes, reached, gone };
-}
-
-/**
- * What a sender is told of each addressed peer that is its person's
- * own window, where a question or hold starts no turn
- * (lib/mesh/own-window.ts): that it is kept for the person to read,
- * and where to send it for an answer now: the person's path, naming
- * the steward that peer's presence names, unless that is the sender,
- * since a steward is never sent to itself. Never the orchestrator a
- * mark names above that window, which was offered first until 16
- * December. Nothing for news, which starts no
- * turn anywhere; nor for an answer to a question that window asked,
- * which it waits on and takes its turn for, though one answering its
- * news or its hold is kept as any other.
- */
-function ownWindows(
-	message: Message,
-	everyone: readonly Presence[],
-	peer: Peer,
-	addressed: readonly string[],
-	read: Reader,
-): string[] {
-	if (!["question", "hold"].includes(message.intent)) return [];
-	const answered = message.re === undefined ? undefined : read(message.re);
-	return everyone.flatMap((one) => {
-		const address = told(one);
-		if (
-			address === undefined ||
-			one.ownWindow !== true ||
-			one.session === peer.session ||
-			(answered?.intent === "question" &&
-				one.addresses.includes(answered.from)) ||
-			!one.addresses.some((each) => addressed.includes(homeOf(each)))
-		) {
-			return [];
-		}
-		const kept = `${address} is the person's own window: this starts no turn there and is read with their next line`;
-		const own = (other: string | undefined) =>
-			other !== undefined && peer.addresses.includes(other);
-		// The person's path leads to their steward: never to the sender.
-		if (own(one.stewardedBy)) return [`${kept}.`];
-		const steward = one.stewardedBy ? ` (${one.stewardedBy})` : "";
-		return [`${kept}; for an answer now send it to: person${steward}.`];
-	});
 }
 
 /** How much of what a peer works on a sender is shown beside its address. */

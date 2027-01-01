@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { type Look, pointAt } from "../../../lib/mesh/looks/looks.ts";
-import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
+import { MESH_CARRY } from "../../../lib/mesh/roll-carry.ts";
 import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
 
 // The handing on as a folder that never reads back leaves it: asked,

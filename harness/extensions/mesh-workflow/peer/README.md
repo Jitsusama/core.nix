@@ -25,8 +25,6 @@ add a level every import then names.
   session that wrote them as it starts and as each run ends.
 - `handing.ts`: handing messages to the model, in full or as a
   glance, with a turn or without.
-- `own-window.ts`: whether the session is its person's own window
-  right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
 - `steer-handed.ts`: a steer's words handed to pi as a user's

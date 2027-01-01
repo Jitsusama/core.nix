@@ -48,7 +48,7 @@ import {
 	personLastSpoke,
 	startDoubted,
 } from "../../lib/internal/session/person-behind.ts";
-import { spokenBeforeRoll } from "../../lib/mesh/own-window.ts";
+import { spokenBeforeRoll } from "../../lib/mesh/roll-carry.ts";
 
 /** How long after its person's line the idle clock parks a session not at all. */
 export const PERSON_HOLDS_MS = 24 * 60 * 60 * 1000;

@@ -25,7 +25,7 @@ import { writerHold } from "../../../lib/internal/session/writer-hold.ts";
 import { saidGroups } from "../../../lib/mesh/group.ts";
 import { carryLeases } from "../../../lib/mesh/lease.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
-import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
+import { MESH_CARRY } from "../../../lib/mesh/roll-carry.ts";
 import { keepPresent, whenPresent } from "../../../lib/mesh/present.ts";
 import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { markCarriedStill } from "../carrying.ts";

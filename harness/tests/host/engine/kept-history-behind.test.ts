@@ -34,7 +34,7 @@ import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import {
 	drivenBeforeRoll,
 	spokenBeforeRoll,
-} from "../../../lib/mesh/own-window.ts";
+} from "../../../lib/mesh/roll-carry.ts";
 
 let dir: string;
 

@@ -14,7 +14,7 @@ import {
 	keptProposed,
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
-import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
+import { MESH_CARRY } from "../../../lib/mesh/roll-carry.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import {
 	fixture,

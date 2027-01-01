@@ -13,7 +13,7 @@
  * A person is behind a session where either holds:
  *
  * - its log holds a line of theirs, or the log it rolled from did
- *   (driven.ts, lib/mesh/own-window.ts): typed in its window or said
+ *   (driven.ts, lib/mesh/roll-carry.ts): typed in its window or said
  *   to it from their launcher. Every turn the harness starts opens
  *   with its header, a spawn's and a sprout's first words too, so
  *   none of those is a line of theirs. Nor is the opening a cell's
@@ -87,7 +87,7 @@ import {
 	sessionSlot,
 } from "../../core/session/index.ts";
 import { lineSha } from "../../mesh/line-need.ts";
-import { drivenBeforeRoll } from "../../mesh/own-window.ts";
+import { drivenBeforeRoll } from "../../mesh/roll-carry.ts";
 import {
 	type BehindSaid,
 	behindStart,
