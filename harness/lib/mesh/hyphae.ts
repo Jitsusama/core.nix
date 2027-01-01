@@ -6,8 +6,8 @@
  * from, and a session on the room couldn't read it at all: `quest show`
  * said no quest went by the id. The node's worker socket answers one
  * quest's record, and one document's text beside it, and where its own
- * index holds none it asks that machine (Jitsusama/mycelium #939 and
- * #1060; FCF1K1's shapes of 5 December). This is that ask and the
+ * index holds none it asks that machine (mycelium #939 and
+ * #1060, before it moved here; FCF1K1's shapes of 5 December). This is that ask and the
  * reading of its answer.
  *
  * A machine whose node serves no worker socket, as a person's laptop,

@@ -7,7 +7,7 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 description = "A nimble core for agent networks"
-repository = "https://github.com/Jitsusama/mycelium"
+repository = "https://github.com/Jitsusama/core.nix"
 publish = false
 
 [dependencies]

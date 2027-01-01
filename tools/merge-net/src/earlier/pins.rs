@@ -60,9 +60,9 @@ mod afresh;
 pub use afresh::swept as caches_swept;
 
 /// The repos whose every change merges through a round of ours, by their
-/// owner and name on GitHub, each with its trunk. The harness is reviewed
-/// the same way but isn't an input of this flake, so it joins only with
-/// the change that makes it one.
+/// owner and name on GitHub, each with its trunk. The harness and
+/// mycelium are this repository's own folders now, so neither is an input;
+/// the old mycelium repository stays named for the pins it made.
 const OURS: [(&str, &str); 1] = [("Jitsusama/mycelium", "main")];
 
 /// The lock file a pin moves.

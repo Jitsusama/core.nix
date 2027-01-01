@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The harness's merge gate for what pi hosts load. merge-gate.sh, the
-# `review.merge.gates` entry for github:Jitsusama/agentic-harness.pi that
-# review_offer merge runs, hands it the head's full commit once Biome has
-# passed; run alone, it takes the same:
+# The harness's merge gate for what pi hosts load. merge-gate.sh, which
+# core.nix's `merge-net ready` runs for a head that moves `harness/`,
+# hands it the head's full commit once Biome has passed; run alone, it
+# takes the same:
 #
 #   bash ~/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi/current/scripts/host-gate.sh SHA
 #

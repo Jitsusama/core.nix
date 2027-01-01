@@ -6,7 +6,7 @@
  * itself, so what a session only wrote there would reach nobody past
  * it, and nothing from elsewhere would reach the session. Where the machine
  * names a worker socket in `MYCELIUM_WORKER_SOCKET`, the session keeps
- * two connections to the node at that socket (Jitsusama/mycelium). One
+ * two connections to the node at that socket (this repository's mycelium/). One
  * holds its presence, which the node counts while the connection stays
  * open, and carries each message it sends. The other watches the messages
  * the node lets it hear, its own addresses' and its quest's, and writes

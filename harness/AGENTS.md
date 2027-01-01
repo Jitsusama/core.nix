@@ -6,6 +6,14 @@ compiles TypeScript at runtime. Library code is unit-tested
 with vitest under `tests/`. Third-party dependencies live in
 the root `package.json`.
 
+The harness is core.nix's `harness` folder: cut a tree of core.nix
+(`github:Jitsusama/core.nix`) to change it, and merge it there
+through core.nix's gate (core's `docs/net.md`). The repository it
+was once, github.com/Jitsusama/agentic-harness.pi, is archived and
+takes no push, and a checkout of it left on a machine is stale. The
+package keeps that name only as its install key, its import name
+and its state and config folders' name.
+
 The package manager is **pnpm**. `pnpm-lock.yaml` is canonical;
 `package-lock.json` is gitignored to prevent drift.
 

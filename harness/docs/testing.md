@@ -495,7 +495,7 @@ that asks one alike:
     "review": {
       "merge": {
         "gates": {
-          "github:Jitsusama/agentic-harness.pi": {
+          "github:Jitsusama/core.nix": {
             "command": "bash <the install>/scripts/merge-gate.sh",
             "minutes": 90
           }

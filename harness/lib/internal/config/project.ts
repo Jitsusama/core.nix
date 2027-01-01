@@ -3,7 +3,7 @@
  *
  * The project is named the way a review round names one, by the key
  * the review provider that serves the checkout gives it (for example
- * `github:Jitsusama/agentic-harness.pi`), so one key means the same
+ * `github:Jitsusama/core.nix`), so one key means the same
  * repository under `subagent.projects`, `review.ask.projects` and
  * `terminal.projects`.
  */

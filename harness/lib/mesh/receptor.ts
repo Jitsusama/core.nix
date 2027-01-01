@@ -1,7 +1,7 @@
 /**
  * A receptor's signal: what a mycelium node says on `#outside/<source>`
  * when more is asked of its person, from the receptor cell's own name,
- * such as `github@kestrel` (Jitsusama/mycelium's PROTOCOL.md, Signals).
+ * such as `github@kestrel` (mycelium/PROTOCOL.md, Signals).
  *
  * Only the node may speak as a receptor, and it refuses the name from
  * every client, crossing and link. But a session reads the messages
