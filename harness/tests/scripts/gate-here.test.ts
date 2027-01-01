@@ -235,6 +235,28 @@ describe("lent-check-gate.sh on a cloud room", () => {
 		expect(runs(on)).toBe(0);
 	});
 
+	// A person's setup of a single machine has no room to send it to.
+	it("runs the check itself on a machine alone in its realm", async () => {
+		const on = await machine();
+		const sha = await change(on, "lib/tidy.ts");
+		const alone = JSON.stringify({
+			Ok: {
+				Machines: [
+					{ name: "kestrel", state: "ready" },
+					{ name: "tern", state: "unreachable" },
+				],
+			},
+		});
+
+		const answered = await answer(on, LENT_GATE, sha, "kestrel", {
+			FAKE_MACHINES: alone,
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(`the check passed here at ${sha}`);
+		expect(runs(on)).toBe(1);
+	});
+
 	it.each([
 		"v2s-gcp-provide-pur3w9-1796380160",
 		"xv2s-gcp-provider-pur3w9-1796380160",

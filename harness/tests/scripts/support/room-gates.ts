@@ -101,7 +101,14 @@ export async function machine(made: string[]) {
 		'[[ "$1 $2" == "passed ran" ]] || exit 64\nexit 69',
 	);
 	program(bin, "hostname", 'echo "$FAKE_HOST"');
-	for (const tool of ["gcc", "mycelium"]) program(bin, tool, "exit 0");
+	program(bin, "gcc", "exit 0");
+	// The realm's machines, asked for, are what the case says in
+	// FAKE_MACHINES, or none; anything else it is asked passes.
+	program(
+		bin,
+		"mycelium",
+		'if [[ $3 == machines ]]; then printf "%s\\n" "$FAKE_MACHINES"; fi\nexit 0',
+	);
 	// A stand-in for the node a run here looks for, which still walks what
 	// a host's program reaches when host-gate.sh asks it to.
 	program(

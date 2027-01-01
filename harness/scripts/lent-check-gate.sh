@@ -125,7 +125,7 @@ fi
 # top. Where the gate reads the package from a folder no such run is the
 # folder's: only a room's own run here counts, and off a room there is
 # none to make.
-if [[ -n $GATE_FOLDER ]] && ! gate_on_room; then
+if [[ -n $GATE_FOLDER ]] && ! gate_judges_here; then
   echo "lent-check-gate: off a cloud room only a check a keeper kept could pass $asked, and one would be of the repository's top, not of $GATE_FOLDER, where the package is, so none is taken as passed." >&2
   echo "Ask through the whole gate, which has a cloud room judge it: bash $whole $asked_id" >&2
   exit 1
@@ -150,7 +150,7 @@ if [[ -z $GATE_FOLDER ]]; then
   kept=$?
   set -e
 fi
-if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
+if [[ $kept == "$NO_KEEPER" ]] && gate_judges_here; then
   # The run finds its tools here, so it takes none of its own.
   gate_tools_here
   said=$gate_said/$asked_id.lent-check.log

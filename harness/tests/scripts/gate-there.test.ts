@@ -314,6 +314,67 @@ describe("merge-gate.sh on a machine that is no cloud room", () => {
 	});
 });
 
+/** The realm's machines as the node lists them: each name with its state. */
+const realm = (...machines: [string, string][]): string =>
+	JSON.stringify({
+		Ok: { Machines: machines.map(([name, state]) => ({ name, state })) },
+	});
+
+// A person's setup of a single machine has no room and no other machine
+// to send the checks to, so a gate that only sent them away judged
+// nothing there, ever.
+describe("merge-gate.sh on a machine alone in its realm", () => {
+	it("judges the commit itself where every other machine is out of reach", async () => {
+		const on = await machine();
+		const sha = await head(on);
+
+		const answered = await answer(on, OSPREY, GATE, [sha], {
+			FAKE_MACHINES: realm(
+				[OSPREY, "ready"],
+				["tern", "unreachable"],
+				["skiff", "unreachable"],
+			),
+		});
+
+		expect(asked(on), "no room asked").toEqual([]);
+		expect(answered.out + answered.err).not.toContain("gate-there:");
+		expect(answered.err, "it read the commit itself").toContain(sha);
+	});
+
+	it("has a room judge it where another machine of the realm is in reach", async () => {
+		const on = await machine();
+		const sha = await head(on);
+
+		const answered = await answer(on, OSPREY, GATE, [sha], {
+			FAKE_MACHINES: realm([OSPREY, "ready"], ["tern", "ready"]),
+			FAKE_SAID: passed(sha),
+		});
+
+		expect(answered.code, answered.err).toBe(0);
+		expect(asked(on).slice(-3)).toEqual(["gate-there-run", HARNESS, sha]);
+	});
+
+	it.each([
+		["a node that can't say", undefined],
+		["a list without this machine", realm(["tern", "unreachable"])],
+		["an answer that is no list", "not json"],
+	])(
+		"has a room judge it where %s which machines are in reach",
+		async (_, machines) => {
+			const on = await machine();
+			const sha = await head(on);
+
+			const answered = await answer(on, OSPREY, GATE, [sha], {
+				...(machines === undefined ? {} : { FAKE_MACHINES: machines }),
+				FAKE_SAID: passed(sha),
+			});
+
+			expect(answered.code, answered.err).toBe(0);
+			expect(asked(on).slice(-3)).toEqual(["gate-there-run", HARNESS, sha]);
+		},
+	);
+});
+
 describe("lent-check.sh", () => {
 	it("has the gate judge the commit checked out, on a room where it stands on none", async () => {
 		const on = await machine();

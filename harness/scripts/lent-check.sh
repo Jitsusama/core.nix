@@ -7,11 +7,12 @@
 #   bash scripts/lent-check.sh
 #
 # It is the gate itself, scripts/merge-gate.sh, at this commit, so what
-# passes here is what merges. On a cloud room the gate runs its checks
-# there; on any other machine it has a room judge the commit, which the
-# room takes from origin, so the branch is pushed first
-# (scripts/gate-there.sh). It asks no lender and runs no check on a
-# machine a person works at.
+# passes here is what merges. On a cloud room, or a machine alone in
+# its realm (scripts/gate-room.sh), the gate runs its checks there; on
+# any other machine it has a room judge the commit, which the room takes
+# from origin, so the branch is pushed first (scripts/gate-there.sh). It
+# asks no lender, and runs no check on a machine a person works at while
+# another machine is in reach.
 #
 # Until 5 December it sent the commit to a lent builder through
 # nix-offload, whose keeper the gate then read, which is the name it
