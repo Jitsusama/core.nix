@@ -79,6 +79,9 @@ describe("a window the person typed in", () => {
 		await until("it says it is answering", () =>
 			ownBoard().some((lease) => lease.kind === "answer"),
 		);
+		expect(handed(sent, text)[0]?.options, "handed with a turn").toEqual({
+			triggerTurn: true,
+		});
 	});
 
 	it("is asked again, with a turn, for a question left unanswered overnight", async () => {
@@ -112,7 +115,10 @@ describe("a window the person typed in", () => {
 	it("says in its presence only that he drove it", async () => {
 		await hisOwn();
 
-		await until("its presence says he drove it", () => ownPresence()?.driven === true);
+		await until(
+			"its presence says he drove it",
+			() => ownPresence()?.driven === true,
+		);
 		expect(ownPresence(), "its presence").not.toHaveProperty("ownWindow");
 	});
 });

@@ -26,11 +26,11 @@ import { MESH_SESSION_ENV } from "../../../lib/mesh/hand.ts";
 import { ownLeases } from "../../../lib/mesh/lease.ts";
 import { lineSha } from "../../../lib/mesh/line-need.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
+import type { Peer } from "../../../lib/mesh/peer.ts";
 import {
 	drivenBeforeRoll,
 	spokenBeforeRoll,
 } from "../../../lib/mesh/roll-carry.ts";
-import type { Peer } from "../../../lib/mesh/peer.ts";
 import {
 	askWasStartedAt,
 	type StartAsked,
