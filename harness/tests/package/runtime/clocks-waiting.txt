@@ -833,7 +833,6 @@ lib/mesh/node.ts START_PATIENCE_MS
 lib/mesh/node.ts TIES_PATIENCE_MS
 lib/mesh/node.ts TIE_HALF_LIFE_MS
 lib/mesh/owed.ts ASK_AGAIN_MS
-lib/mesh/owed.ts OWED_FOR_MS
 lib/mesh/own-flow.ts PACE_MS
 lib/mesh/own-hold.ts PARK_OWN_PATIENCE_MS
 lib/mesh/peer.ts STEP_MS

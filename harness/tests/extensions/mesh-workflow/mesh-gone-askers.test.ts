@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { OWED_FOR_MS } from "../../../lib/mesh/owed.ts";
 import {
 	endedFrom,
 	fromElsewhere,
@@ -167,15 +168,15 @@ describe("a question from an asker gone elsewhere", () => {
 		const notify = vi.fn();
 		goneFrom("room-a", "ZQ7K2M", 0);
 		const { sent } = await start(onScreen(notify));
-		asked();
+		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
 		await vi.waitFor(() => expect(sent).toHaveLength(2));
 		later();
 		await vi.waitFor(() => expect(sent).toHaveLength(3));
-		later();
-		// Time for the look past its last asking, which lets it go.
+		vi.setSystemTime(Date.parse(question.at) + OWED_FOR_MS + 60 * 1000);
+		// Time for the look past the day, which lets it go.
 		await new Promise((done) => setTimeout(done, 100));
 
 		const letGo = notify.mock.calls.filter(([text]) =>
@@ -231,7 +232,7 @@ describe("a question from an asker gone elsewhere", () => {
 		await vi.waitFor(() => expect(heldSaid(), "held again").toBe(2));
 	});
 
-	it("says on screen when it lets a once held question go past its last asking", async () => {
+	it("says on screen when it lets a once held question go a day after it was asked", async () => {
 		const notify = vi.fn();
 		goneFrom("room-a", "ZQ7K2M", 0);
 		const { sent } = await start(onScreen(notify));
@@ -248,16 +249,14 @@ describe("a question from an asker gone elsewhere", () => {
 		);
 		goneFrom("room-a", "ZQ7K2M", 0);
 		await vi.waitFor(() => expect(sent).toHaveLength(2));
-		later();
-		await vi.waitFor(() => expect(sent).toHaveLength(3));
-		later();
+		vi.setSystemTime(Date.parse(question.at) + OWED_FOR_MS + 60 * 1000);
 
 		await vi.waitFor(() =>
 			expect(String(notify.mock.calls.at(-1)?.[0])).toMatch(/^Mesh: let go /),
 		);
 	});
 
-	it("says on screen when it lets a held question go at the hour", async () => {
+	it("says on screen when it lets a held question go a day after it was asked", async () => {
 		const notify = vi.fn();
 		goneFrom("room-a", "ZQ7K2M", 0);
 		const { sent } = await start(onScreen(notify));
@@ -272,7 +271,7 @@ describe("a question from an asker gone elsewhere", () => {
 				/^Mesh: holding back/,
 			),
 		);
-		vi.setSystemTime(Date.parse(question.at) + 61 * 60 * 1000);
+		vi.setSystemTime(Date.parse(question.at) + OWED_FOR_MS + 60 * 1000);
 
 		await vi.waitFor(() =>
 			expect(String(notify.mock.calls.at(-1)?.[0])).toMatch(/^Mesh: let go /),

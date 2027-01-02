@@ -9,18 +9,29 @@
  *
  * - The peer asked owes an answer until it sends one (`re` set to the
  *   question). Unpaid {@link ASK_AGAIN_MS} after it was last handed
- *   over, it is handed again, at most {@link MOST_ASKED_AGAIN} times
- *   and only within {@link OWED_FOR_MS} of being asked, by its opening
- *   and its end where it is long ({@link shortAgain}). Its session is
+ *   over, it is handed again, {@link MOST_ASKED_AGAIN} times at that
+ *   pace and then at a pace that halves each time, down to once in
+ *   {@link LONGEST_GAP_MS} ({@link gapAfter}), for as long as it is
+ *   owed, {@link OWED_FOR_MS} from being asked; by its opening and its
+ *   end where it is long ({@link shortAgain}). Its session is
  *   asked only once its run has ended: pi gives a busy session what it
  *   was handed one at a time, so a reminder queued meanwhile arrived
  *   after the answer it asked for.
  * - The asker awaits an answer from each address it put the question
  *   to by name. Unanswered by one of them {@link ASK_AGAIN_MS} after
- *   it was sent, it is told once that the question is stuck, and with
- *   whom. The question stays in the account after that, until it is
- *   answered, withdrawn or {@link OWED_FOR_MS} old, so what the asker
- *   says of itself (own-stuck.ts) reads it for as long as it holds.
+ *   it was sent, it is told that the question is stuck, and with whom,
+ *   and told again each {@link STUCK_AGAIN_MS} it stays so. The
+ *   question stays in the account after that, until it is answered,
+ *   withdrawn or {@link OWED_FOR_MS} old, so what the asker says of
+ *   itself (own-stuck.ts) reads it for as long as it holds.
+ *
+ * Until 2 January 2027 a question was asked again twice, was owed an
+ * hour, and its asker was told of it once. On 1 January a session sat
+ * on nine questions from 06:09 to 15:39: each was let go by the hour,
+ * its asker told once at five minutes, and nothing in view said any of
+ * them still waited. A question nobody answers is the mesh not
+ * working, so it is chased, slower and slower, until it is answered,
+ * withdrawn or a day old, rather than dropped.
  *
  * A question its asker withdraws (a message with `supersedes` set to
  * it) leaves both accounts: on 24 November two withdrawn questions were
@@ -37,8 +48,24 @@ import { saidByNode } from "./node-word.ts";
 /** How long a question may go unanswered before it is asked again. */
 export const ASK_AGAIN_MS = 5 * 60 * 1000;
 
-/** The most times a question is handed again after the first. */
+/**
+ * The times a question is handed again at {@link ASK_AGAIN_MS} before
+ * the pace begins to slow.
+ */
 export const MOST_ASKED_AGAIN = 2;
+
+/**
+ * The longest wait between two askings of one question, which the
+ * slowing pace stops at: a question a day old has been asked some
+ * fifteen times, not hundreds.
+ */
+export const LONGEST_GAP_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * How often an asker is told again that a question of its is still
+ * stuck, after it was first told.
+ */
+export const STUCK_AGAIN_MS = 60 * 60 * 1000;
 
 /**
  * The most askings taken back for answers refused, so an asker that
@@ -47,8 +74,22 @@ export const MOST_ASKED_AGAIN = 2;
  */
 export const MOST_TAKEN_BACK = 2;
 
-/** How long after it was asked a question is still owed. */
-export const OWED_FOR_MS = 60 * 60 * 1000;
+/**
+ * How long after it was asked a question is still owed, and still
+ * chased; past it, the question was very likely overtaken.
+ */
+export const OWED_FOR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long a question handed `handed` times waits before it is handed
+ * again: {@link ASK_AGAIN_MS} for its first {@link MOST_ASKED_AGAIN}
+ * askings again, then twice as long each time, to at most
+ * {@link LONGEST_GAP_MS}.
+ */
+export function gapAfter(handed: number): number {
+	const slowed = Math.max(0, handed - MOST_ASKED_AGAIN);
+	return Math.min(ASK_AGAIN_MS * 2 ** slowed, LONGEST_GAP_MS);
+}
 
 /**
  * The most of a question's words handed again. It was handed whole
@@ -162,12 +203,13 @@ export interface Owing {
 	 */
 	refused(id: string): void;
 	/**
-	 * The questions to hand again now, with how many times each has
-	 * been handed before; each is counted as handed again. One `held`
-	 * says is not to be handed now is left as it was, still owed, and not
-	 * counted; `held` is told whether it held the question at its last
-	 * look. Each owed no more, at the hour or past its last asking, is
-	 * told to `letGo`, with whether it was ever held back.
+	 * The questions to hand again now, each {@link gapAfter} its last
+	 * hand-over, with how many times each has been handed before; each
+	 * is counted as handed again. One `held` says is not to be handed
+	 * now is left as it was, still owed, and not counted; `held` is told
+	 * whether it held the question at its last look. Each owed no more,
+	 * {@link OWED_FOR_MS} after it was asked, is told to `letGo`, with
+	 * whether it was ever held back.
 	 *
 	 * Each question's holds are kept with it, so they go when it is
 	 * answered or withdrawn, and no caller keeps a list of its own to
@@ -201,7 +243,11 @@ export interface Awaiting {
 	 * peer awaits.
 	 */
 	answered(re: string, from: () => readonly string[]): void;
-	/** Questions stuck now, each said once, with who has not answered. */
+	/**
+	 * Questions stuck now, with who has not answered: each said first
+	 * {@link ASK_AGAIN_MS} after it was sent, and again each
+	 * {@link STUCK_AGAIN_MS} it stays unanswered.
+	 */
 	stuck(now?: number): readonly Stuck[];
 	/**
 	 * Every question out past its time now, oldest first, said or not
@@ -272,15 +318,13 @@ export function createOwing(): Owing {
 					letGo(one.message, one.onceHeld === true);
 					continue;
 				}
-				if (now - one.last < ASK_AGAIN_MS) continue;
+				// A held question is looked at again at the first pace, so it
+				// is handed soon after its asker comes back.
+				const gap = one.heldLastLook ? ASK_AGAIN_MS : gapAfter(one.handed);
+				if (now - one.last < gap) continue;
 				one.heldLastLook = held(one.message, one.heldLastLook === true);
 				if (one.heldLastLook) {
 					one.onceHeld = true;
-					continue;
-				}
-				if (one.handed > MOST_ASKED_AGAIN) {
-					owed.delete(id);
-					letGo(one.message, one.onceHeld === true);
 					continue;
 				}
 				again.push({ message: one.message, handed: one.handed });
@@ -296,7 +340,7 @@ export function createOwing(): Owing {
 export function createAwaiting(): Awaiting {
 	const awaited = new Map<
 		string,
-		{ message: Message; waitingOn: Set<string>; sent: number; said?: true }
+		{ message: Message; waitingOn: Set<string>; sent: number; said?: number }
 	>();
 	/** The questions out past their time at `now`, less those too old to owe. */
 	const out = (now: number) => {
@@ -331,9 +375,9 @@ export function createAwaiting(): Awaiting {
 		stuck(now = Date.now()) {
 			const stuck: Stuck[] = [];
 			for (const one of out(now)) {
-				if (one.said) continue;
+				if (one.said !== undefined && now - one.said < STUCK_AGAIN_MS) continue;
 				stuck.push({ message: one.message, waitingOn: [...one.waitingOn] });
-				one.said = true;
+				one.said = now;
 			}
 			return stuck;
 		},

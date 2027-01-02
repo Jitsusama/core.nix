@@ -3,11 +3,16 @@
 A question put to this peer that it hasn't answered (no message
 from it with `re` set to the question, and none put to the asker
 that names the question's short id) is asked again five
-minutes after it was last handed over, with a turn, at most
-twice and within the hour. The peer that asked it of named
-addresses is told once, on screen and in a note, which of them
-hasn't answered after five minutes. Both are kept in memory, so
-a reload starts them again ([`lib/mesh/owed.ts`](../../../lib/mesh/owed.ts)).
+minutes after it was last handed over, with a turn, twice at
+that pace and then at a pace that doubles each time, to at most
+two hours apart, until it is answered, withdrawn or a day old.
+The peer that asked it of named addresses is told, on screen
+and in a note, which of them hasn't answered after five minutes,
+and told again each hour it stays so. Until 2 January 2027 a
+question was asked twice and let go at the hour, its asker told
+once, and on 1 January a session sat on nine questions through a
+morning with nothing in view saying they waited. Both are kept in
+memory, so a reload starts them again ([`lib/mesh/owed.ts`](../../../lib/mesh/owed.ts)).
 `mesh_read` with `unanswered` lists every question on the mesh,
 from any peer, still waiting on a peer it named in the last two
 hours, oldest first with its age, and says which of those peers

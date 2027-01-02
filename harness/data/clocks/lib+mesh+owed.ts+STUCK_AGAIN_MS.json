@@ -1,0 +1,7 @@
+{
+	"name": "STUCK_AGAIN_MS",
+	"where": "lib/mesh/owed.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How often an asker is told again that a question it put by address is still unanswered, after it was first told at five minutes. Told once only, as until 2 January 2027, an asker lost sight of a question that stayed stuck for hours."
+}

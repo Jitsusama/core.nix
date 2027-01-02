@@ -1,0 +1,7 @@
+{
+	"name": "LONGEST_GAP_MS",
+	"where": "lib/mesh/owed.ts",
+	"number": 2,
+	"unit": "h",
+	"why": "The longest wait between two askings again of one unanswered question. The wait doubles after the first two askings at five minutes, so a question a day old has been asked some fifteen times rather than hundreds, and none waits more than two hours to be put again."
+}
