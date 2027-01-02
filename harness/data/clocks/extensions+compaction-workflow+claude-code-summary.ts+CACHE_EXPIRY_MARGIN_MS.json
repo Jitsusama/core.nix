@@ -1,0 +1,7 @@
+{
+	"name": "CACHE_EXPIRY_MARGIN_MS",
+	"where": "extensions/compaction-workflow/claude-code-summary.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "Slack taken off the cache's hour for the time a summary request takes to reach the provider, so a request judged warm when sent does not land on a cache that expired on its way."
+}

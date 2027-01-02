@@ -1,0 +1,7 @@
+{
+	"name": "CACHE_LIFETIME_MS",
+	"where": "extensions/compaction-workflow/claude-code-summary.ts",
+	"number": 60,
+	"unit": "min",
+	"why": "How long the provider keeps a prompt's cache when Claude Code marks its breakpoints, which it does for an hour. A summary sent through Claude Code reuses the conversation's cache only while the last request is younger than this, so it matches what the provider keeps rather than a choice of ours."
+}
