@@ -547,7 +547,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			return;
 		}
 		const progress = planProgress();
-		if (!progress || progress.total - progress.done <= 0) return;
 		const asked = endsAsking(finished.lastText);
 		if (asked) {
 			reachUnlessWanted(
@@ -667,7 +666,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			sessionEnv(ctx).get("PI_CARRY_ON") === "off"
 		)
 			return;
-		if (!shouldWait(finished, planProgress(), carrying)) return;
+		if (!shouldWait(finished, carrying)) return;
 		const session = sessionKeyOf(ctx);
 		quiet = setTimeout(
 			() => withSession(session, () => carryOn(finished)),

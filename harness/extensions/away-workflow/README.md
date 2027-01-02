@@ -784,9 +784,11 @@ left, and the drop can go with what reads a closing question
 ## When You Just Stop Answering
 
 You don't have to say you are leaving for work to carry on. When a
-run that was working stops short with the focused plan in build and
-items still open, and nobody types for 10 minutes, the session takes
-the next item. If the run ended on a `Needs you:` line, the question
+run that was working stops short, and nobody types for 10 minutes,
+the session carries on: with the focused plan's next item where one
+is open, and otherwise with what its run said comes next. Until
+1 January 2027 only an open plan carried it on, and a session whose
+plan was all ticked sat eight hours on "Next, I'll..." overnight. If the run ended on a `Needs you:` line, the question
 stands, your desktop shows it once, and the session carries on with
 what does not need the answer; a reply that merely ended on a
 question is carried on as any other, and reaches nobody. It keeps
