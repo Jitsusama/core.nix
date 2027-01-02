@@ -21,45 +21,53 @@ function ran(lastText: string, toolCalls = 1): RunSummary {
 describe("shouldWait", () => {
 	it("waits after a run that left a plan in build open", () => {
 		expect(
-			shouldWait(ran("Merged the first piece."), open, freshCarryOn()),
+			shouldWait(ran("Merged the first piece."), freshCarryOn()),
 			"a run that leaves a plan open waits",
 		).toBe(true);
 	});
 
-	it("does not wait without an open plan", () => {
-		const memory = freshCarryOn();
+	// On 31 December a session whose plan had every item ticked ended a
+	// run "Next, I'll have a fresh reviewer judge the whole app" at 05:44
+	// and sat until its person typed "continue" at 13:30.
+	it("waits after a run that stopped short with no plan left open", () => {
 		expect(
-			shouldWait(ran("Here you go."), undefined, memory),
-			"no plan at all",
-		).toBe(false);
+			shouldWait(
+				ran("Next, I'll have a fresh reviewer judge the whole app."),
+				freshCarryOn(),
+			),
+			"a run that promised more with every item ticked",
+		).toBe(true);
+	});
+
+	it("lets a run that said Waiting rest", () => {
 		expect(
-			shouldWait(ran("All of it."), { ...open, done: 4 }, memory),
-			"a plan with every item done",
+			shouldWait(ran("Waiting: the site build."), freshCarryOn()),
+			"a run that said Waiting:",
 		).toBe(false);
 	});
 
 	it("lets a run that said Done or Blocked rest", () => {
 		const memory = freshCarryOn();
 		expect(
-			shouldWait(ran("Done: all shipped."), open, memory),
+			shouldWait(ran("Done: all shipped."), memory),
 			"a run that said Done:",
 		).toBe(false);
 		expect(
-			shouldWait(ran("Blocked: needs your OTP."), open, memory),
+			shouldWait(ran("Blocked: needs your OTP."), memory),
 			"a run that said Blocked:",
 		).toBe(false);
 	});
 
 	it("does not wait after a run the person stopped", () => {
 		expect(
-			shouldWait({ ...ran("Half"), aborted: true }, open, freshCarryOn()),
+			shouldWait({ ...ran("Half"), aborted: true }, freshCarryOn()),
 			"a run the person stopped",
 		).toBe(false);
 	});
 
 	it("never carries on a reply that only talked, such as agreeing to wait", () => {
 		expect(
-			shouldWait(ran("Holding.", 0), open, freshCarryOn()),
+			shouldWait(ran("Holding.", 0), freshCarryOn()),
 			"a run with no tool calls",
 		).toBe(false);
 	});
@@ -68,7 +76,7 @@ describe("shouldWait", () => {
 		const memory = freshCarryOn();
 		memory.carried = MAX_NUDGES;
 		expect(
-			shouldWait(ran("Next piece."), open, memory),
+			shouldWait(ran("Next piece."), memory),
 			`a run after ${MAX_NUDGES} carry-ons`,
 		).toBe(false);
 	});
@@ -84,6 +92,15 @@ describe("what the session is told", () => {
 		expect(text).toContain(
 			"`Done:`, `Blocked:` naming what needs the user, or `Waiting:`",
 		);
+	});
+
+	it("with no plan open, tells it to do what it said comes next", () => {
+		for (const progress of [undefined, { ...open, done: 4 }]) {
+			const text = carryOnText(progress, false);
+			expect(text).toContain("Do what you said comes next.");
+			expect(text).not.toContain("open item");
+			expect(text).toContain("If the user asked you to stop or wait");
+		}
 	});
 
 	it("lets a later question reach the person once one is taken back", () => {

@@ -3,24 +3,30 @@
  * on with its plan.
  *
  * Away mode covers the person who said they were leaving. This covers
- * the one who did not: a run ends with a plan in build still open,
- * and nobody types. Before this, the session sat there until the
- * person came back and said "keep going", which they did about 150
- * times between 12 and 21 October 2026. Now, after a quiet stretch, the session takes the
- * plan's next item. When its run ended by asking the person something,
+ * the one who did not: a run stops short, and nobody types. Before
+ * this, the session sat there until the person came back and said
+ * "keep going", which they did about 150 times between 12 and 21
+ * October 2026. Now, after a quiet stretch, the session takes the
+ * plan's next item, or what its run said comes next. When its run ended by asking the person something,
  * on a `Needs you:` line, the question stands, the person is reached
  * at the desktop once, and the session carries on with what does not
  * need the answer. A reply that merely ended on a question asked
  * nothing (asking.ts): it is carried on as any other.
  *
- * The gate is a plan in build, since that is the person's agreement to
- * implement, and a run that was working (it made tool calls) when it
- * stopped short. A reply that only talked, such as "holding" after the
- * person said to wait, is never carried on, and the carry-on itself
- * tells the model to rest if the person asked it to stop. A run that
- * ended `Done:`, `Blocked:` or `Waiting:` rests. The bound is away
- * mode's: fifty carry-ons in one quiet stretch. Anything the person types starts the
- * count again.
+ * The gate is a run that was working (it made tool calls) when it
+ * stopped short, with a plan in build still open, since that is the
+ * person's agreement to implement, or with no plan open at all. On
+ * 31 December a session whose plan had every item ticked ended a run
+ * "Next, I'll have a fresh reviewer judge the whole app" at 05:44 and
+ * sat until its person typed "continue" at 13:30: a plan with nothing
+ * open, or none, let it stop short with nobody to carry it on. Only
+ * its own ending (`Done:`, `Blocked:`, `Waiting:`) rests it now.
+ *
+ * A reply that only talked, such as "holding" after the person said
+ * to wait, is never carried on, and the carry-on itself tells the
+ * model to rest if the person asked it to stop. The bound is away
+ * mode's: fifty carry-ons in one quiet stretch. Anything the person
+ * types starts the count again.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -161,27 +167,40 @@ export function takeBackSaid(
  * Whether to wait out a quiet stretch after this run, and carry on at
  * its end.
  */
-export function shouldWait(
-	run: RunSummary,
-	progress: PlanProgress | undefined,
-	memory: CarryOnMemory,
-): boolean {
-	if (!progress || progress.total - progress.done <= 0) return false;
+export function shouldWait(run: RunSummary, memory: CarryOnMemory): boolean {
 	if (run.aborted || run.toolCalls === 0) return false;
 	if (endingOf(run.lastText)) return false;
 	return memory.carried < MAX_NUDGES;
 }
 
+/**
+ * Whether `progress` names a plan with an item still open, which the
+ * session is pointed at when it carries on.
+ */
+function openPlan(
+	progress: PlanProgress | undefined,
+): progress is PlanProgress {
+	return progress !== undefined && progress.total - progress.done > 0;
+}
+
+/** The first line of what the session is told, with or without a plan. */
+function opening(progress: PlanProgress | undefined, minutes: number): string {
+	if (!openPlan(progress)) {
+		return `Nobody has answered for ${minutes} minutes, and your last run ended with no \`Done:\`, \`Blocked:\` or \`Waiting:\` line. Do what you said comes next.`;
+	}
+	const open = progress.total - progress.done;
+	const next = progress.next ? ` Next: ${progress.next}` : "";
+	return `Nobody has answered for ${minutes} minutes, and ${progress.document} has ${open} open ${open === 1 ? "item" : "items"}.${next}`;
+}
+
 /** What the session is told when the quiet stretch ends. */
 export function carryOnText(
-	progress: PlanProgress,
+	progress: PlanProgress | undefined,
 	asked: boolean,
 	minutes = QUIET_MS / 60_000,
 ): string {
-	const open = progress.total - progress.done;
-	const next = progress.next ? ` Next: ${progress.next}` : "";
 	return [
-		`Nobody has answered for ${minutes} minutes, and ${progress.document} has ${open} open ${open === 1 ? "item" : "items"}.${next}`,
+		opening(progress, minutes),
 		asked
 			? "Your question stands for the user, who has been reached at their desktop. Carry on with what does not need the answer, and make reversible choices yourself, saying what you chose. When nothing else within reach is left and it still needs their answer, end with `Blocked:` naming it: a `Done:` or `Waiting:` line takes the question back, and so does a last line `Needs you: nothing`, so write none of the three while it still needs their answer."
 			: "Carry on with it. Make reversible choices yourself and say what you chose.",
