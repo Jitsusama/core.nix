@@ -624,7 +624,12 @@ shipped and tested.
   hypha's needs would, as a machine named with no host does. One
   naming another machine is refused, as is a hypha whose needs place
   it on another where the call names none: each refusal ends on
-  leaving `host` out to start there. A host that
+  leaving `host` out to start there. A fresh spawn finding nothing
+  listening at the named host's socket opens in a terminal and says
+  why, as one `spawnHost` sends does, where until 2 January 2027 it
+  was refused, five times in a day on a machine running no host; an
+  adopt, a repeat of an unanswered ask, or a spawn on a room is still
+  refused, a room's naming the call that starts a cell. A host that
   refuses names its code; one that never answers, or answers
   something unreadable, leaves the outcome unknown, and nothing is
   retried or opened in its place. A dry run calls nothing.

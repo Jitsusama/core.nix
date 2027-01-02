@@ -16,6 +16,7 @@ import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
 	type ControlCall,
 	hostBySetting,
+	spawnByHost,
 	spawnInHost,
 } from "../../../../extensions/quest-workflow/verbs/spawn-host.ts";
 import { hostSocketPath } from "../../../../host/service/address.ts";
@@ -416,7 +417,9 @@ describe("spawn into a host", () => {
 		const [open] = received;
 		if (open?.op !== "open") throw new Error("expected an open");
 		const token = open.env?.PI_FENCE_STAGE;
-		expect(token, "the open carried no stage token").toMatch(/^[0-9a-f-]{36}$/);
+		expect(token, "the open carried no stage token").toMatch(
+			/^[0-9a-f-]{36}$/u,
+		);
 		expect(listedForStage(token), "its token wasn't listed").toBe(true);
 		expect(
 			result.ok && result.details?.fence,
@@ -667,7 +670,7 @@ describe("spawn into a host", () => {
 			"each try is a request of its own",
 		).toBe(3);
 		expect(
-			said(result).match(/Its host runs code from before/g),
+			said(result).match(/Its host runs code from before/gu),
 			"the older host is said once",
 		).toHaveLength(1);
 		expect(
@@ -816,9 +819,9 @@ describe("spawn into a host", () => {
 				ok: true,
 				details: { host: "alpha-background" },
 			});
-			expect(fromB).toMatchObject({ ok: false });
-			if (fromB.ok) throw new Error("expected b to find no host");
-			expect(fromB.guidance).toContain("No beta-background host is listening");
+			// Beta's host isn't there, so its spawn is left to a terminal,
+			// which the test's machine has none of.
+			expect(JSON.stringify(fromB)).not.toContain("alpha-background");
 			expect(received).toHaveLength(1);
 		} finally {
 			host.dispose();
@@ -1100,6 +1103,45 @@ describe("spawn into a host", () => {
 		});
 		if (!result.ok) throw new Error("expected a plan");
 		expect(result.message).toContain("Would ask the home-background host");
+	});
+
+	// On 1 January 2027 five inoculates naming the background host were
+	// refused in a day on a machine running none, each opening nothing.
+	it("leaves a fresh spawn naming a host no one listens for to a terminal, saying why", async () => {
+		const call: ControlCall = async () => {
+			throw Object.assign(new Error("connect ENOENT"), { code: "ENOENT" });
+		};
+		const { kind: _kind, ...spawn } = backgroundSpawn();
+		const chosen = await spawnByHost(
+			{
+				target: { kind: "background", params: { action: "spawn" } },
+				agent: async () => "pi",
+				spawn,
+			},
+			call,
+		);
+		expect(chosen).toEqual({
+			terminalNote: ` host was background, but no home-background host is listening at ${hostSocketPath("home", "background", runtime)}, so it opens in a terminal.`,
+		});
+	});
+
+	it("still refuses a spawn naming a host no one listens for on a room, which has no terminal", async () => {
+		const call: ControlCall = async () => {
+			throw Object.assign(new Error("connect ENOENT"), { code: "ENOENT" });
+		};
+		const { kind: _kind, ...spawn } = onARoom(backgroundSpawn());
+		const chosen = await spawnByHost(
+			{
+				target: { kind: "background", params: { action: "spawn" } },
+				agent: async () => "pi",
+				spawn,
+			},
+			call,
+		);
+		if (!("result" in chosen) || chosen.result.ok)
+			throw new Error("expected a refusal");
+		expect(chosen.result.guidance).toContain("nothing was opened");
+		expect(chosen.result.guidance).toContain("mesh_sprout");
 	});
 
 	it("refuses host beside a terminal, a layout, a suffixed verb or another command", async () => {
@@ -2050,7 +2092,7 @@ describe("spawn into a host", () => {
 			expect(
 				JSON.stringify(node.asked),
 				"the quest's needs went to the node",
-			).toMatch(/reach.{0,6}home/);
+			).toMatch(/reach.{0,6}home/u);
 		} finally {
 			await node.close();
 		}

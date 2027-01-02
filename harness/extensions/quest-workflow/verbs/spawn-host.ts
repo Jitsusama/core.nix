@@ -64,7 +64,7 @@ import {
 	hostProtocol,
 } from "../../../lib/mesh/host-control.ts";
 import { agentIsPi } from "../../../lib/mesh/node.ts";
-import { withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
+import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 import {
 	isThinkingLevel,
 	type ThinkingLevel,
@@ -275,7 +275,11 @@ export async function spawnByHost(
 			const placed = `, where ${spawn.questId}'s needs place it`;
 			return { result: refuse(onAnotherMachine(choice.elsewhere, placed)) };
 		}
-		const hosted = await spawnInHost({ ...spawn, kind: target.kind }, call);
+		const hosted = await openInHost({ ...spawn, kind: target.kind }, call);
+		if ("absent" in hosted) {
+			const why = `host was ${target.kind}, but ${hosted.absent}, so it opens in a terminal.`;
+			return { terminalNote: ` ${why}` };
+		}
 		return { result: noted(hosted, target.note) };
 	}
 	// Read now, so turning it on or off takes at the next spawn.
@@ -369,6 +373,30 @@ export async function spawnInHost(
 	spawn: HostSpawn,
 	call: ControlCall = controlRequest,
 ): Promise<QuestResult> {
+	const opened = await openInHost(spawn, call);
+	if (!("absent" in opened)) return opened;
+	return refuse(
+		withRoomsRoad(
+			`No ${opened.absent.slice("no ".length)}, so nothing was opened.`,
+			spawn.env,
+		),
+	);
+}
+
+/**
+ * {@link spawnInHost}, but where a fresh open that repeats no earlier ask
+ * finds nothing listening at the host's socket, why, in place of the
+ * refusal: a spawn that named the host then opens in a terminal, as one
+ * spawnHost sends does. On 1 January 2027 five inoculates naming the
+ * background host were refused in a day on a machine running none, each
+ * opening nothing. An adopt, or a repeat that may have opened a session,
+ * is refused as before, since a terminal beside it would be a second,
+ * and so is one on a room, which has no terminal and names its own road.
+ */
+async function openInHost(
+	spawn: HostSpawn,
+	call: ControlCall,
+): Promise<QuestResult | { absent: string }> {
 	let realm: string;
 	let socket: string;
 	try {
@@ -426,6 +454,9 @@ export async function spawnInHost(
 				? ""
 				: ` An earlier inoculate of ${spawn.questId} (id ${request.id}) went unanswered, so check the host's list for it once a host answers.`;
 		if (neverSent(error)) {
+			const fresh = request.op !== "adopt" && earlier === "";
+			if (fresh && startFromARoom(spawn.env) === undefined)
+				return { absent: `no ${key} host is listening at ${socket}` };
 			return refuse(
 				withRoomsRoad(
 					`No ${key} host is listening at ${socket}, so nothing was opened.${earlier}`,
@@ -902,5 +933,5 @@ function neverSent(error: unknown): boolean {
 
 function messageOf(error: unknown): string {
 	const message = error instanceof Error ? error.message : String(error);
-	return message.replace(/\.$/, "");
+	return message.replace(/\.$/u, "");
 }
