@@ -119,7 +119,10 @@ pub const UNTOLD: &str = "fence";
 /// where the park ended, which a link's last word of it says in place
 /// of its `state`: without it a far end reads that word as a session
 /// running. It goes as the instant it names ([`instant`]), and is
-/// left out where it names none. And so does `mission` ([`MISSION`]),
+/// left out where it names none. So does `ownWindow` ([`OWN_WINDOW`]),
+/// by which whoever puts a question to the person's own window is
+/// told to send it to the person: said only as the one word a harness
+/// writes there. And so does `mission` ([`MISSION`]),
 /// why its session exists and what ends it, said as it was where it is
 /// of the shape a node keeps and left out where not ([`cut`]): what
 /// counts the cells that state one reads presences, and a worker
@@ -127,7 +130,7 @@ pub const UNTOLD: &str = "fence";
 /// What else the node's records read of it
 /// (`doing`, `step`, `events`) goes only where it is wanted. `owner`, the
 /// process facts the receiving store drops, goes in neither.
-pub const STUB: [&str; 26] = [
+pub const STUB: [&str; 27] = [
     "session",
     "machine",
     "addresses",
@@ -153,8 +156,16 @@ pub const STUB: [&str; 26] = [
     "signsSince",
     ENDED,
     CODE,
+    OWN_WINDOW,
     MISSION,
 ];
+
+/// Whether a session is the person's own window, as its harness
+/// says where it is: `true`, and no word where it is not. A stub
+/// says that one word and nothing else under the name, since a
+/// stub goes to machines its session never chose. A stub of a
+/// session on a quest kept home ([`HOME`]) says none.
+const OWN_WINDOW: &str = "ownWindow";
 
 /// Why a session exists and what ends it, as its hypha states it: an
 /// object of the one shape [`crate::mesh::mission`] tells.
@@ -463,7 +474,8 @@ impl Reads {
 /// them a quest kept home leaves ([`HOME`]), without its fence
 /// ([`UNTOLD`]) each way. Any but a whole body says of its `code` what
 /// is of its shape ([`told_code`]), and of its `ended` the instant it
-/// names ([`instant`]), where it is named to say it at all. It says a
+/// names ([`instant`]), where it is named to say it at all, and of
+/// its `ownWindow` the one word `true`. It says a
 /// `mission` as its session said it where that is one a node keeps
 /// ([`crate::mesh::mission::read`]), and none of any other shape: the
 /// node it lands on judges it again, so this only keeps what is no
@@ -491,6 +503,10 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
         && let Some(told) = ended.as_str().and_then(instant)
     {
         cut.insert(ENDED.to_owned(), Value::String(told));
+    }
+    let own = cut.get(OWN_WINDOW).and_then(Value::as_bool);
+    if !matches!(reads, Reads::Whole | Reads::Beside) && own != Some(true) {
+        cut.remove(OWN_WINDOW);
     }
     if !matches!(reads, Reads::Whole | Reads::Beside)
         && let Some(mission) = cut.remove(MISSION)

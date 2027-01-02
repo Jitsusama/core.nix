@@ -1589,11 +1589,20 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`
-   and `mission`: what mesh and need routing, pivots,
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`,
+   `ownWindow` and `mission`: what mesh and need routing, pivots,
    hubs from use, the node's hubs, carries, wakes and a start
    bringing it back read, who it is, whether it ended, which build
-   of its harness it runs, and why it exists and what ends it. Of
+   of its harness it runs, whether it is the person's own window,
+   and why it exists and what ends it. Of
+   `ownWindow`, only where it is `true`: that the session is the
+   person's own window, by which whoever puts a question to it is
+   told to send it to the person; any other value under the name
+   goes with no stub, and a sending node from before this cuts
+   it away, so its asker is told nothing. No harness says it
+   since 1 January 2027, when a window the person typed in came
+   to answer its peers as every cell does; the node carries it
+   until a change of its own drops the name. Of
    `mission`, a stub says what its session said where that is a
    mission of the one shape a node keeps
    ([The Socket](the-socket.md#the-socket)), and nothing of one
@@ -1640,8 +1649,8 @@ The lines are:
    it is, where a word reaches it and whether it ended, and nothing
    in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants`, `cwd`, `code`
-   or `mission`. The
+   says what its quest is called, and no `wants`, `cwd`, `code`,
+   `ownWindow` or `mission`. The
    title of such a quest is said to no worker machine, and a session's
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
