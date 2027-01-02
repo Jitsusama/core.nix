@@ -10,12 +10,31 @@ import {
 	ASK_AGAIN_MS,
 	createAwaiting,
 	createOwing,
+	gapAfter,
+	LONGEST_GAP_MS,
 	MOST_ASKED_AGAIN,
 	MOST_TAKEN_BACK,
 	OWED_FOR_MS,
 	owesAnswer,
+	STUCK_AGAIN_MS,
 	shortAgain,
 } from "../../../lib/mesh/owed.ts";
+
+const HOUR = 60 * 60 * 1000;
+
+/** How many of `looks`, one each ASK_AGAIN_MS, hand the question again. */
+function askings(
+	owing: ReturnType<typeof createOwing>,
+	looks: number,
+	after: () => void = () => {},
+): number {
+	let times = 0;
+	for (let one = 1; one <= looks; one++) {
+		times += owing.due(asked + one * ASK_AGAIN_MS).length;
+		after();
+	}
+	return times;
+}
 
 const asked = Date.parse("2026-10-25T23:37:00.000Z");
 
@@ -99,15 +118,39 @@ describe("answers owed", () => {
 		expect(owing.due(asked + 2000 + ASK_AGAIN_MS)).toEqual([]);
 	});
 
-	it("asks again only so often, and only within the hour", () => {
+	it("asks again at the first pace twice, then ever slower, to at most two hours apart", () => {
 		const owing = createOwing();
 		owing.owe(question(), asked);
-		const times = Array.from(
-			{ length: MOST_ASKED_AGAIN + 2 },
-			(_, one) => owing.due(asked + (one + 1) * ASK_AGAIN_MS).length,
-		);
-		expect(times.reduce((sum, one) => sum + one, 0)).toBe(MOST_ASKED_AGAIN);
+		const at: number[] = [];
+		for (let now = asked; now <= asked + 12 * HOUR; now += ASK_AGAIN_MS) {
+			if (owing.due(now).length > 0) at.push((now - asked) / 60_000);
+		}
+		expect(at.slice(0, 7), "minutes after asking").toEqual([
+			5, 10, 20, 40, 80, 160, 280,
+		]);
+		expect(at[7], "two hours on from the last").toBe(400);
+		expect(gapAfter(100), "the slowest pace").toBe(LONGEST_GAP_MS);
+	});
 
+	// On 1 January 2027 a session sat on nine questions from 06:09 to
+	// 15:39; each was let go at the hour, asked only twice.
+	it("still asks a question nine hours on that nobody has answered", () => {
+		const owing = createOwing();
+		const letGo: string[] = [];
+		owing.owe(question(), asked);
+		let last = 0;
+		for (let now = asked; now <= asked + 9 * HOUR; now += ASK_AGAIN_MS) {
+			if (owing.due(now, undefined, (m) => letGo.push(m.id)).length > 0)
+				last = now;
+		}
+		expect(letGo, "still owed").toEqual([]);
+		expect(
+			asked + 9 * HOUR - last,
+			"asked within the last two hours",
+		).toBeLessThanOrEqual(LONGEST_GAP_MS);
+	});
+
+	it("owes a question no more once it is a day old", () => {
 		const late = createOwing();
 		late.owe(question(), asked + OWED_FOR_MS);
 		expect(late.due(asked + OWED_FOR_MS + ASK_AGAIN_MS)).toEqual([]);
@@ -157,15 +200,18 @@ describe("answers owed", () => {
 		expect(letGo, "no longer owed, so let go once").toEqual([question().id]);
 	});
 
-	it("says it let a question go past its last asking", () => {
+	it("lets a question go only once it is a day old, saying so once", () => {
 		const owing = createOwing();
-		const letGo: string[] = [];
+		const letGo: number[] = [];
 		owing.owe(question(), asked);
-		for (let one = 1; one <= MOST_ASKED_AGAIN + 1; one++)
-			owing.due(asked + one * ASK_AGAIN_MS, undefined, (message) =>
-				letGo.push(message.id),
-			);
-		expect(letGo, "let go once").toEqual([question().id]);
+		const looks = OWED_FOR_MS / ASK_AGAIN_MS + 2;
+		for (let one = 1; one <= looks; one++) {
+			const now = asked + one * ASK_AGAIN_MS;
+			owing.due(now, undefined, () => letGo.push(now - asked));
+		}
+		expect(letGo, "let go once, past the day").toEqual([
+			OWED_FOR_MS + ASK_AGAIN_MS,
+		]);
 	});
 
 	it("doesn't count an asking whose answer was refused", () => {
@@ -192,22 +238,22 @@ describe("answers owed", () => {
 			{ length: MOST_ASKED_AGAIN + 1 },
 			(_, one) => owing.due(asked + (one + 3) * ASK_AGAIN_MS).length,
 		);
-		expect(times, "asked once more").toEqual([1, 0, 0]);
+		// One taken back leaves a single asking at the first pace before
+		// it slows; two would have left two.
+		expect(times, "asked once at the first pace").toEqual([1, 0, 1]);
 	});
 
 	it("takes back only so many askings, its asker coming and going", () => {
+		const looks = HOUR / ASK_AGAIN_MS;
+		const steady = createOwing();
+		steady.owe(question(), asked);
 		const owing = createOwing();
 		owing.owe(question(), asked);
-		const looks = Math.floor(OWED_FOR_MS / ASK_AGAIN_MS) - 1;
-		const times = Array.from({ length: looks }, (_, one) => {
-			const again = owing.due(asked + (one + 1) * ASK_AGAIN_MS).length;
-			owing.refused(question().id);
-			return again;
-		});
+		const times = askings(owing, looks, () => owing.refused(question().id));
 		expect(
-			times.reduce((sum, one) => sum + one, 0),
-			"asked again in full, and once more for each taken back",
-		).toBe(MOST_ASKED_AGAIN + MOST_TAKEN_BACK);
+			times,
+			"asked as often as one never refused, and once more for each taken back",
+		).toBe(askings(steady, looks) + MOST_TAKEN_BACK);
 	});
 
 	it("says whether it held a question back at its last look", () => {
@@ -237,11 +283,11 @@ describe("answers owed", () => {
 			(message) => message.id === question().id,
 			say,
 		);
-		for (let one = 2; one <= MOST_ASKED_AGAIN + 3; one++)
+		for (let one = 2; one <= OWED_FOR_MS / ASK_AGAIN_MS + 1; one++)
 			owing.due(asked + one * ASK_AGAIN_MS, undefined, say);
 		expect(letGo, "each let go once, the held one said held").toEqual([
-			[never.id, false],
 			[question().id, true],
+			[never.id, false],
 		]);
 	});
 
@@ -271,17 +317,15 @@ describe("answers owed", () => {
 	});
 
 	it("takes back nothing from a question not yet asked again", () => {
+		const looks = HOUR / ASK_AGAIN_MS;
+		const steady = createOwing();
+		steady.owe(question(), asked);
 		const owing = createOwing();
 		owing.owe(question(), asked);
 		owing.refused(question().id);
-		const times = Array.from(
-			{ length: MOST_ASKED_AGAIN + 2 },
-			(_, one) => owing.due(asked + (one + 1) * ASK_AGAIN_MS).length,
+		expect(askings(owing, looks), "asked as one never refused").toBe(
+			askings(steady, looks),
 		);
-		expect(
-			times.reduce((sum, one) => sum + one, 0),
-			"asked again in full, no more",
-		).toBe(MOST_ASKED_AGAIN);
 	});
 
 	it("counts from when it was last handed over", () => {
@@ -305,6 +349,22 @@ describe("answers awaited", () => {
 			{ message: both, waitingOn: ["Y2YBTS"] },
 		]);
 		expect(awaiting.stuck(asked + 2 * ASK_AGAIN_MS)).toEqual([]);
+	});
+
+	// Told once only, an asker lost sight of a question that stayed
+	// stuck for hours (1 January 2027).
+	it("says a question is still stuck each hour it stays so", () => {
+		const awaiting = createAwaiting();
+		const one = question({ from: "P9R1KI", to: ["@Y2YBTS"] });
+		awaiting.asked(one, ["P9R1KI"], asked);
+		const first = asked + ASK_AGAIN_MS;
+		expect(awaiting.stuck(first)).toHaveLength(1);
+		expect(awaiting.stuck(first + STUCK_AGAIN_MS - 1)).toEqual([]);
+		expect(awaiting.stuck(first + STUCK_AGAIN_MS)).toEqual([
+			{ message: one, waitingOn: ["Y2YBTS"] },
+		]);
+		awaiting.answered(one.id, () => ["Y2YBTS"]);
+		expect(awaiting.stuck(first + 2 * STUCK_AGAIN_MS)).toEqual([]);
 	});
 
 	it("awaits nothing once every address has answered, or none was named", () => {
@@ -367,7 +427,7 @@ describe("answers awaited", () => {
 		expect(awaiting.silent(asked + ASK_AGAIN_MS + 1000)).toEqual(silent);
 	});
 
-	it("names a question out no more once it is answered, withdrawn or an hour old", () => {
+	it("names a question out no more once it is answered, withdrawn or a day old", () => {
 		const awaiting = createAwaiting();
 		const one = question({ from: "FZ9MFJ", to: ["@ZYT5ZL"] });
 		const other = question({ id: "2", from: "FZ9MFJ", to: ["@SS241B"] });

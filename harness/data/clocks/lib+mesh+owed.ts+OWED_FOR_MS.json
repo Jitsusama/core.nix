@@ -1,0 +1,7 @@
+{
+	"name": "OWED_FOR_MS",
+	"where": "lib/mesh/owed.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "How long after it was asked a question put to a peer is still owed: asked again of that peer and counted in its asker's account. Until 2 January 2027 it was an hour, and on 1 January nine questions to one session were let go by it while the session sat unanswering from 06:09 to 15:39. A day keeps an unanswered question chased through a night, and lets one go that was very likely overtaken."
+}

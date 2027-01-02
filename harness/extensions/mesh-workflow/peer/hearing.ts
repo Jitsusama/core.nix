@@ -979,7 +979,7 @@ export function createHearing(m: MeshState, f: Handing) {
 	};
 
 	/**
-	 * A question owed no more, at the hour or past its last asking: one
+	 * A question owed no more, a day after it was asked: one
 	 * ever held back is said let go, its asker back or not, so the screen
 	 * doesn't end on it held (round 000002 on #2790, B; round 000011 on
 	 * #2797, A).
@@ -1005,7 +1005,8 @@ export function createHearing(m: MeshState, f: Handing) {
 	/**
 	 * Questions put to this peer that it hasn't answered, handed again
 	 * with a turn; and questions it put that are stuck, said on screen
-	 * and to its model, once each.
+	 * and to its model, first at five minutes and again each hour they
+	 * stay so (owed.ts).
 	 */
 	const chase = () => {
 		// A busy session reads what it was handed when pi gets to it, one
