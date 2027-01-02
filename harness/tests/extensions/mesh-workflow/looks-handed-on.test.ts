@@ -14,7 +14,7 @@ import { looksAlong } from "../../../lib/internal/carry/looks-along.ts";
 import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { type Look, looksIn, pointAt } from "../../../lib/mesh/looks/looks.ts";
-import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
+import { MESH_CARRY } from "../../../lib/mesh/roll-carry.ts";
 import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
 
 /** The session the fixture's own was before its log rolled over. */

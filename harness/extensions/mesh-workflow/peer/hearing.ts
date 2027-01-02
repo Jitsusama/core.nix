@@ -96,7 +96,6 @@ import {
 	type MeshState,
 	STOPPED,
 } from "./mesh.ts";
-import { ownWindowNow } from "./own-window.ts";
 import {
 	heedHeldElsewhere,
 	sayUnvouched,
@@ -1013,10 +1012,10 @@ export function createHearing(m: MeshState, f: Handing) {
 		// at a time; asking again meanwhile only queues reminders that
 		// arrive after the answer they ask for. Its run ending unanswered
 		// is what the asking again is for.
-		// Nor is his own window asked again, to answer now: it starts no
-		// turn to answer in, and what it owes is read with his next line.
+		// A window its person typed in is asked again as any cell is:
+		// left out of this, one sat on nine questions until he next typed.
 		const again =
-			(m.ctx?.isIdle?.() ?? true) && !ownWindowNow(m)
+			(m.ctx?.isIdle?.() ?? true)
 				? m.owing.due(
 						undefined,
 						// One the node has vouched for since is owed nothing.
@@ -1043,29 +1042,10 @@ export function createHearing(m: MeshState, f: Handing) {
 		}
 		const stuck = m.awaiting.stuck();
 		if (stuck.length === 0) return;
-		const present = m.presences.all();
-		// A person's own window is not asked again: it reads with its
-		// person's next line, so the asker is told that and no more.
-		const kept = (address: string) =>
-			present.some(
-				(one) => one.ownWindow === true && one.addresses.includes(address),
-			);
-		const lines = stuck.map(({ message, waitingOn }) => {
-			const windows = waitingOn.filter(kept);
-			const others = waitingOn.length > windows.length;
-			return [
-				`Your question [${shortId(message)}] from ${clock(message)} has had no answer from ${waitingOn.join(", ")}.`,
-				...windows.map(
-					(address) =>
-						`${address} is the person's own window, which reads it with their next line.`,
-				),
-				...(others
-					? [
-							`It has been put to ${windows.length > 0 ? "the others" : "them"} again; mesh_groups says what each is doing.`,
-						]
-					: []),
-			].join(" ");
-		});
+		const lines = stuck.map(
+			({ message, waitingOn }) =>
+				`Your question [${shortId(message)}] from ${clock(message)} has had no answer from ${waitingOn.join(", ")}. It has been put to them again; mesh_groups says what each is doing.`,
+		);
 		if (m.ctx?.hasUI) {
 			m.ctx.ui.notify(
 				`Mesh: no answer yet from ${[...new Set(stuck.flatMap((one) => one.waitingOn))].join(", ")}`,

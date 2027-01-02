@@ -185,8 +185,6 @@ export interface Peer {
 	 * lag what it said or hold no file of it.
 	 */
 	readonly spokenAt: string | undefined;
-	/** Whether it is its person's own window (own-window.ts). */
-	readonly ownWindow: boolean;
 	/** What it says of its window's focus; nothing while that is unknown. */
 	readonly screen: ScreenFocus | undefined;
 	/**
@@ -320,8 +318,6 @@ export interface Peer {
 	callOffMove(off: MoveOff): void;
 	/** Say a person has written in its session, and when; it stays said. */
 	setDriven(at?: number): void;
-	/** Say whether it is its person's own window, where that changed. */
-	setOwnWindow(own: boolean): void;
 	/**
 	 * Say it is parking: ending idle to hold no memory until it is woken
 	 * (parked.ts). It says so to the end, and its next start, a new peer,
@@ -716,8 +712,6 @@ export function localPeer(at: Surroundings): Peer {
 	// stands through a start until they say otherwise in it.
 	let person = at.presences.of(at.session)?.person;
 	const stuck = stuckHeld();
-	// Judged anew by each start, from its window and its log.
-	let ownWindow = false;
 	let parked = false;
 	// When its run began, read once: the same at every write after.
 	const began = beganKept(before, at, now());
@@ -1134,8 +1128,6 @@ export function localPeer(at: Surroundings): Peer {
 			...(moveOff ? { moveOff } : {}),
 			...spoke,
 			...(previous ? { rolled_from: previous } : {}),
-			// An ended session takes nothing, a turn or otherwise.
-			...(ownWindow && !ended ? { ownWindow: true as const } : {}),
 			// An ended session is shown in no window.
 			...(screen && !ended ? { screen } : {}),
 			...(at.fence ? { fence: at.fence } : {}),
@@ -1383,9 +1375,6 @@ export function localPeer(at: Surroundings): Peer {
 		get spokenAt() {
 			return spoke.spoken_at;
 		},
-		get ownWindow() {
-			return ownWindow;
-		},
 		get screen() {
 			return screen;
 		},
@@ -1627,11 +1616,6 @@ export function localPeer(at: Surroundings): Peer {
 		setDriven(at) {
 			if (spoke === spokeNow(spoke, at)) return;
 			spoke = spokeNow(spoke, at);
-			publish();
-		},
-		setOwnWindow(own) {
-			if (ownWindow === own) return;
-			ownWindow = own;
 			publish();
 		},
 		park(wake) {

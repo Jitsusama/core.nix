@@ -40,7 +40,7 @@ import {
 	SPEND_CARRY,
 	spentOnBranch,
 } from "../../lib/internal/spend/session-spend.ts";
-import { MESH_CARRY, spokenBeforeRoll } from "../../lib/mesh/own-window.ts";
+import { MESH_CARRY, spokenBeforeRoll } from "../../lib/mesh/roll-carry.ts";
 
 /**
  * The mesh's word for a record that stands in for `left`, where a

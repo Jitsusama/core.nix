@@ -26,11 +26,11 @@ import { MESH_SESSION_ENV } from "../../../lib/mesh/hand.ts";
 import { ownLeases } from "../../../lib/mesh/lease.ts";
 import { lineSha } from "../../../lib/mesh/line-need.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
+import type { Peer } from "../../../lib/mesh/peer.ts";
 import {
 	drivenBeforeRoll,
 	spokenBeforeRoll,
-} from "../../../lib/mesh/own-window.ts";
-import type { Peer } from "../../../lib/mesh/peer.ts";
+} from "../../../lib/mesh/roll-carry.ts";
 import {
 	askWasStartedAt,
 	type StartAsked,
@@ -50,7 +50,6 @@ import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import type { HeavyWork } from "./heavy.ts";
 import type { MeshState } from "./mesh.ts";
-import { ownWindowNow } from "./own-window.ts";
 import type { Waits } from "./waits.ts";
 
 /** The variable a start a node makes hands a pi of its own its first text in. */
@@ -154,8 +153,6 @@ export function pickUpKept(
 		const heard = reloaded && peer.spokenAt !== undefined;
 		peer.setDriven(heard ? undefined : read);
 	}
-	// Said in its presence from the start, for a sender to read.
-	ownWindowNow(m);
 	// Today's usage, carried in its last presence or counted from its
 	// log, and its hour, week and month from the log where the presence
 	// carried none, as one a version before them wrote.

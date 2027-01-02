@@ -1599,7 +1599,10 @@ The lines are:
    person's own window, by which whoever puts a question to it is
    told to send it to the person; any other value under the name
    goes with no stub, and a sending node from before this cuts
-   it away, so its asker is told nothing. Of
+   it away, so its asker is told nothing. No harness says it
+   since 1 January 2027, when a window the person typed in came
+   to answer its peers as every cell does; the node carries it
+   until a change of its own drops the name. Of
    `mission`, a stub says what its session said where that is a
    mission of the one shape a node keeps
    ([The Socket](the-socket.md#the-socket)), and nothing of one

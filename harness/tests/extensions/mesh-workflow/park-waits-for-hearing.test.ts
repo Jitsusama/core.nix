@@ -3,10 +3,10 @@
  * and its hand-over the hearing waits on the node and the classifier,
  * and a line to act on waits for the mesh to settle; a session that
  * parked meanwhile left the line untaken, with nothing to wake it once
- * its node had seen it busy since. A park the idle clock or the
- * person's own window asks is refused for it. A Park steered in from
- * outside waits for it instead, since a refusal there would call the
- * person's Park off for a wait of seconds.
+ * its node had seen it busy since. A park the idle clock asks is
+ * refused for it. A Park steered in from outside waits for it instead,
+ * since a refusal there would call the person's Park off for a wait of
+ * seconds.
  */
 
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
